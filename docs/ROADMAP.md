@@ -2,7 +2,7 @@
 
 The single plan for the team. Read this before starting any work, and update it when a step is done or the plan changes.
 
-Last updated: 30 Nov 2026. Hackathon (24 hours): 1–2 Dec 2026.
+Last updated: 30 Nov 2026. Hackathon (24 hours): 1–2 Dec 2026. All new work is built during the hackathon (section 5).
 
 ---
 
@@ -79,35 +79,82 @@ Still to verify in Chrome before relying on them:
 - [ ] Passport Seva: candidate for the bonus only after a successful Chrome walkthrough. It loaded as an empty script shell when fetched.
 - [ ] Both pages load on the hackathon Wi-Fi.
 
-## 5. Build plan
+## 5. Build plan: everything is built during the 24 hours
 
-### Phase A: before the hackathon (no keys needed)
+We do **not** write code before the hackathon. The prototype on `main` (tag `v1.0.0`) is the starting point, and all new work happens in the 24 hours, in priority order, so the main demo works first and extras only go in when it's solid.
 
-In this order. A1–A5 are what the main demo depends on.
+### Before the hackathon: preparation only (no code)
 
-| # | What | Details | Done when |
+- [ ] Everyone: `git pull`, double-click `start.bat`, load the extension, check that the tests pass.
+- [ ] Walk through Hassan → Ahara in Chrome and tick the checklist in section 4.
+- [ ] Find a Kannada reader and a Hindi reader to check safety messages, and 3–5 volunteers for testing.
+- [ ] Agree owners (section 6) and who receives the sponsor keys.
+
+### The features (IDs used in the plan below)
+
+**C: companion core (what the main demo depends on)**
+
+| ID | What | Details | Done when |
 |---|---|---|---|
-| A1 | **Rich page snapshot** | For each control, also capture: the nearest heading or section title, about 200 characters of nearby text, and its position in its section. Also capture page headings, breadcrumbs, table headers, dropdown options and notices. Keep the privacy filter. Update `pageReader.ts` and `schemas.py` (`PageElement`, `PageSnapshot`). | The two "Bangalore Region" links show different sections in the snapshot. |
-| A2 | **Ask → answer with evidence + highlight** | `/ask` returns `answer`, an optional `element_id` to highlight, an optional `source` quote, and `mode`. Retrieval works by section, not by raw text chunks. The side panel shows the quote (via a "Show source" link) and runs Show me on the element. Offline rules handle simple lookups. | Both Ahara questions highlight the right link, with the source shown. |
-| A3 | **Clarifying questions** | If the question matches several controls that differ by section or region, Nudi asks a short question with buttons (for example "New card or correction?", "Which region?"). | The clarifying-question test passes. |
-| A4 | **Goal memory + safe highlighting** | Remember the person's goal across pages (`chrome.storage.session`) and continue after a click or page change. Before highlighting, check the element still exists and has the same label; if not, re-read the page and match by label + section, or say so. | Hassan → Ahara works with one goal; no silent failures. |
-| A5 | **"I'm confused"** | A big button: restate her goal, say where she is, give one next step. Options: hear it again, simplify the page, go back, ask family. | Works on both demo pages. |
-| A6 | **Easy-reading mode for the page itself** | Bigger text, higher contrast, hide ads and clutter on the website. Reversible with one tap. | Toggle works on both demo pages and undoes cleanly. |
-| A7 | **"How Nudi decided" view** | Every finding and answer tagged by where it came from: rule, AI or family. | Visible in the panel during the demo. |
-| A8 | **Safety signals from the browser** | UPI payee reader (`upi://pay` links: payee name, UPI ID and amount in large text); form-destination mismatch; fake helpline numbers vs the brand's official list; ticking-timer detection; page traps (fullscreen, keyboard lock, leave-page traps, pop-up floods, auto-downloads, clipboard writes); look-alike addresses (letter swaps, punycode); auto-renew and too-good-to-be-true offers; title or logo brand vs address mismatch; "scan QR to receive money". Each one needs a safe demo page **and** a harmless example to check for false warnings. | Each signal has a demo page and a test. |
-| A9 | **Everyday companion extras** | "Last time you paid ₹…" comparison and a receipt saver, kept only on this computer. | Visible on the bill demo. |
-| A10 | **Surprise tabs and redirects** | Use Chrome's `webNavigation` API ([docs](https://developer.chrome.com/docs/extensions/reference/api/webNavigation)) to see which tab opened a new tab, and whether a page was redirected by the server or by script. Run the existing trust checks on where the person actually landed. A domain change alone is only a **notice** ("This page opened a different website", with **Close tab** / **Go back**), because real sites redirect too. A **known** scam domain (the family blocklist, for example) can be blocked before it loads with `declarativeNetRequest` ([docs](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest)). Needs the `webNavigation` and `declarativeNetRequest` permissions. | Demo: click **Play** on a mock movie page → a fake "Your device is infected" tab opens → Nudi explains where it came from and offers **Close tab**. Use two demo origins so it is a real cross-site jump (for example `localhost:8787` and `127.0.0.1:8787`). A harmless redirect shows only the gentle notice. |
+| C1 | **Rich page snapshot** | For each control, also capture: the nearest heading or section title, about 200 characters of nearby text, and its position in its section. Also capture page headings, breadcrumbs, table headers, dropdown options and notices. Keep the privacy filter. Update `pageReader.ts` and `schemas.py` (`PageElement`, `PageSnapshot`). | The two "Bangalore Region" links show different sections in the snapshot. |
+| C2 | **Ask → answer with evidence + highlight** | `/ask` returns `answer`, an optional `element_id` to highlight, an optional `source` quote, and `mode`. Retrieval works by section, not by raw text chunks. The side panel shows the quote (via a "Show source" link) and runs Show me on the element. Offline rules handle simple lookups. | Both Ahara questions highlight the right link, with the source shown. |
+| C3 | **Clarifying questions** | If the question matches several controls that differ by section or region, Nudi asks a short question with buttons (for example "New card or correction?", "Which region?"). | The clarifying-question test passes. |
+| C4 | **Goal memory + safe highlighting** | Remember the person's goal across pages (`chrome.storage.session`) and continue after a click or page change. Before highlighting, check the element still exists and has the same label; if not, re-read the page and match by label + section, or say so. | Hassan → Ahara works with one goal; no silent failures. |
+| C5 | **"I'm confused"** | A big button: restate her goal, say where she is, give one next step. Options: hear it again, simplify the page, go back, ask family. | Works on both demo pages. |
+| C6 | **Easy-reading mode for the page itself** | Bigger text, higher contrast, hide ads and clutter on the website. Reversible with one tap. | Toggle works on both demo pages and undoes cleanly. |
+| C7 | **"How Nudi decided" view** | Every finding and answer tagged by where it came from: rule, AI or family. | Visible in the panel during the demo. |
 
-### Phase B: at the hackathon (sponsor keys)
+**S: sponsor features (keys arrive at the hackathon)**
 
-1. **ElevenLabs voice:** English first, then Hindi and Kannada.
-2. **AWS:** deploy (`template.yaml`: Lambda + HTTP API + DynamoDB, ap-south-1) and switch `extension/src/config.ts`. Use **Bedrock** as the main AI (Amazon Nova suggested), keeping the existing fallbacks.
-3. **Kannada and Hindi** in the panel and in AI answers. A native speaker must check every safety message.
-4. **Phone-pressure check:** "Is someone on the phone telling you to pay?" at payment time, plus "digital arrest" rules (fake CBI, ED, customs, arrest-warrant scripts).
-5. **Family:** first-time-website care, an optional spending limit, family-suggested settings that Ajji can review, Report this website with Call 1930, and a family blocklist.
-6. **Scam Rehearsal (opt-in):** ElevenLabs voices a fake caller and Nudi coaches. Only if everything above is solid.
-7. **Testing:** try at least two unseen websites, and give 3–5 people a task with no coaching. Note where they hesitate, then fix the most common failure.
-8. **Freeze and release:** publish the downloadable extension, record the backup video, and rehearse on the real laptop and phone.
+| ID | What | Details |
+|---|---|---|
+| S1 | **ElevenLabs voice** | Natural voice for Read aloud and spoken answers, English first. |
+| S2 | **AWS + Bedrock** | Deploy `template.yaml` (Lambda + HTTP API + DynamoDB, ap-south-1), switch `extension/src/config.ts`. Bedrock becomes the main AI (Amazon Nova suggested), keeping the existing fallbacks. |
+| S3 | **Kannada and Hindi** | Panel text and AI answers in the chosen language, spoken by ElevenLabs. A native speaker checks every safety message. Kannada first (the demo question). |
+
+**G: safety (built in, never the headline)**
+
+| ID | What | Details |
+|---|---|---|
+| G1 | **Safety signals from the browser** | UPI payee reader (`upi://pay` links: payee name, UPI ID and amount in large text); form-destination mismatch; fake helpline numbers vs the brand's official list; ticking-timer detection; page traps (fullscreen, keyboard lock, leave-page traps, pop-up floods, auto-downloads, clipboard writes); look-alike addresses (letter swaps, punycode); auto-renew and too-good-to-be-true offers; title or logo brand vs address mismatch; "scan QR to receive money". Each one needs a safe demo page **and** a harmless example to check for false warnings. |
+| G2 | **Surprise tabs and redirects** | Use Chrome's `webNavigation` API ([docs](https://developer.chrome.com/docs/extensions/reference/api/webNavigation)) to see which tab opened a new tab, and whether a page was redirected by the server or by script. Run the existing trust checks on where the person actually landed. A domain change alone is only a **notice** ("This page opened a different website", with **Close tab** / **Go back**), because real sites redirect too. A **known** scam domain (the family blocklist, for example) can be blocked before it loads with `declarativeNetRequest` ([docs](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest)). Needs the `webNavigation` and `declarativeNetRequest` permissions. **Demo:** click **Play** on a mock movie page → a fake "Your device is infected" tab opens → Nudi explains where it came from and offers **Close tab**. Use two demo origins so it is a real cross-site jump (for example `localhost:8787` and `127.0.0.1:8787`); a harmless redirect shows only the gentle notice. |
+| G3 | **Phone-pressure check + "digital arrest" rules** | At payment time, ask "Is someone on the phone telling you to pay?" (yes = stop, "hang up"). Add rules for fake CBI, ED, customs and arrest-warrant scripts. |
+
+**F: family and everyday extras**
+
+| ID | What | Details |
+|---|---|---|
+| F1 | **Family safety net** | First-time-website care, optional spending limit, family-suggested settings Ajji can review, Report this website with Call 1930, family blocklist. |
+| F2 | **Everyday companion extras** | "Last time you paid ₹…" comparison and a receipt saver, kept only on this computer. |
+| F3 | **Scam Rehearsal (opt-in)** | ElevenLabs voices a fake caller, and Nudi coaches. |
+
+**T: testing and release**
+
+| ID | What |
+|---|---|
+| T1 | Try at least two unseen websites, and give 3–5 people a task with no coaching. Note where they hesitate, and fix the most common failure. |
+| T2 | Freeze, publish the downloadable extension, record the backup video, and rehearse on the real laptop and phone. |
+
+### Priorities
+
+| Tier | Features | Rule |
+|---|---|---|
+| **Must** | C1, C2, C3, C4, S1 (English), S2, S3 (Kannada demo question), T2 | The main demo cannot happen without these. |
+| **Should** | C5, C6, C7, G2, G1 (UPI payee reader, fake helpline numbers, form destination, ticking timer), G3, T1 | Start only when every Must item works. |
+| **Could** | The rest of G1, F1, F2, Hindi polish | Only if Should is on track. |
+| **Stretch** | F3, remote pointing, "Check this link" (below) | Only if everything else is done. |
+
+### The 24 hours
+
+| Hours | Goal |
+|---|---|
+| 0–2 | Set up the sponsor keys (ElevenLabs, AWS, Bedrock access). Deploy the current prototype to AWS. Start C1. |
+| 2–6 | C1 done, C2 working on Ahara. S1 English voice. Bedrock connected, with the old fallbacks kept. |
+| 6–10 | C3 + C4: **the full Hassan → Ahara pass condition works.** S3 Kannada for the demo questions. |
+| 10–14 | C5, C6, C7. G2 surprise tabs. The first G1 signals (each owner works on their own part at the same time). |
+| 14–18 | G3. T1: unseen websites and volunteers. Hindi. Could-tier items only if everything is on track. |
+| 18–21 | Fix the most common real failure. Check keyboard use, zoom, stale highlights, false warnings, privacy and offline behaviour. |
+| 21–24 | T2: freeze, release, backup video, rehearsal. **No new features.** |
 
 ### Stretch (only if everything above is done)
 
@@ -124,10 +171,10 @@ In this order. A1–A5 are what the main demo depends on.
 
 | Area | Owns |
 |---|---|
-| Chrome extraction | A1, A4, A6, A8 (browser side), A10 |
-| Backend and AI | A2, A3, retrieval, Bedrock |
-| Voice and accessibility | A5, ElevenLabs, languages, keyboard and screen reader |
-| Family, deployment and testing | Family features, AWS deploy, test sessions, release |
+| Chrome extraction | C1, C4, C6, G1 and G2 (browser side) |
+| Backend and AI | C2, C3, retrieval, S2 (Bedrock) |
+| Voice and accessibility | C5, C7, S1, S3, keyboard and screen reader |
+| Family, deployment and testing | S2 (AWS deploy), G3, F1, T1, T2 |
 
 ## 7. Sponsors
 
@@ -149,4 +196,4 @@ Keys and credits are handed out at the hackathon.
 | AI or sponsor service fails | Fallback chain, then offline rules, then Basic mode |
 | Wrong highlight on a real page | Clarifying question, or "I can't find that". Never guess silently. |
 | False scam warnings | A harmless example next to each safety demo; caution notes never block |
-| Running out of time | Cut in this order: Scam Rehearsal → remote pointing → A9 → A8 extras. Never cut the rehearsal of the main demo. |
+| Running out of time | Cut in this order: Stretch → Could → Should. Never cut a Must item or the rehearsal of the main demo. |
