@@ -96,6 +96,7 @@ In this order. A1–A5 are what the main demo depends on.
 | A7 | **"How Nudi decided" view** | Every finding and answer tagged by where it came from: rule, AI or family. | Visible in the panel during the demo. |
 | A8 | **Safety signals from the browser** | UPI payee reader (`upi://pay` links: payee name, UPI ID and amount in large text); form-destination mismatch; fake helpline numbers vs the brand's official list; ticking-timer detection; page traps (fullscreen, keyboard lock, leave-page traps, pop-up floods, auto-downloads, clipboard writes); look-alike addresses (letter swaps, punycode); auto-renew and too-good-to-be-true offers; title or logo brand vs address mismatch; "scan QR to receive money". Each one needs a safe demo page **and** a harmless example to check for false warnings. | Each signal has a demo page and a test. |
 | A9 | **Everyday companion extras** | "Last time you paid ₹…" comparison and a receipt saver, kept only on this computer. | Visible on the bill demo. |
+| A10 | **Surprise tabs and redirects** | Use Chrome's `webNavigation` API ([docs](https://developer.chrome.com/docs/extensions/reference/api/webNavigation)) to see which tab opened a new tab, and whether a page was redirected by the server or by script. Run the existing trust checks on where the person actually landed. A domain change alone is only a **notice** ("This page opened a different website", with **Close tab** / **Go back**), because real sites redirect too. A **known** scam domain (the family blocklist, for example) can be blocked before it loads with `declarativeNetRequest` ([docs](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest)). Needs the `webNavigation` and `declarativeNetRequest` permissions. | Demo: click **Play** on a mock movie page → a fake "Your device is infected" tab opens → Nudi explains where it came from and offers **Close tab**. Use two demo origins so it is a real cross-site jump (for example `localhost:8787` and `127.0.0.1:8787`). A harmless redirect shows only the gentle notice. |
 
 ### Phase B: at the hackathon (sponsor keys)
 
@@ -111,6 +112,7 @@ In this order. A1–A5 are what the main demo depends on.
 ### Stretch (only if everything above is done)
 
 - **Remote pointing:** Sushant taps an instruction on his phone and the control lights up on Ajji's laptop. Needs a new backend route, polling, and label + section matching. Large.
+- **"Check this link" before opening it:** the backend previews ordinary HTTP redirects. A separate, isolated headless browser could also follow script redirects, though it may land somewhere different from the person. Keep it apart from the main API, and check every redirect target so it can only reach public websites (server-side request forgery protection: [OWASP cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)).
 
 ### Not doing (decided)
 
@@ -122,7 +124,7 @@ In this order. A1–A5 are what the main demo depends on.
 
 | Area | Owns |
 |---|---|
-| Chrome extraction | A1, A4, A6, A8 (browser side) |
+| Chrome extraction | A1, A4, A6, A8 (browser side), A10 |
 | Backend and AI | A2, A3, retrieval, Bedrock |
 | Voice and accessibility | A5, ElevenLabs, languages, keyboard and screen reader |
 | Family, deployment and testing | Family features, AWS deploy, test sessions, release |
