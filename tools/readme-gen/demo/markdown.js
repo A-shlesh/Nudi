@@ -1,4 +1,4 @@
-// Small markdown renderer for the demo: headings, paragraphs, lists, tables, code blocks and inline styles.
+// Small markdown renderer for the demo: headings, paragraphs, bullet and numbered lists, tables, code and inline styles.
 "use strict";
 
 function escapeHtml(text) {
@@ -43,9 +43,15 @@ function renderMarkdown(source) {
       const items = [];
       while (index < lines.length && lines[index].startsWith("- ")) items.push(`<li>${inline(lines[index++].slice(2))}</li>`);
       html.push(`<ul>${items.join("")}</ul>`);
+    } else if (/^\d+\. /.test(line)) {
+      const items = [];
+      while (index < lines.length && /^\d+\. /.test(lines[index])) {
+        items.push(`<li>${inline(lines[index++].replace(/^\d+\. /, ""))}</li>`);
+      }
+      html.push(`<ol>${items.join("")}</ol>`);
     } else if (line.trim()) {
       const paragraph = [];
-      while (index < lines.length && lines[index].trim() && !/^(#|- |\||```)/.test(lines[index])) {
+      while (index < lines.length && lines[index].trim() && !/^(#|- |\d+\. |\||```)/.test(lines[index])) {
         paragraph.push(inline(lines[index].replace(/ {2}$/, "")) + (lines[index].endsWith("  ") ? "<br>" : ""));
         index += 1;
       }

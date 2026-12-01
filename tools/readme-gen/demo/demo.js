@@ -1,299 +1,164 @@
-// README generator demo: reads a public GitHub repo, applies the same rules.json as the Action, and previews the section.
+// README generator demo page: form, loading and error states, results, preview tabs, copy, download and theme.
 "use strict";
 
-const SKIP_NAMES = /^(\.env|samconfig\.toml$|credentials$|id_rsa|id_ed25519)|\.(pem|key|p12|pfx|db|sqlite3?|png|jpe?g|gif|webp|ico|pdf|zip|gz|woff2?|ttf|otf|mp3|mp4|wav|exe|dll|pyc)$|secret/i;
-const TEST_FILE = /(^|\/)(tests?\/|test_[^/]*\.py$|[^/]*\.(test|spec)\.[jt]s$)/;
-const DATA_FOLDERS = ["data", "datasets", "samples", "fixtures"];
-const MAX_FETCHED_FILES = 12;
-
 const $ = (id) => document.getElementById(id);
+const THEMES = ["auto", "light", "dark"];
 
-function setStatus(text, kind) {
+function setStatus(text) {
   $("status").textContent = text;
-  $("status").className = `status ${kind || ""}`;
 }
 
-function parseRepo(url) {
-  const match = url.trim().match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/);
-  if (!match) throw new Error("Paste a GitHub address like https://github.com/owner/name");
-  return { owner: match[1], name: match[2] };
+function setBusy(busy) {
+  $("go").disabled = busy;
+  $("go").classList.toggle("loading", busy);
+  $("go").querySelector(".label").textContent = busy ? "Reading repository…" : "Generate README";
+  $("skeleton").hidden = !busy;
+  if (busy) $("result").hidden = true;
 }
 
-async function getJson(url) {
-  const response = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
-  if (response.status === 404) throw new Error("Repository not found. Is it public, and is the address right?");
-  if (response.status === 403 || response.status === 429) {
-    throw new Error("GitHub's hourly limit for this network is used up. Try again in a while.");
-  }
-  if (!response.ok) throw new Error(`GitHub answered with an error (${response.status}). Try again.`);
-  return response.json();
+function showError(error) {
+  const offline = error instanceof TypeError;
+  $("error-title").textContent = offline ? "Could not reach GitHub" : error.title || "Something went wrong";
+  $("error-text").textContent = offline ? "Check the internet connection and try again." : error.message;
+  $("error").hidden = false;
+  setStatus("");
 }
 
-async function getText(repo, branch, path) {
-  const response = await fetch(`https://raw.githubusercontent.com/${repo.owner}/${repo.name}/${branch}/${path}`);
-  return response.ok ? response.text() : "";
-}
-
-async function readRepo(repo) {
-  const info = await getJson(`https://api.github.com/repos/${repo.owner}/${repo.name}`);
-  const branch = info.default_branch;
-  const tree = await getJson(`https://api.github.com/repos/${repo.owner}/${repo.name}/git/trees/${branch}?recursive=1`);
-  const all = tree.tree.filter((item) => item.type === "blob").map((item) => item.path);
-  return { branch, all, truncated: Boolean(tree.truncated) };
-}
-
-function keepFile(path, rules) {
-  const parts = path.split("/");
-  const name = parts[parts.length - 1];
-  return !SKIP_NAMES.test(name) && !parts.slice(0, -1).some((part) => rules.skip_folders.includes(part));
-}
-
-function wantedFiles(all, rules) {
-  const names = ["package.json", "manifest.json", ".gitignore", ".env.example"];
-  return all
-    .filter((path) => keepFile(path, rules) || path.endsWith(".env.example"))
-    .filter((path) => names.includes(path.split("/").pop()) || /(^|\/)requirements[^/]*\.txt$/.test(path))
-    .slice(0, MAX_FETCHED_FILES);
-}
-
-function known(packages, table) {
-  return [...packages].sort().filter((name) => table[name]).map((name) => table[name]);
-}
-
-function pythonPackages(text) {
-  return new Set(text.split("\n").map((line) => line.trim().split(/[<>=!~\[; ]/)[0].toLowerCase())
-    .filter((name) => name && !name.startsWith("#") && !name.startsWith("-")));
-}
-
-function nodePackages(text) {
-  try {
-    const data = JSON.parse(text);
-    return new Set([...Object.keys(data.dependencies || {}), ...Object.keys(data.devDependencies || {})]);
-  } catch {
-    return new Set();
-  }
-}
-
-function detectStack(files, contents, rules) {
-  const found = [];
-  for (const path of files) {
-    const name = path.split("/").pop();
-    const text = contents[path] || "";
-    let label = rules.files[name];
-    if (label === "Chrome extension" && !text.includes('"manifest_version"')) label = null;
-    if (label) found.push(label);
-    if (/^requirements.*\.txt$/.test(name)) found.push(...known(pythonPackages(text), rules.python_packages));
-    if (name === "package.json") found.push(...known(nodePackages(text), rules.node_packages));
-  }
-  if (files.some((path) => path.startsWith(".github/workflows/"))) found.push("GitHub Actions");
-  return [...new Set(found)];
-}
-
-function escapeRegExp(text) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function categoryScore(rule, files, stack, problem) {
-  const lowered = files.map((path) => path.toLowerCase());
-  const text = problem.toLowerCase();
-  const stackHits = rule.stack.filter((name) => stack.includes(name)).length * 2;
-  const pathHits = rule.paths.filter((pattern) => lowered.some((path) => path.includes(pattern))).length;
-  const wordHits = rule.words.filter((word) => new RegExp(`\\b${escapeRegExp(word)}\\b`).test(text)).length;
-  return stackHits + pathHits + wordHits;
-}
-
-function detectCategories(files, stack, problem, rules) {
-  const scores = Object.fromEntries(
-    Object.entries(rules.categories).map(([name, rule]) => [name, categoryScore(rule, files, stack, problem)]),
-  );
-  const chosen = Object.keys(scores).filter((name) => scores[name] >= 3).sort((a, b) => scores[b] - scores[a]);
-  return chosen.length ? chosen : ["web_app"];
-}
-
-function detectFeatures(files, rules) {
-  const lowered = files.map((path) => path.toLowerCase());
-  const found = Object.entries(rules.features)
-    .filter(([key]) => lowered.some((path) => path.includes(key)))
-    .map(([, label]) => label);
-  return [...new Set(found)];
-}
-
-const bullets = (items, empty) => (items.length ? items.map((item) => `- ${item}`).join("\n") : empty);
-const codeBlock = (lines, empty) => (lines.length ? "```bash\n" + lines.join("\n") + "\n```" : empty);
-const stem = (path) => path.split("/").pop().replace(/\.[^.]*$/, "").toLowerCase();
-const folderOf = (path) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : ".");
-const named = (files, pattern) => files.filter((path) => pattern.test(stem(path)) && !TEST_FILE.test(path));
-
-function npmScripts(path, text) {
-  let scripts = {};
-  try {
-    scripts = JSON.parse(text).scripts || {};
-  } catch {
-    return [];
-  }
-  const folder = folderOf(path);
-  return Object.keys(scripts).map((name) => (folder === "." ? `npm run ${name}` : `(cd ${folder} && npm run ${name})`));
-}
-
-function writers(project) {
-  const { files, contents } = project;
-  const usage = () => {
-    const lines = files.filter((path) => !path.includes("/") && path.endsWith(".sh")).map((path) => `./${path}`);
-    files.filter((path) => path.split("/").pop() === "package.json")
-      .forEach((path) => lines.push(...npmScripts(path, contents[path] || "")));
-    return codeBlock(lines, "No start scripts found.");
-  };
-  return {
-    Features: () => bullets(project.features, "No features found from the file names yet."),
-    Architecture: () => {
-      const counts = {};
-      files.filter((path) => path.includes("/")).forEach((path) => {
-        const top = path.split("/")[0];
-        counts[top] = (counts[top] || 0) + 1;
-      });
-      const rows = Object.keys(counts).sort().map((folder) => `| \`${folder}/\` | ${counts[folder]} |`);
-      return rows.length ? "| Folder | Files |\n|---|---|\n" + rows.join("\n") : "A single-folder project.";
-    },
-    Install: () => {
-      const lines = files.filter((path) => path.split("/").pop() === "requirements.txt").map((path) => `pip install -r ${path}`);
-      files.filter((path) => path.split("/").pop() === "package.json").forEach((path) => {
-        lines.push(folderOf(path) === "." ? "npm install" : `(cd ${folderOf(path)} && npm install)`);
-      });
-      return codeBlock(lines, "No install files found.");
-    },
-    Usage: usage,
-    Commands: usage,
-    Models: () => {
-      const providers = files.filter((path) => path.includes("/providers/") && path.endsWith(".py") && !path.endsWith("__init__.py"))
-        .map((path) => stem(path).charAt(0).toUpperCase() + stem(path).slice(1));
-      const items = providers.length ? [`Providers: ${providers.join(", ")}`] : [];
-      if (project.modelSettings.length) items.push(`Chosen with: ${project.modelSettings.map((name) => `\`${name}\``).join(", ")}`);
-      return bullets(items, "No model files or settings found.");
-    },
-    Datasets: () => bullets(
-      files.filter((path) => /\.(csv|json|jsonl|parquet|tsv)$/.test(path)
-        && path.toLowerCase().split("/").slice(0, -1).some((part) => DATA_FOLDERS.includes(part)))
-        .map((path) => `\`${path}\``),
-      "No dataset files in the repository.",
-    ),
-    Metrics: () => {
-      const tests = files.filter((path) => TEST_FILE.test(path) && /\.(py|ts|js)$/.test(path));
-      const workflows = files.filter((path) => path.startsWith(".github/workflows/")).map((path) => path.split("/").pop());
-      const items = tests.length ? [`${tests.length} test files`] : [];
-      if (workflows.length) items.push(`Checked on every change by: ${workflows.join(", ")}`);
-      return bullets(items, "No tests found yet.");
-    },
-    "Use case": () => {
-      const paragraph = project.problem.split(/\n\s*\n/).map((part) => part.trim()).find((part) => part && !part.startsWith("#"));
-      return paragraph ? paragraph.split(/\s+/).join(" ") : "Add a problem statement (docs/PROBLEM.md) to describe the use case.";
-    },
-    "Transaction flow": () => bullets(
-      named(files, /payment|transaction|checkout|approval|wallet|ledger/).map((path) => `\`${path}\``),
-      "No payment code found.",
-    ),
-    Security: () => bullets(
-      named(files, /privacy|sanitize|auth|security|trust|lookalike|https/).map((path) => `\`${path}\``),
-      "No security-related files found.",
-    ),
-    Integrations: () => bullets(
-      files.filter((path) => path.startsWith(".github/workflows/") || /(^|\/)action\.ya?ml$/.test(path)).map((path) => `\`${path}\``),
-      "No integrations found.",
-    ),
-  };
-}
-
-function renderSection(project, rules) {
-  const write = writers(project);
-  const titles = [...new Set(project.categories.flatMap((name) => rules.sections[name]))];
-  const labels = project.categories.map((name) => rules.categories[name].label).join(", ");
-  const lines = [
-    "## Project overview",
-    "",
-    `**Type:** ${labels}  `,
-    `**Built with:** ${project.stack.join(", ") || "not detected"}`,
-    "",
-    "<sub>This section is refreshed automatically when the code changes. Edit the rest of the README by hand.</sub>",
-  ];
-  titles.forEach((title) => lines.push("", `### ${title}`, "", write[title]()));
-  return lines.join("\n");
-}
-
-function modelSettings(contents) {
-  const names = new Set();
-  Object.entries(contents).filter(([path]) => path.endsWith(".env.example")).forEach(([, text]) => {
-    for (const match of text.matchAll(/^\s*([A-Z_]*MODEL[A-Z_]*)\s*=/gm)) names.add(match[1]);
-  });
-  return [...names].sort();
-}
-
-function chips(id, items, mainFirst) {
-  $(id).replaceChildren(...(items.length ? items : ["none found"]).map((item, index) => {
+function chips(id, items, accent) {
+  const nodes = items.map((item) => {
     const chip = document.createElement("span");
-    chip.className = `chip${mainFirst && index === 0 ? " main" : ""}`;
+    chip.className = `chip${accent ? " accent" : ""}`;
     chip.textContent = item;
     return chip;
-  }));
+  });
+  if (!nodes.length) {
+    const empty = document.createElement("span");
+    empty.className = "empty";
+    empty.textContent = "None found";
+    nodes.push(empty);
+  }
+  $(id).replaceChildren(...nodes);
 }
 
-async function generate(rules) {
-  $("result").hidden = true;
-  const repo = parseRepo($("repo").value);
-  setStatus("Reading the repository from GitHub…", "loading");
-  const { branch, all, truncated } = await readRepo(repo);
-  const files = all.filter((path) => keepFile(path, rules)).sort();
-  const wanted = wantedFiles(all, rules);
-  const texts = await Promise.all(wanted.map((path) => getText(repo, branch, path)));
-  const contents = Object.fromEntries(wanted.map((path, index) => [path, texts[index]]));
-  const problem = $("problem").value.trim() || (await getText(repo, branch, "docs/PROBLEM.md"));
-  const stack = detectStack(files, contents, rules);
-  const project = {
-    files,
-    contents,
-    problem,
-    stack,
-    categories: detectCategories(files, stack, problem, rules),
-    features: detectFeatures(files, rules),
-    modelSettings: modelSettings(contents),
-  };
-  const markdown = renderSection(project, rules);
-  chips("categories", project.categories.map((name) => rules.categories[name].label), true);
-  chips("stack", project.stack);
-  chips("features", project.features);
-  $("raw").textContent = markdown;
-  $("rendered").innerHTML = renderMarkdown(markdown);
+function scoreRows(project, rules) {
+  const top = Math.max(THRESHOLD + 2, ...Object.values(project.scores));
+  const rows = Object.entries(project.scores)
+    .sort((a, b) => b[1] - a[1])
+    .map(([name, score]) => {
+      const row = document.createElement("div");
+      row.className = `score-row${project.categories.includes(name) ? " kept" : ""}`;
+      row.innerHTML = `<span class="score-name"></span>
+        <span class="score-track"><span class="score-bar"></span><span class="score-line"></span></span>
+        <span class="score-value"></span>`;
+      row.querySelector(".score-name").textContent = rules.categories[name].label;
+      row.querySelector(".score-bar").style.width = `${(score / top) * 100}%`;
+      row.querySelector(".score-line").style.left = `${(THRESHOLD / top) * 100}%`;
+      row.querySelector(".score-value").textContent = score;
+      row.setAttribute("aria-label", `${rules.categories[name].label}: ${score} points`);
+      return row;
+    });
+  $("scores").replaceChildren(...rows);
+}
+
+function showResult(project, rules) {
+  const labels = project.categories.map((name) => rules.categories[name].label);
+  $("stat-type").textContent = labels[0];
+  $("stat-type-more").textContent = labels.length > 1 ? `also ${labels.slice(1).join(", ")}` : "single type";
+  $("stat-files").textContent = project.files.length.toLocaleString();
+  $("stat-branch").textContent = `${project.repo.owner}/${project.repo.name} · ${project.branch}`;
+  $("stat-stack").textContent = project.stack.length;
+  $("stat-features").textContent = project.features.length;
+  chips("stack", project.stack, false);
+  chips("features", project.features, true);
+  scoreRows(project, rules);
+  $("raw").textContent = project.markdown;
+  $("rendered").innerHTML = renderMarkdown(project.markdown);
   $("result").hidden = false;
-  const note = truncated ? " Very large repository: only part of it was read." : "";
-  setStatus(`Done: ${files.length} files read from ${repo.owner}/${repo.name} (${branch}).${note}`, "");
+  const note = project.truncated ? " Very large repository: only part of it was read." : "";
+  setStatus(`Done in ${((performance.now() - project.started) / 1000).toFixed(1)}s.${note}`);
+}
+
+async function generate(rulesReady) {
+  $("error").hidden = true;
+  setBusy(true);
+  setStatus("");
+  const started = performance.now();
+  try {
+    const rules = await rulesReady;
+    const project = await analyseRepo($("repo").value, $("problem").value, rules);
+    project.started = started;
+    showResult(project, rules);
+  } catch (error) {
+    showError(error);
+  } finally {
+    setBusy(false);
+  }
+}
+
+function setView(view) {
+  $("panes").dataset.view = view;
+  document.querySelectorAll(".segmented button").forEach((button) => {
+    button.setAttribute("aria-selected", String(button.dataset.view === view));
+  });
+}
+
+function download() {
+  const blob = new Blob([$("raw").textContent], { type: "text/markdown" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "README-section.md";
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+async function copy() {
+  try {
+    await navigator.clipboard.writeText($("raw").textContent);
+    $("copy").textContent = "Copied";
+    setTimeout(() => ($("copy").textContent = "Copy"), 1500);
+  } catch {
+    setStatus("Copy did not work here. Select the markdown and copy it by hand.");
+  }
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("theme").title = `Theme: ${theme}`;
+  localStorage.setItem("readme-demo-theme", theme);
+}
+
+function wireUp(rulesReady) {
+  $("form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    generate(rulesReady);
+  });
+  document.querySelectorAll(".example").forEach((button) => {
+    button.addEventListener("click", () => {
+      $("repo").value = button.dataset.repo;
+      $("problem").value = "";
+      generate(rulesReady);
+    });
+  });
+  document.querySelectorAll(".segmented button").forEach((button) => {
+    button.addEventListener("click", () => setView(button.dataset.view));
+  });
+  $("copy").addEventListener("click", copy);
+  $("download").addEventListener("click", download);
 }
 
 async function start() {
-  let rules;
-  try {
-    rules = await (await fetch("../rules.json")).json();
-  } catch {
-    setStatus("Could not load rules.json. Serve this folder with: python -m http.server (from tools/readme-gen).", "error");
-    $("go").disabled = true;
-    return;
-  }
-  $("form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    $("go").disabled = true;
-    try {
-      await generate(rules);
-    } catch (error) {
-      const offline = error instanceof TypeError;
-      setStatus(offline ? "Could not reach GitHub. Check the internet connection and try again." : error.message, "error");
-    } finally {
-      $("go").disabled = false;
-    }
+  applyTheme(localStorage.getItem("readme-demo-theme") || "auto");
+  $("theme").addEventListener("click", () => {
+    const next = THEMES[(THEMES.indexOf(document.documentElement.dataset.theme) + 1) % THEMES.length];
+    applyTheme(next);
   });
-  $("copy").addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText($("raw").textContent);
-      setStatus("Markdown copied.", "");
-    } catch {
-      setStatus("Copy did not work here. Select the text and copy it by hand.", "error");
-    }
+  if (window.matchMedia("(max-width: 900px)").matches) setView("rendered");
+  // Buttons work straight away and wait for the rules if they are still loading.
+  const rules = fetch("../rules.json").then((response) => response.json());
+  wireUp(rules);
+  rules.catch(() => {
+    showError({ title: "Could not load rules.json", message: "Serve this folder with python -m http.server from tools/readme-gen, then open /demo/." });
+    $("go").disabled = true;
   });
 }
 
