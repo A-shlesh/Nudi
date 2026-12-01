@@ -294,7 +294,7 @@ def answer(
     except ValueError:
         if target and not target[1].search(reply):
             return _ask_fallback(question, page, language, earlier)
-        return reply, mode, None, None  # a plain-text answer: still useful, just nothing to highlight
+        return reply.strip()[:600], mode, None, None  # plain text: still useful, just nothing to highlight
     text = data.get("answer") if isinstance(data, dict) else None
     if not isinstance(text, str) or not text.strip() or (target and not target[1].search(text)):
         return _ask_fallback(question, page, language, earlier)

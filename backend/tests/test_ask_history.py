@@ -82,6 +82,19 @@ def test_private_data_in_the_history_never_reaches_the_ai(client, ai):
     assert "4111" not in prompts[0]
 
 
+def test_a_very_long_earlier_answer_is_shortened_not_refused(client, ai):
+    prompts = ai(json.dumps({"answer": "Fine.", "element_id": None, "source": None}))
+    history = [{"question": "Q" * 400, "answer": "A" * 1500}]
+    ask(client, "And now?", history=history)
+    assert "A" * 1000 in prompts[0] and "A" * 1001 not in prompts[0]
+    assert "Q" * 301 not in prompts[0]
+
+
+def test_a_long_plain_text_ai_answer_is_shortened(client, ai):
+    ai("word " * 300)
+    assert len(ask(client, "Tell me about this page")["answer"]) <= 600
+
+
 def test_more_than_five_earlier_questions_are_refused(client):
     body = {"question": "Hi", "page": BILL_PAGE, "history": EARLIER * 6}
     assert client.post("/ask", json=body).status_code == 422
