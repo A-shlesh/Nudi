@@ -373,13 +373,13 @@ Free for the elder and their family. The plan is to charge the organisations tha
 
 ## Repository tools
 
-**Commit message hook.** Suggests a message like `scribble: update the roadmap` from what you staged, ready to edit in your editor. Rules pick the prefix (`whack`, `unbreak`, `polish`, `brainwave`, `experiment`, `blueprint`, `scribble`, `tune`, `checkpoint`); an optional Bedrock model writes the description, and with no key it still works offline. Install once per clone:
+**Commit message hook.** Suggests a message like `scribble: update the roadmap` from what you staged, ready to edit in your editor. Rules pick the prefix (`whack`, `unbreak`, `polish`, `brainwave`, `experiment`, `blueprint`, `scribble`, `tune`, `checkpoint`) and the description comes from the diff itself (`whack: add google login`). With a Gemini or Groq key (the same ones in `backend/.env`) the AI writes it instead; with no key it still works offline. Install once per clone:
 
 ```bash
 ./tools/commit-hook/install.sh
 ```
 
-On Windows: `.\tools\commit-hook\install.ps1`. Details in [tools/commit-hook](tools/commit-hook/README.md).
+On Windows: `.\tools\commit-hook\install.ps1`. Pass a folder to use it in any other repository. Details in [tools/commit-hook](tools/commit-hook/README.md).
 
 ## Team
 
