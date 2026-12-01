@@ -20,6 +20,8 @@ export function applyTextSize(app: HTMLElement): void {
 
 function setLabel(button: HTMLElement, iconHtml: HTMLElement, text: string): void {
   button.replaceChildren(iconHtml, el("span", "", text));
+  button.setAttribute("aria-label", text);
+  button.title = text;
 }
 
 export function buildControls(options: ControlsOptions): HTMLElement {
