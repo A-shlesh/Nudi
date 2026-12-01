@@ -111,7 +111,7 @@ def test_same_page_twice_asks_ai_once(client, ai):
 def test_ask_uses_ai_answer(client, ai):
     ai("It costs 500 rupees.")
     body = client.post("/ask", json={"question": "How much?", "page": PAGE}).json()
-    assert body == {"answer": "It costs 500 rupees.", "mode": "gemini"}
+    assert body == {"answer": "It costs 500 rupees.", "mode": "gemini", "element_id": None, "source": None}
 
 
 def test_explain_uses_ai(client, ai):

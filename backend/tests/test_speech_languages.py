@@ -1,5 +1,7 @@
 # Check that speech and Ask accept the selected language without calling external services.
 
+import json
+
 import httpx
 import pytest
 
@@ -61,15 +63,27 @@ def test_ask_requests_the_selected_language_and_keeps_page_labels(client, monkey
     def fake_generate(system, prompt, **kwargs):
         assert "Answer in plain Kannada" in system
         assert "exactly as shown" in system
-        assert "Bangalore Region" in prompt
-        return "ಈ ಪುಟದಲ್ಲಿ Bangalore Region ಆಯ್ಕೆ ಇದೆ.", "gemini"
+        assert kwargs["want_json"] is True
+        assert '[new] link "Bangalore Region" (section: New/Existing RC Request Status)' in prompt
+        assert '[amend] link "Bangalore Region" (section: Amendment Requests Status)' in prompt
+        return json.dumps({
+            "answer": "Amendment Requests Status ಅಡಿಯಲ್ಲಿ Bangalore Region ಆಯ್ಕೆ ಮಾಡಿ.",
+            "element_id": "amend",
+            "source": "Amendment Requests Status",
+        }), "gemini"
 
     monkeypatch.setattr(llm, "generate", fake_generate)
     result = client.post("/ask", json={
-        "language": "kn", "question": "Where do I go?",
-        "page": {"url": "https://example.com", "text": "Bangalore Region"},
+        "language": "kn", "question": "Where do I check my correction request?",
+        "page": {"url": "https://example.com", "elements": [
+            {"id": "new", "kind": "link", "label": "Bangalore Region", "section": "New/Existing RC Request Status"},
+            {"id": "amend", "kind": "link", "label": "Bangalore Region", "section": "Amendment Requests Status"},
+        ]},
     })
-    assert result.json() == {"answer": "ಈ ಪುಟದಲ್ಲಿ Bangalore Region ಆಯ್ಕೆ ಇದೆ.", "mode": "gemini"}
+    assert result.json() == {
+        "answer": "Amendment Requests Status ಅಡಿಯಲ್ಲಿ Bangalore Region ಆಯ್ಕೆ ಮಾಡಿ.",
+        "mode": "gemini", "element_id": "amend", "source": "Amendment Requests Status",
+    }
 
 
 def test_speak_rejects_an_arbitrary_voice_id(client):

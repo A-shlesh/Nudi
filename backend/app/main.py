@@ -80,6 +80,8 @@ def _clean(page: PageSnapshot) -> None:
     page.text = redact(page.text)
     for element in page.elements:
         element.label = redact(element.label)
+        element.section = redact(element.section)
+        element.nearby = redact(element.nearby)
 
 
 @app.post("/simplify", response_model=SimplifyResponse)
@@ -107,8 +109,8 @@ def simplify(page: PageSnapshot):
 @app.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest):
     _clean(request.page)
-    answer, mode = ai_features.answer(redact(request.question), request.page, request.language)
-    return AskResponse(answer=answer, mode=mode)
+    answer, mode, element_id, source = ai_features.answer(redact(request.question), request.page, request.language)
+    return AskResponse(answer=answer, mode=mode, element_id=element_id, source=source)
 
 
 @app.post("/explain", response_model=ExplainResponse)
