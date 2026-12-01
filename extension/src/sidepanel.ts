@@ -31,7 +31,7 @@ import { getSettings, loadSettings, saveSettings } from "./lib/settings";
 import { buildSiteCheck } from "./lib/siteCheck";
 import { STYLES } from "./lib/styles";
 import { el } from "./lib/ui";
-import { speak, stopSpeaking } from "./lib/voice";
+import { speak, speakAlways, stopSpeaking } from "./lib/voice";
 import { parseCommand } from "./lib/voiceCommands";
 import type { Action, FamilyState, PageElement, PageReadResult, SimplifyResponse, TabRequest, TrustResult } from "./types";
 
@@ -253,8 +253,7 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
       }
     },
     onHeard: (said) => {
-      askFold.fold.open = true; // so a spoken question's answer is visible
-      handleSpoken(said, result, askBox);
+      handleSpoken(said, result, trust, askBox, () => { askFold.fold.open = true; });
     },
   });
 
@@ -283,12 +282,12 @@ chrome.storage.session.onChanged.addListener((changes) => {
 });
 
 /** Act on spoken words such as "option two", "pay", "read again", or a question. */
-function handleSpoken(said: string, result: SimplifyResponse, askBox: AskBox): void {
+function handleSpoken(said: string, result: SimplifyResponse, trust: TrustResult | null, askBox: AskBox, openAsk: () => void): void {
   // While Nudi's question back is open, "option two" means its second button.
-  const command = parseCommand(said, askBox.choiceCount() || result.actions.length);
+  const command = parseCommand(said, askBox.choiceCount() || result.actions.length, getSettings().language);
   switch (command.type) {
     case "read":
-      speak(result.summary);
+      speakAlways(spokenText(result, trust));
       break;
     case "close":
       stopSpeaking();
@@ -304,6 +303,7 @@ function handleSpoken(said: string, result: SimplifyResponse, askBox: AskBox): v
       break;
     }
     case "ask":
+      openAsk();
       askBox.ask(command.text);
       break;
   }

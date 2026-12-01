@@ -1,10 +1,6 @@
-// Turns what the user SAID into a command for the Action View.
-// Examples:
-//   "option two" / "second" / "2"  -> press big button 2
-//   "pay the bill"                 -> press the payment button (still asks first!)
-//   "read again"                   -> read the page aloud again
-//   "close"                        -> close Nudi
-//   anything else                  -> treated as a question for "Ask Nudi"
+// Matches short spoken commands and leaves other speech as a question.
+
+import type { SpeechLanguage } from "../types";
 
 export type Command =
   | { type: "action"; index: number }
@@ -13,35 +9,54 @@ export type Command =
   | { type: "close" }
   | { type: "ask"; text: string };
 
-const NUMBER_WORDS: Record<string, number> = {
-  one: 1, first: 1, "1": 1,
-  two: 2, second: 2, "2": 2, to: 2, too: 2,
-  three: 3, third: 3, "3": 3,
-  four: 4, fourth: 4, "4": 4, for: 4,
-  five: 5, fifth: 5, "5": 5,
-};
+const commands = {
+  en: {
+    numbers: ["one first", "two second", "three third", "four fourth", "five fifth"],
+    option: /^(?:option|number)\s+(.+)$/u,
+    read: /^(?:read(?: it| the page)?(?: aloud| again)?|repeat(?: it)?|again)$/u,
+    pay: /^(?:pay(?: the bill| now)?|make (?:a|the) payment|payment|buy|checkout)$/u,
+    close: /^(?:stop(?: reading)?|close(?: nudi)?|exit|bye|goodbye)$/u,
+    ask: /^ask(?: nudi)?\s+(.+)$/iu,
+  },
+  kn: {
+    numbers: ["ಒಂದು ಮೊದಲ ಮೊದಲನೆಯ", "ಎರಡು ಎರಡನೇ ಎರಡನೆಯ", "ಮೂರು ಮೂರನೇ ಮೂರನೆಯ", "ನಾಲ್ಕು ನಾಲ್ಕನೇ ನಾಲ್ಕನೆಯ", "ಐದು ಐದನೇ ಐದನೆಯ"],
+    option: /^(?:(?:ಆಯ್ಕೆ|ನಂಬರ್|ಸಂಖ್ಯೆ)\s+(.+)|(.+)\s+ಆಯ್ಕೆ)$/u,
+    read: /^(?:ಮತ್ತೆ ಓದಿ|ಮತ್ತೊಮ್ಮೆ ಓದಿ|ಪುನಃ ಓದಿ|ಓದಿ)$/u,
+    pay: /^(?:ಪಾವತಿಸಿ|ಪಾವತಿ ಮಾಡಿ|ಹಣ ಪಾವತಿಸಿ|ಹಣ ಕೊಡಿ|ಬಿಲ್ ಪಾವತಿಸಿ)$/u,
+    close: /^(?:ನಿಲ್ಲಿಸಿ|ನಿಲ್ಲಿಸು|ಮುಚ್ಚಿ|ಸಾಕು)$/u,
+    ask: /^(?:ನುಡಿಗೆ\s+)?ಕೇಳಿ\s+(.+)$/u,
+  },
+  hi: {
+    numbers: ["एक पहला", "दो दूसरा दूसरी", "तीन तीसरा तीसरी", "चार चौथा चौथी", "पाँच पांच पाँचवां पांचवां"],
+    option: /^(?:(?:विकल्प|ऑप्शन|नंबर|संख्या)\s+(.+)|(.+)\s+(?:विकल्प|ऑप्शन))$/u,
+    read: /^(?:फिर(?: से)? पढ़ो|फिर(?: से)? पढ़िए|दोबारा पढ़ो|दोबारा पढ़िए|पढ़ो|पढ़िए)$/u,
+    pay: /^(?:भुगतान (?:करो|करें|कीजिए)|पैसे (?:दो|दीजिए)|बिल (?:भरो|भरें))$/u,
+    close: /^(?:रुको|रुकिए|रुक जाइए|बंद करो|बंद करें|बस)$/u,
+    ask: /^(?:नुडी से\s+)?(?:पूछो|पूछिए|पूछें)\s+(.+)$/u,
+  },
+} satisfies Record<SpeechLanguage, {
+  numbers: string[];
+  option: RegExp;
+  read: RegExp;
+  pay: RegExp;
+  close: RegExp;
+  ask: RegExp;
+}>;
 
-// Starting words that show the user is asking, not commanding.
-const QUESTION_START = /^(how|what|when|where|why|who|which|is|are|can|should|do|does|will)\b/;
+export function parseCommand(spoken: string, actionCount: number, language: SpeechLanguage): Command {
+  const original = spoken.normalize("NFC").trim().replace(/[.!?।]+$/u, "").trim();
+  const text = original.toLowerCase().replace(/\s+/gu, " ");
+  const rules = commands[language];
+  const question = rules.ask.exec(original)?.[1];
+  if (question) return { type: "ask", text: question };
+  if (rules.close.test(text)) return { type: "close" };
+  if (rules.read.test(text)) return { type: "read" };
+  if (rules.pay.test(text)) return { type: "pay" };
 
-export function parseCommand(spoken: string, actionCount: number): Command {
-  const text = spoken.toLowerCase().trim().replace(/[.!?]+$/, "");
-
-  if (/\b(read|repeat|again)\b/.test(text)) return { type: "read" };
-  if (/^(close|stop|exit|bye|goodbye)\b/.test(text)) return { type: "close" };
-  if (QUESTION_START.test(text)) return { type: "ask", text: spoken };
-
-  // "option two", "number 3", or just "two".
-  const words = text.split(/\s+/);
-  const isShort = words.length <= 3;
-  for (const word of words) {
-    const number = NUMBER_WORDS[word];
-    // Small words like "to" and "for" only count in very short phrases.
-    if (number && number <= actionCount && (isShort || /^\d$/.test(word))) {
-      return { type: "action", index: number - 1 };
-    }
-  }
-
-  if (/\b(pay|payment|buy|checkout)\b/.test(text)) return { type: "pay" };
+  const option = rules.option.exec(text);
+  const number = option?.[1] ?? option?.[2] ?? text;
+  const digit = ["12345", "೧೨೩೪೫", "१२३४५"].map((digits) => number.length === 1 ? digits.indexOf(number) : -1);
+  const index = digit.find((value) => value >= 0) ?? rules.numbers.findIndex((words) => words.split(" ").includes(number));
+  if (index >= 0 && index < actionCount) return { type: "action", index };
   return { type: "ask", text: spoken };
 }
