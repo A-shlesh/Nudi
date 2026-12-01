@@ -2,6 +2,10 @@
 
 import { language, locale, setLanguage, t } from "./i18n.js";
 
+import { dashboardNotifications } from "./notifications.js";
+
+const notifications = dashboardNotifications(document.getElementById("push-button"), document.getElementById("push-feedback"), api);
+
 const POLL_MS = 3000;
 const SESSION_KEY = "nudiFamilyDashboard";
 const LANGUAGE_KEY = "nudiFamilyDashboardLanguage";
@@ -51,6 +55,7 @@ function show(screen, moveFocus = false) {
 
 function disconnect(message) {
   session = null;
+  void notifications.prepare(null);
   feed = null;
   lastFeed = "";
   lastPhone = "";
@@ -314,6 +319,7 @@ async function refresh() {
       $("action-feedback").textContent = "";
     }
     show("feed-screen");
+    void notifications.prepare(current);
   } catch {
     if (current !== session) return;
     const status = activeScreen === "feed-screen" ? $("action-feedback") : $("wait-title");
@@ -381,12 +387,16 @@ $("language").value = load(LANGUAGE_KEY) || "en";
 setLanguage($("language").value);
 $("language").onchange = (event) => {
   setLanguage(event.target.value);
+  notifications.draw();
   save(LANGUAGE_KEY, language);
   if (feed) drawFeed();
   else if (session) void refresh();
 };
 $("digest").ontoggle = drawDigest;
-$("unlink").onclick = () => disconnect();
+$("unlink").onclick = () => {
+  void notifications.disconnect(session).catch(() => {});
+  disconnect();
+};
 $("cancel-join").onclick = () => disconnect();
 
 // The invite (or, in demo mode, a ready helper token) arrives after the #, so it never

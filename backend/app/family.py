@@ -18,7 +18,7 @@ from typing import Literal, NamedTuple
 from urllib.parse import urlparse
 
 import segno
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import BackgroundTasks, APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from .privacy import redact
@@ -502,8 +502,14 @@ def _require_sharing(family: dict) -> None:
         raise HTTPException(409, "Family sharing is not on.")
 
 
+def _notify_helpers(tasks: BackgroundTasks, family_id: str) -> None:
+    from .push import notify
+
+    tasks.add_task(notify, family_id)
+
+
 @router.post("/family/questions")
-def send_question(body: QuestionIn, family: dict = Depends(elder_family)):
+def send_question(body: QuestionIn, tasks: BackgroundTasks, family: dict = Depends(elder_family)):
     _require_sharing(family)
     question = _shared_text(body.question)
     if not question.replace("[hidden]", "").strip():
@@ -520,6 +526,7 @@ def send_question(body: QuestionIn, family: dict = Depends(elder_family)):
     db = storage()
     family_id = family["family_id"]
     if db.add_question(family_id, item, since=item["at"] - QUESTION_WINDOW_SECONDS, limit=QUESTION_LIMIT):
+        _notify_helpers(tasks, family_id)
         return item
     previous = db.get_question(family_id, body.id)
     if previous:
@@ -608,7 +615,7 @@ def voice_note_text(elder: str, amount: str | None, site: str, age_days: int | N
 
 
 @router.post("/approvals")
-def create_approval(body: ApprovalIn, family: dict = Depends(elder_family)):
+def create_approval(body: ApprovalIn, tasks: BackgroundTasks, family: dict = Depends(elder_family)):
     _require_sharing(family)
     site = _clean_site(body.site)
     reasons = _server_reasons(site, body.age_days)
@@ -632,6 +639,7 @@ def create_approval(body: ApprovalIn, family: dict = Depends(elder_family)):
         _store_event(family, {"kind": "site_check_requested", "site": site})
     else:
         _store_event(family, {"kind": "approval_requested", "amount_text": amount, "site": site})
+    _notify_helpers(tasks, family["family_id"])
     return {"approval_id": approval["id"]}
 
 

@@ -4,3 +4,4 @@ boto3
 httpx
 mangum
 segno
+pywebpush>=2.0,<3

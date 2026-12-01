@@ -7,6 +7,8 @@
     <meta name="theme-color" content="#123e37" />
     <title>Nudi Family</title>
     <link rel="icon" href="icon.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -98,6 +100,10 @@
           <p id="phone-feedback" class="feedback" role="status"></p>
         </form>
       </details>
+      <div class="stack">
+        <button id="push-button" class="btn secondary" type="button" hidden></button>
+        <p id="push-feedback" class="feedback" role="status"></p>
+      </div>
       <button id="unlink" class="link" type="button" data-text="disconnect"></button>
     </main>
 

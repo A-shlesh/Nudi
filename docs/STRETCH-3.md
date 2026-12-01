@@ -207,3 +207,10 @@ Every 2 hours, each person says in one line: done, working, or stuck. If someone
 1. Every PR merged with a review and CI passing, and no AI tool mentioned anywhere on GitHub.
 2. Redeploy to AWS and run the demo script on the real laptop and phone.
 3. Update the README "Where things live" table with the new files.
+
+## Phone notification setup
+
+1. Install the backend requirements. From the repo root run the key generator with the backend Python environment and place its three values in the ignored backend .env. Use a team contact address in the subject. Keep the same private key across deploys.
+2. For AWS, configure the SAM parameters PushPublicKey, PushPrivateKey and PushSubject through the team's private deployment settings. Use the HTTPS dashboard address. Existing subscriptions need to be recreated if the server key is replaced.
+3. Pair the phone, open the dashboard, and tap Turn on phone notifications. On iPhone or iPad, add the dashboard to the Home Screen and open it there before enabling notifications.
+4. Close the dashboard and send one test question and one demo approval. Each should show a generic alert and open the dashboard on tap. No website name, amount or question text should appear on the lock screen.

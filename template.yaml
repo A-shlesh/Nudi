@@ -40,6 +40,17 @@ Parameters:
     Default: ""
     Description: Optional ElevenLabs voice id.
 
+  PushPublicKey:
+    Type: String
+    Default: ""
+  PushPrivateKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+  PushSubject:
+    Type: String
+    Default: ""
+
 Globals:
   Function:
     Runtime: python3.12
@@ -78,6 +89,9 @@ Resources:
           BEDROCK_MODEL_ID: !Ref BedrockModelId
           ELEVENLABS_API_KEY: !Ref ElevenLabsApiKey
           ELEVENLABS_VOICE_ID: !Ref ElevenLabsVoiceId
+          NUDI_PUSH_PUBLIC_KEY: !Ref PushPublicKey
+          NUDI_PUSH_PRIVATE_KEY: !Ref PushPrivateKey
+          NUDI_PUSH_SUBJECT: !Ref PushSubject
       Policies:
         # Read and write Family Link tables.
         - DynamoDBCrudPolicy:

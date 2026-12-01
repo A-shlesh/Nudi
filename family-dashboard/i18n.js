@@ -66,6 +66,12 @@ const words = {
   phoneInvalid: ["Enter a valid number with a country code, such as +91.", "+91 ನಂತಹ ದೇಶದ ಕೋಡ್‌ನೊಂದಿಗೆ ಸರಿಯಾದ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.", "+91 जैसे देश कोड के साथ सही नंबर डालें।"],
   saveNumber: ["Save phone number", "ಫೋನ್ ಸಂಖ್ಯೆ ಉಳಿಸಿ", "फ़ोन नंबर सहेजें"],
   phoneSaved: ["Phone number updated.", "ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ.", "फ़ोन नंबर अपडेट हो गया।"],
+  pushOn: ["Turn on phone notifications", "ಫೋನ್ ಅಧಿಸೂಚನೆಗಳನ್ನು ಆನ್ ಮಾಡಿ", "फ़ोन सूचनाएँ चालू करें"],
+  pushOff: ["Turn off phone notifications", "ಫೋನ್ ಅಧಿಸೂಚನೆಗಳನ್ನು ಆಫ್ ಮಾಡಿ", "फ़ोन सूचनाएँ बंद करें"],
+  pushEnabled: ["Phone notifications are on.", "ಫೋನ್ ಅಧಿಸೂಚನೆಗಳು ಆನ್ ಆಗಿವೆ.", "फ़ोन सूचनाएँ चालू हैं।"],
+  pushDisabled: ["Phone notifications are off.", "ಫೋನ್ ಅಧಿಸೂಚನೆಗಳು ಆಫ್ ಆಗಿವೆ.", "फ़ोन सूचनाएँ बंद हैं।"],
+  pushDenied: ["Allow notifications in your browser settings.", "ಬ್ರೌಸರ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅಧಿಸೂಚನೆಗಳನ್ನು ಅನುಮತಿಸಿ.", "ब्राउज़र की सेटिंग में सूचनाओं की अनुमति दें।"],
+  pushError: ["Couldn’t update phone notifications.", "ಫೋನ್ ಅಧಿಸೂಚನೆಗಳನ್ನು ಬದಲಾಯಿಸಲಾಗಲಿಲ್ಲ.", "फ़ोन सूचनाएँ अपडेट नहीं हो सकीं।"],
   disconnect: ["Disconnect this phone", "ಈ ಫೋನ್‌ನ ಸಂಪರ್ಕ ಕಡಿತಗೊಳಿಸಿ", "यह फ़ोन डिस्कनेक्ट करें"],
 };
 
