@@ -383,6 +383,95 @@ On Windows: `.\tools\commit-hook\install.ps1`. Details in [tools/commit-hook](to
 
 **README generator.** A GitHub Action ([`.github/workflows/readme.yml`](.github/workflows/readme.yml)) that keeps the **Project overview** below up to date. When code in `backend/`, `extension/`, `family-dashboard/`, `tools/` or the [problem statement](docs/PROBLEM.md) changes on main, it detects the project type, stack and features, writes the section between the `readme-gen` markers (the rest of this README is never touched) and opens a pull request. It works with no key; with a Bedrock model set up, the model writes the wording. Any repo can reuse it; see [tools/readme-gen](tools/readme-gen/README.md).
 
+<!-- readme-gen:start -->
+## Project overview
+
+**Type:** Web app, Fintech, AI / ML  
+**Built with:** Python, AWS SDK (boto3), FastAPI, httpx, Mangum, Chrome extension, Node.js, esbuild, TypeScript, AWS SAM, GitHub Actions
+
+<sub>This section is refreshed automatically when the code changes. Edit the rest of the README by hand.</sub>
+
+### Features
+
+- Payment checks before money is spent
+- Website trust check
+- Scam warnings
+- Privacy filter
+- Voice: read aloud and talk
+- Several languages
+- Family sharing
+- Dashboard
+- Clarifying questions
+- Plain-word explanations
+- Works offline
+- History
+- Commit message hook
+- README generator
+- AWS deployment
+- Automated checks on GitHub
+
+### Architecture
+
+| Folder | Files | Mostly |
+|---|---|---|
+| `.github/` | 3 | YAML |
+| `backend/` | 62 | Python |
+| `demo/` | 3 | HTML |
+| `docs/` | 5 | Markdown |
+| `extension/` | 55 | TypeScript, JavaScript |
+| `family-dashboard/` | 4 | JavaScript, HTML |
+| `tools/` | 26 | Python, Markdown |
+
+### Install
+
+```bash
+pip install -r backend/requirements.txt
+(cd extension && npm install)
+./tools/commit-hook/install.sh
+```
+
+### Usage
+
+```bash
+./start.sh
+(cd extension && npm run build)
+(cd extension && npm run watch)
+(cd extension && npm run typecheck)
+(cd extension && npm run package)
+```
+
+### Use case
+
+Older people in India are moving online for electricity bills, banking, government services and shopping, often alone. Websites are cluttered and written for confident users: timers rush them, paid extras are ticked without asking, and words like "KYC", "convenience fee" or "auto-debit" are never explained. Fake "BESCOM bill" or "KYC update" websites look exactly like the real ones, and one wrong tap on a payment can empty a pension account. Many also read Kannada or Hindi more comfortably than English.
+
+### Transaction flow
+
+- `extension/src/lib/paymentGuard.ts`
+
+### Security
+
+- `backend/app/domain_trust.py`
+- `backend/app/privacy.py`
+- `backend/app/trust/https_check.py`
+- `backend/app/trust/lookalike.py`
+- `extension/src/lib/sanitize.ts`
+- Kept out of git: `.env`, `backend/nudi.db`, `samconfig.toml`
+
+### Models
+
+- Providers: Bedrock, Gemini, Groq, Ollama
+- Chosen with: `BEDROCK_MODEL_ID`, `ELEVENLABS_MODEL_ID`, `GEMINI_MODEL`, `GROQ_MODEL`, `OLLAMA_MODEL`
+
+### Datasets
+
+- `docs/samples/ahara-snapshot.json`
+
+### Metrics
+
+- 277 automated tests in 31 files
+- Checked on every change by: ci.yml, readme.yml, release.yml
+<!-- readme-gen:end -->
+
 ## Team
 
 Built for wHACK by **Ashlesh**, **Sushant**, **Pranav** and **Sandesh**.
