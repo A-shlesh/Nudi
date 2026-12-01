@@ -185,6 +185,7 @@ We do **not** write code before the hackathon. The prototype on `main` (tag `v1.
 ### Not doing (decided)
 
 - PDF reading.
+- The "I'm confused" button (C5): removed. Ask now offers "Shall I open it for you?" after it highlights a button, which covers the next step.
 - Training our own scam model (for example Laya): it needs labelled data we don't have.
 - Relying on any website on stage that hasn't passed a Chrome walkthrough.
 
