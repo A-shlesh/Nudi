@@ -416,12 +416,12 @@ On Windows: `.\tools\commit-hook\install.ps1`. Pass a folder to use it in any ot
 | Folder | Files | Mostly |
 |---|---|---|
 | `.github/` | 3 | YAML |
-| `backend/` | 67 | Python |
+| `backend/` | 69 | Python |
 | `demo/` | 3 | HTML |
 | `docs/` | 7 | Markdown |
 | `extension/` | 60 | TypeScript, JavaScript |
-| `family-dashboard/` | 5 | JavaScript, HTML |
-| `tools/` | 38 | Python, JavaScript |
+| `family-dashboard/` | 8 | JavaScript, HTML |
+| `tools/` | 39 | Python, JavaScript |
 
 ### Install
 
@@ -469,7 +469,7 @@ Older people in India are moving online for electricity bills, banking, governme
 
 ### Metrics
 
-- 332 automated tests in 35 files
+- 338 automated tests in 36 files
 - Checked on every change by: ci.yml, readme.yml, release.yml
 
 ### Commands
