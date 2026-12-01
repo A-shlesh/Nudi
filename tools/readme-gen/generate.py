@@ -71,16 +71,25 @@ def render(project: Project, sections: dict[str, str]) -> str:
     return "\n".join(lines)
 
 
+def readme_intro(readme: str) -> str:
+    # The first plain paragraphs of the hand-written README, skipping badges, images and the generated part.
+    text = re.sub(re.escape(START) + ".*?" + re.escape(END), "", readme, flags=re.DOTALL)
+    paragraphs = [part.strip() for part in text.split("\n\n") if part.strip()]
+    plain = [part for part in paragraphs if not part.startswith(("#", "[", "!", "<", "|", "```", ">"))]
+    return "\n\n".join(plain[:2])
+
+
 def starter(project: Project) -> str:
     return f"# {project.name}\n\n{use_case(project)}\n"
 
 
 def refresh(root: Path, readme_path: Path, problem_path: Path) -> bool:
+    old = readme_path.read_text(encoding="utf-8") if readme_path.is_file() else ""
     problem = problem_path.read_text(encoding="utf-8") if problem_path.is_file() else ""
     if not problem:
-        print(f"No problem statement at {problem_path}; using the files only.")
+        print(f"No problem statement at {problem_path}; using the README intro and the files.")
+        problem = readme_intro(old)
     project = detect(root, problem)
-    old = readme_path.read_text(encoding="utf-8") if readme_path.is_file() else ""
     new = merge(old or starter(project), render(project, write_sections(project)))
     if new == old:
         return False

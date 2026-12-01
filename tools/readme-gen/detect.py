@@ -82,7 +82,17 @@ def detect_stack(files: list[str], read) -> list[str]:
             found += known(node_packages(read(path)), RULES["node_packages"])
     if any(path.startswith(".github/workflows/") for path in files):
         found.append("GitHub Actions")
-    return list(dict.fromkeys(found))
+    language = main_language(files)
+    return list(dict.fromkeys(([language] if language else []) + found))
+
+
+def main_language(files: list[str]) -> str | None:
+    counts: dict[str, int] = {}
+    for path in files:
+        label = RULES["languages"].get(Path(path).suffix.lower())
+        if label:
+            counts[label] = counts.get(label, 0) + 1
+    return max(sorted(counts), key=counts.get) if counts else None
 
 
 def category_score(rule: dict, files: list[str], stack: list[str], problem: str) -> int:
@@ -96,7 +106,11 @@ def category_score(rule: dict, files: list[str], stack: list[str], problem: str)
 def detect_categories(files: list[str], stack: list[str], problem: str) -> list[str]:
     scores = {name: category_score(rule, files, stack, problem) for name, rule in RULES["categories"].items()}
     chosen = [name for name, score in scores.items() if score >= CATEGORY_THRESHOLD]
-    return sorted(chosen, key=lambda name: -scores[name]) or ["web_app"]
+    if chosen:
+        return sorted(chosen, key=lambda name: -scores[name])
+    # Nothing is clear: take the best guess, or call it a web app when there is no signal at all.
+    best = max(scores, key=scores.get)
+    return [best] if scores[best] > 0 else ["web_app"]
 
 
 def detect_features(files: list[str]) -> list[str]:

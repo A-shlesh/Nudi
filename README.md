@@ -393,26 +393,26 @@ On Windows: `.\tools\commit-hook\install.ps1`. Pass a folder to use it in any ot
 
 ### Features
 
-- Payment checks before money is spent: Always asks before any money is spent and blocks payments on scam websites using fixed rules.
-- Website trust check: Checks whether a website is genuine by looking at its age, look-alike names, and https status.
-- Scam warnings: Warns users about scams and dark patterns on cluttered web pages.
-- Privacy filter: Ensures sensitive data like passwords, OTPs, card, and bank details are never read or sent.
-- Voice: read aloud and talk: Explains the page aloud in English, Kannada, or Hindi.
-- Several languages: Supports reading and understanding in English, Kannada, and Hindi.
-- Family sharing: Lets a family member approve a payment or answer a question from their own phone when they are not nearby.
-- Dashboard: Provides an overview for family members to look out for their elderly relatives.
-- Clarifying questions: Helps users understand confusing terms like "KYC", "convenience fee", or "auto-debit".
-- Plain-word explanations: Turns busy pages and complex words into plain explanations on screen and aloud.
-- Works offline: Functions properly even with no internet connection and no AI key.
-- History: Keeps track of past website interactions for the user.
-- Git hook that suggests prefixed commit messages: Helps developers maintain consistent commit messages.
-- GitHub Action that keeps the README overview up to date: Automatically updates project documentation on GitHub.
-- AWS deployment: Supports running and deploying the project on AWS infrastructure.
-- Automated checks on GitHub: Runs automated tests and checks on every change.
+- Payment checks before money is spent: Always asks before any money is spent, and blocks payments on scam websites.
+- Website trust check: Checks whether a website is genuine (age, look-alike names, https) and warns about scams and dark patterns.
+- Scam warnings: Warns users about scams and dark patterns.
+- Privacy filter: Never reads or sends passwords, OTPs, card or bank details.
+- Voice: read aloud and talk: Explains the page aloud in English, Kannada or Hindi.
+- Several languages: Supports English, Kannada, and Hindi.
+- Family sharing: Lets a family member approve a payment or answer a question from their own phone.
+- Dashboard: Helps family members look out for their older relatives.
+- Clarifying questions: Allows family members to answer questions from their own phones.
+- Plain-word explanations: Explains the page in plain words on screen and aloud, turning a busy page into a few big choices while pointing at the real button.
+- Works offline: Everything still works with no AI key and no internet.
+- History: Keeps track of past helper interactions.
+- Git hook that suggests prefixed commit messages: Helps developers write consistent commit messages.
+- GitHub Action that keeps the README overview up to date: Automatically maintains project documentation.
+- AWS deployment: Supports running on cloud infrastructure.
+- Automated checks on GitHub: Runs continuous integration checks on every change.
 
 ### Architecture
 
-The project integrates a Python backend, a Chrome extension built with TypeScript and JavaScript, and family dashboard components to assist elderly users safely browse and make payments online. The codebase is organized into several directories to separate concerns between extension features, backend logic, and documentation.
+The project is organized into modular parts including a Python backend, TypeScript and JavaScript browser extension, HTML demo pages, Markdown documentation, and various developer tools. These parts work together to provide a calm helper that sits beside any website in the browser while maintaining safety and privacy.
 
 | Folder | Files | Mostly |
 |---|---|---|
@@ -426,7 +426,7 @@ The project integrates a Python backend, a Chrome extension built with TypeScrip
 
 ### Install
 
-To get started, make sure you have the required package managers and environments ready, then run the setup commands below:
+Make sure you have Python, Node.js, and the required tools installed on your system before running the setup commands.
 
 ```bash
 pip install -r backend/requirements.txt
@@ -436,7 +436,7 @@ pip install -r backend/requirements.txt
 
 ### Usage
 
-Use the following commands to start up the project, build the extension, watch for changes, typecheck, or package it for use:
+Use the following commands to start the project, build the extension, and run development watches or packaging.
 
 ```bash
 ./start.sh
@@ -448,17 +448,17 @@ Use the following commands to start up the project, build the extension, watch f
 
 ### Use case
 
-Older people in India are moving online for electricity bills, banking, government services and shopping, often alone. Websites are cluttered and written for confident users: timers rush them, paid extras are ticked without asking, and words like "KYC", "convenience fee" or "auto-debit" are never explained. Fake "BESCOM bill" or "KYC update" websites look exactly like the real ones, and one wrong tap on a payment can empty a pension account. Many also read Kannada or Hindi more comfortably than English.
+Older people in India are moving online for electricity bills, banking, government services and shopping, often alone. Websites are cluttered and written for confident users, featuring timers that rush them, automatically ticked paid extras, and unexplained financial terms like "KYC", "convenience fee" or "auto-debit". Fake websites look exactly like real ones, posing a constant risk of emptying pension accounts, especially for those who read Kannada or Hindi more comfortably than English. This project acts as a calm helper that sits beside websites to protect elderly users while preserving their independence, and lets distant family members help approve payments or answer questions safely.
 
 ### Transaction flow
 
-When a payment is attempted, it goes through safety checks to protect the user's pension account:
+Payments are carefully monitored to ensure fixed rules decide when a payment is stopped rather than AI.
 
 - `extension/src/lib/paymentGuard.ts`
 
 ### Security
 
-User data, privacy, and funds are protected through dedicated domain and security checks, ensuring sensitive information is never exposed:
+Users and their sensitive data are protected through domain checks, strict privacy filtering, and keeping sensitive configuration files out of version control.
 
 - `backend/app/domain_trust.py`
 - `backend/app/privacy.py`
@@ -469,22 +469,22 @@ User data, privacy, and funds are protected through dedicated domain and securit
 
 ### Models
 
-The project supports multiple AI providers and models for explaining and summarising content, which can be selected using specific environment variables:
+The project uses various AI providers and models to explain, summarise, and add warnings, which can be chosen using specific environment variables.
 
 - Providers: Bedrock, Gemini, Groq, Ollama
 - Chosen with: `BEDROCK_MODEL_ID`, `ELEVENLABS_MODEL_ID`, `GEMINI_MODEL`, `GROQ_MODEL`, `OLLAMA_MODEL`
 
 ### Datasets
 
-The project uses sample snapshot data to assist with testing and demonstration:
+The project uses sample data snapshots for development and testing purposes.
 
 - `docs/samples/ahara-snapshot.json`
 
 ### Metrics
 
-Quality and correctness are maintained through a robust suite of automated tests and continuous integration checks:
+Quality and reliability are maintained through automated testing suites and continuous integration checks.
 
-- 294 automated tests in 33 files
+- 300 automated tests in 33 files
 - Checked on every change by: ci.yml, readme.yml, release.yml
 <!-- readme-gen:end -->
 

@@ -80,3 +80,25 @@ def test_private_files_are_left_out(tmp_path):
 def test_model_settings_keep_names_only(tmp_path):
     make(tmp_path, {"backend/.env.example": "GEMINI_MODEL=fast-model\nGEMINI_API_KEY=\n"})
     assert detect(tmp_path).model_settings == ["GEMINI_MODEL"]
+
+
+def test_ml_repo_without_manifests_or_problem(tmp_path):
+    make(tmp_path, {"train.py": "", "model.py": "", "sample.py": "", "data/shakespeare/prepare.py": "", "scaling.ipynb": "{}"})
+    project = detect(tmp_path)
+    assert project.categories == ["ai_ml"]
+    assert project.stack[0] == "Python"
+
+
+def test_weak_signals_pick_the_best_guess(tmp_path):
+    make(tmp_path, {"src/tool.py": ""})
+    assert detect(tmp_path, "A small library for parsing dates.").categories == ["dev_tool"]
+
+
+def test_no_signal_at_all_is_a_web_app(tmp_path):
+    make(tmp_path, {"notes.txt": ""})
+    assert detect(tmp_path).categories == ["web_app"]
+
+
+def test_python_package_installs_with_pip(tmp_path):
+    make(tmp_path, {"pyproject.toml": "[project]\nname = 'tool'\n", "src/tool/cli.py": ""})
+    assert "pip install ." in rules_sections(detect(tmp_path, "A command line tool."))["Install"]

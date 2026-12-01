@@ -19,9 +19,11 @@ Rules find the facts; the AI model, when a key is set up, only writes the wordin
 
 1. **Stack** from `requirements.txt`, `package.json`, `template.yaml`, `manifest.json`,
    `Dockerfile` and `.github/workflows/`.
+   The repository's main language is always listed first.
 2. **Category** by scoring the stack, folder and file names, and words in the problem statement
    (all in [`rules.json`](rules.json)). Every category that scores 3 or more is kept, so a
-   project can be several at once.
+   project can be several at once. If none reaches 3, the best-scoring one is used.
+   With no problem statement, the first paragraphs of the existing README stand in for it.
 3. **Sections** for each category, combined without repeats:
 
 | Category | Sections |
