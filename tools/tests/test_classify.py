@@ -18,6 +18,10 @@ from staged import Change
         ("backend/app/services/ai_features.py", "brainwave"),
         ("backend/app/services/providers/bedrock.py", "brainwave"),
         ("demo/bescom-scam.html", "experiment"),
+        ("notebooks/explore.ipynb", "brainwave"),
+        ("src/train_model.py", "brainwave"),
+        ("ml/features.py", "brainwave"),
+        ("src/models/user.js", None),
         (".github/workflows/ci.yml", "blueprint"),
         ("extension/package.json", "blueprint"),
         ("backend/app/main.py", None),
@@ -48,7 +52,7 @@ def test_mixed_code_leads_and_lists_others():
         Change("README.md", "M", 3, 0),
     ])
     assert result.prefix is None
-    assert result.unclear == ["backend/app/main.py"]
+    assert result.main_files == ["backend/app/main.py"]
     assert result.others == {"checkpoint": ["backend/tests/test_api.py"], "scribble": ["README.md"]}
 
 
