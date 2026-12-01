@@ -114,9 +114,6 @@ def test_file_renamed_from_a_private_one_is_never_sent(repo):
     assert safe_diff(changes) == ""
 
 
-def test_model_text_naming_a_tool_is_dropped():
-    assert suggest.clean_description("tidy code with Copilot") is None
-
 
 def test_offline_description_names_the_shared_folder():
     changes = [Change("tools/shared/ai.py", "A"), Change("tools/commit-hook/suggest.py", "A"), Change("tools/x.py", "A")]

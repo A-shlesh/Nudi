@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import sys
 from pathlib import Path, PurePosixPath
 
@@ -19,8 +18,6 @@ SKIP_SOURCES = {"message", "merge", "squash", "commit"}
 VERBS = {"A": "add", "D": "remove", "R": "move"}
 SUBJECT_LIMIT = 72
 AI_TIMEOUT = 12
-# Commit messages never name a coding assistant or its maker.
-TOOL_NAMES = re.compile(r"(?i)\b(claude|codex|chatgpt|gpt|copilot|anthropic|openai)\b")
 SYSTEM = (
     "You write the summary line of a git commit. Reply with JSON only: "
     '{"prefix": "<prefix>", "description": "<summary>"}. '
@@ -79,7 +76,7 @@ def clean_description(value) -> str | None:
         return None
     text = value.strip().splitlines()[0].strip().rstrip(".")
     lowered = text.lower()
-    if not text or "co-author" in lowered or "generated" in lowered or TOOL_NAMES.search(text):
+    if not text or "co-author" in lowered or "generated" in lowered:
         return None
     return text
 
