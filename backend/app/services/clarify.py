@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from ..schemas import AskResponse, Clarify, ClarifyChoice, PageElement, PageSnapshot, SpeechLanguage
 
 MAX_CHOICES = 4
+EARLIER_USED = 2  # only her last two questions: this conversation, not last week's
 _STOP_WORDS = {"a", "an", "the", "of", "for", "to", "in", "on", "and", "or", "my", "i", "do", "where", "is", "it"}
 # Words people say -> the words the page uses.
 _SAME_AS = {
@@ -93,28 +94,28 @@ def _groups(page: PageSnapshot) -> list[_Group]:
 
 
 def _best(groups: list[_Group], words: set[str]) -> list[_Group]:
-    """The groups whose heading shares the most words with the question (none if no word matches)."""
+    """The groups whose heading shares the most words with the question. A single shared word
+    only counts if no other heading has it ("DBT" does, "status" alone does not)."""
     scores = [len(words & _words(g.heading)) for g in groups]
     top = max(scores, default=0)
-    return [g for g, score in zip(groups, scores) if top and score == top]
+    best = [g for g, score in zip(groups, scores) if top and score == top]
+    return best if top > 1 or len(best) == 1 else []
 
 
-def _is_about(groups: list[_Group], question: str) -> bool:
-    """True if the question uses a word from these headings or links ("Mysore", "correction")."""
-    page_words = set().union(*(_words(g.heading) | _words(e.label) for g in groups for e in g.elements))
-    return bool(_words(question) & page_words)
+def _names_a_link(groups: list[_Group], question: str) -> bool:
+    """True if the question names one of the links ("Mysore Region"), as after tapping a choice."""
+    return any(len(g.elements) > 1 and _named(g.elements, [question]) for g in groups)
 
 
 def _pick_group(groups: list[_Group], texts: Sequence[str]) -> list[_Group]:
     """The question decides; earlier questions (latest first) fill in or break a tie."""
-    if not _is_about(groups, texts[0]):
+    found = _best(groups, _words(texts[0]))
+    if not found and not _names_a_link(groups, texts[0]):
         return []
-    found: list[_Group] = []
-    for text in texts:
-        best = _best(found or groups, _words(text))
-        found = best or found
+    for text in texts[1:]:
         if len(found) == 1:
             break
+        found = _best(found or groups, _words(text)) or found
     return found
 
 
@@ -144,7 +145,7 @@ def _ask_back(question: str, choices: list[ClarifyChoice], language: SpeechLangu
 def answer(question: str, page: PageSnapshot, earlier: Sequence[str], language: SpeechLanguage) -> AskResponse | None:
     """A pointed answer or a clarifying question, or None when the question is not about such links.
     `earlier` is her earlier questions on this website, latest first."""
-    texts = [question, *earlier]
+    texts = [question, *earlier[:EARLIER_USED]]
     text = _TEXT[language]
     found = _pick_group(_groups(page), texts)
     if not found or len(found) > MAX_CHOICES:

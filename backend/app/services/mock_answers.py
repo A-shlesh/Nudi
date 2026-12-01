@@ -31,6 +31,11 @@ def _is_about(question: str, words: list[str]) -> bool:
     return any(word in question for word in words)
 
 
+def is_warning_question(question: str) -> bool:
+    """True for questions about secrets or scams: they always get Nudi's warning first."""
+    return _is_about(question.lower(), _SECRET + _SAFETY)
+
+
 def _answer_amount(text: str, language: SpeechLanguage) -> str:
     amounts = re.findall(_AMOUNT, text, re.IGNORECASE)
     if not amounts:
