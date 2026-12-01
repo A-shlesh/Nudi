@@ -9,6 +9,8 @@ from pydantic import BaseModel, Field
 
 # Which AI answered. "ollama" runs on this computer; "mock" = Nudi's offline rules.
 AiMode = Literal["ollama", "gemini", "groq", "bedrock", "mock"]
+SpeechLanguage = Literal["en", "kn", "hi"]
+VoiceChoice = Literal["female", "male"]
 
 
 class PageElement(BaseModel):
@@ -70,6 +72,7 @@ class AskRequest(BaseModel):
 
     question: str = Field(max_length=300)
     page: PageSnapshot
+    language: SpeechLanguage = "en"
 
 
 class AskResponse(BaseModel):
@@ -91,7 +94,8 @@ class ExplainResponse(BaseModel):
 
 class SpeakRequest(BaseModel):
     text: str = Field(max_length=1000)
-    language: str = "en"
+    language: SpeechLanguage = "en"
+    voice: VoiceChoice = "female"
 
 
 # ---------- Domain trust check ----------

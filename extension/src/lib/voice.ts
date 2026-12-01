@@ -5,6 +5,7 @@
 // Only ONE Nudi voice talks at a time: the side panel and the web page each
 // have a voice, and when one starts it tells the other to stop.
 
+import type { SpeechLanguage } from "../types";
 import { askBackground } from "./messages";
 import { getSettings } from "./settings";
 
@@ -80,11 +81,11 @@ const PREFERRED_VOICES = [
   "Microsoft Ravi",
 ];
 
-function pickVoice(): SpeechSynthesisVoice | null {
-  const english = speechSynthesis.getVoices().filter((voice) => /^en(?:-|$)/i.test(voice.lang));
-  const local = english.filter((voice) => voice.localService);
-  const voices = local.length ? local : english;
-  for (const name of PREFERRED_VOICES) {
+function pickVoice(language: SpeechLanguage): SpeechSynthesisVoice | null {
+  const matching = speechSynthesis.getVoices().filter((voice) => voice.lang.toLowerCase().split("-")[0] === language);
+  const local = matching.filter((voice) => voice.localService);
+  const voices = local.length ? local : matching;
+  for (const name of language === "en" ? PREFERRED_VOICES : []) {
     const voice = voices.find((v) => v.name.startsWith(name));
     if (voice) return voice;
   }
@@ -101,15 +102,15 @@ function measureStart(provider: "browser" | "elevenlabs", requestedAt: number): 
   performance.measure(name, { start: requestedAt, end: performance.now() });
 }
 
-function speakWithBrowser(text: string, turn: number, requestedAt: number): void {
-  const voice = pickVoice();
+function speakWithBrowser(text: string, language: SpeechLanguage, turn: number, requestedAt: number): boolean {
+  const voice = pickVoice(language);
   // Say "₹1,339" as "1,339 rupees": many voices cannot read the ₹ sign.
-  const spoken = text.replace(/₹\s?(\d[\d,]*(\.\d+)?)/g, "$1 rupees");
+  const spoken = language === "en" ? text.replace(/₹\s?(\d[\d,]*(\.\d+)?)/g, "$1 rupees") : text;
   // One sentence at a time: Chrome's Google voices can stop in the middle of long text.
-  const sentences = (spoken.match(/[^.!?]+[.!?]*/g) ?? [spoken]).map((sentence) => sentence.trim()).filter(Boolean);
-  if (!sentences.length) {
+  const sentences = (spoken.match(/[^.!?।]+[.!?।]*/g) ?? [spoken]).map((sentence) => sentence.trim()).filter(Boolean);
+  if (!sentences.length || (!voice && language !== "en")) {
     onSpeakingChange(false);
-    return;
+    return false;
   }
   let measured = false;
   sentences.forEach((sentence, index) => {
@@ -132,16 +133,17 @@ function speakWithBrowser(text: string, turn: number, requestedAt: number): void
     }
     speechSynthesis.speak(utterance);
   });
+  return true;
 }
 
 /** Speak only if the user has the voice turned on. */
-export async function speak(text: string): Promise<void> {
+export async function speak(text: string, language: SpeechLanguage = "en"): Promise<void> {
   if (getSettings().readAloud !== true) return; // off, or not asked yet
-  await speakAlways(text);
+  await speakAlways(text, language);
 }
 
-/** Speak even if automatic voice is off (used by the "Read aloud" button). */
-export async function speakAlways(text: string): Promise<void> {
+/** Speak even if automatic voice is off. Returns false when no voice is available, or undefined when cancelled. */
+export async function speakAlways(text: string, language: SpeechLanguage = "en"): Promise<boolean | undefined> {
   const requestedAt = performance.now();
   stopSpeaking();
   claimTheVoice();
@@ -149,7 +151,8 @@ export async function speakAlways(text: string): Promise<void> {
   const myTurn = speechTurn;
   onSpeakingChange(true);
   try {
-    const audioUrl = await askBackground<string | null>({ type: "speak", text });
+    const voice = language === "en" ? undefined : (getSettings().nativeVoices[language] ?? "female");
+    const audioUrl = await askBackground<string | null>({ type: "speak", text, language, voice });
     if (myTurn !== speechTurn) return; // something newer started, or the view was closed
     if (audioUrl) {
       const audio = new Audio(audioUrl);
@@ -165,12 +168,12 @@ export async function speakAlways(text: string): Promise<void> {
       audio.onended = finish;
       await audio.play();
       audio.onerror = finish;
-      return;
+      return true;
     }
   } catch {
     // Backend off, or the page blocked the audio: fall through to the browser voice.
   }
   if (myTurn !== speechTurn) return;
   currentAudio = null;
-  speakWithBrowser(text, myTurn, requestedAt);
+  return speakWithBrowser(text, language, myTurn, requestedAt);
 }

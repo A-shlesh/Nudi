@@ -24,7 +24,7 @@ import time
 
 from pydantic import BaseModel, Field, ValidationError
 
-from ..schemas import Action, Decision, PageSnapshot, PageWarning
+from ..schemas import Action, Decision, PageSnapshot, PageWarning, SpeechLanguage
 from . import llm, mock_ai, mock_answers
 
 PLAIN_WORDS = "Use short sentences and words a 75-year-old would understand. Plain text, no markdown."
@@ -193,18 +193,36 @@ Explain the given text in at most three short sentences: what it means, and if i
 If it looks like a scam or a trick, say so clearly.
 {PLAIN_WORDS}"""
 
+_ANSWER_LANGUAGES = {
+    "kn": ("Kannada", re.compile(r"[\u0c85-\u0cb9]")),
+    "hi": ("Hindi", re.compile(r"[\u0904-\u0939]")),
+}
+_ANSWER_UNAVAILABLE = {
+    "kn": "ಈಗ ಕನ್ನಡದಲ್ಲಿ ಉತ್ತರಿಸಲು ಸಾಧ್ಯವಾಗುತ್ತಿಲ್ಲ. ದಯವಿಟ್ಟು ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "hi": "अभी हिंदी में जवाब उपलब्ध नहीं है। कृपया थोड़ी देर बाद फिर कोशिश करें।",
+}
 
-def answer(question: str, page: PageSnapshot) -> tuple[str, str]:
+
+def answer(question: str, page: PageSnapshot, language: SpeechLanguage = "en") -> tuple[str, str]:
     # The parts of the page that match the question go FIRST, then the whole page
     # (up to 6000 characters), so an answer far down a long page is not missed.
     matching = relevant_text(page.text, question)
     prompt = _page_prompt(page, text_limit=6000)
     if matching:
         prompt = f"Parts of the page that match the question:\n{matching}\n\n{prompt}"
+    system = _ASK_SYSTEM
+    target = _ANSWER_LANGUAGES.get(language)
+    if target:
+        system += f"\nAnswer in plain {target[0]}. Keep any button or link name exactly as shown on the page."
     try:
-        return llm.generate(_ASK_SYSTEM, f"{prompt}\n\nQuestion: {question}", max_tokens=200)
+        result, mode = llm.generate(system, f"{prompt}\n\nQuestion: {question}", max_tokens=200)
+        if not target or target[1].search(result):
+            return result, mode
     except llm.NoAI:
-        return mock_answers.answer(question, page), "mock"
+        pass
+    if target:
+        return _ANSWER_UNAVAILABLE[language], "mock"
+    return mock_answers.answer(question, page), "mock"
 
 
 def explain(text: str, page_title: str) -> tuple[str, str]:

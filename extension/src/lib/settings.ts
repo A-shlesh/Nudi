@@ -3,12 +3,16 @@
 //   textSize: 0 = large, 1 = larger, 2 = largest
 //   readAloud: read things aloud automatically (null = not asked yet; Nudi asks once)
 
+import type { NativeSpeechLanguage, SpeechLanguage, VoiceChoice } from "../types";
+
 export interface Settings {
   textSize: 0 | 1 | 2;
   readAloud: boolean | null;
+  answerLanguage: SpeechLanguage;
+  nativeVoices: Partial<Record<NativeSpeechLanguage, VoiceChoice>>;
 }
 
-const DEFAULTS: Settings = { textSize: 0, readAloud: null };
+const DEFAULTS: Settings = { textSize: 0, readAloud: null, answerLanguage: "en", nativeVoices: {} };
 
 // How much bigger each text size makes everything.
 export const TEXT_SCALES = [1, 1.15, 1.3];

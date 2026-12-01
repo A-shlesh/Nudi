@@ -169,6 +169,16 @@ export const STYLES = `
   .controls .btn { width: 100%; font-size: 17px; padding: 0 12px; white-space: nowrap; } /* fixed size so the bar never wraps */
   .btn.listening { background: var(--danger); box-shadow: 0 4px 0 #6e0f12; color: #fff; border-color: var(--danger); }
   .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .speech-settings > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+  .speech-settings > .speech-settings-body { max-height: 34vh; overflow: auto; padding: 4px; }
+  .speech-settings-body:not([hidden]) { display: grid; gap: 6px; }
+  .speech-settings select, .speech-settings button {
+    min-height: 48px; width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--paper); color: inherit; font: inherit;
+  }
+  .speech-settings button { cursor: pointer; }
+  .speech-sample { margin: 0; }
+  .speech-sample:empty { display: none; }
   .setting-label { font-size: 15px; font-weight: 700; color: var(--ink-2); margin-right: 8px; }
   .segmented { display: inline-flex; border: 2px solid var(--line-strong); border-radius: 10px; overflow: hidden; }
   .segmented button {

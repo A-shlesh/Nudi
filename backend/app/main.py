@@ -107,7 +107,7 @@ def simplify(page: PageSnapshot):
 @app.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest):
     _clean(request.page)
-    answer, mode = ai_features.answer(redact(request.question), request.page)
+    answer, mode = ai_features.answer(redact(request.question), request.page, request.language)
     return AskResponse(answer=answer, mode=mode)
 
 
@@ -125,7 +125,7 @@ def trust(request: TrustRequest, http: Request):
 
 @app.post("/speak")
 def speak(request: SpeakRequest):
-    audio = voice.speak(redact(request.text))
+    audio = voice.speak(redact(request.text), request.language, request.voice)
     if audio is None:
         # 204 No Content tells the extension to use the browser's own voice.
         return Response(status_code=204)
