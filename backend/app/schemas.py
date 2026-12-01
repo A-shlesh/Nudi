@@ -118,6 +118,7 @@ class ExplainRequest(BaseModel):
 
     text: str = Field(min_length=1, max_length=500)
     page_title: str = Field(default="", max_length=200)
+    language: SpeechLanguage = "en"
 
 
 class ExplainResponse(BaseModel):
@@ -141,6 +142,7 @@ class TrustRequest(BaseModel):
     # Only used for demo pages on localhost (see domain_trust.py).
     demo_domain: str | None = Field(default=None, max_length=253)
     demo_age_days: int | None = None
+    language: SpeechLanguage = "en"  # the language of the reasons
 
 
 class TrustReason(BaseModel):

@@ -26,7 +26,7 @@ from collections.abc import Sequence
 from pydantic import BaseModel, Field, ValidationError
 
 from ..schemas import Action, AskHistoryItem, AskResponse, Decision, PageSnapshot, PageWarning, SpeechLanguage
-from . import clarify, llm, mock_ai, mock_answers
+from . import clarify, glossary, llm, mock_ai, mock_answers
 
 PLAIN_WORDS = "Use short sentences and words a 75-year-old would understand. Plain text, no markdown."
 
@@ -147,30 +147,43 @@ def _ai_decision(raw: object) -> Decision | None:
     return Decision(action=parsed.action, reasons=reasons, source="ai")
 
 
-def simplify(page: PageSnapshot) -> tuple[str, list[Action], list[PageWarning], Decision | None, str]:
-    """Returns (summary, actions, AI warnings, AI decision or None, mode).
+def _in_language(system: str, language: SpeechLanguage) -> str:
+    """The system prompt, plus "write in Kannada/Hindi" when that language is chosen."""
+    target = _ANSWER_LANGUAGES.get(language)
+    if not target:
+        return system
+    return f"{system}\nWrite everything in plain {target[0]}. Keep any button or link name exactly as shown on the page."
+
+
+def _is_in_script(text: str, language: SpeechLanguage) -> bool:
+    target = _ANSWER_LANGUAGES.get(language)
+    return not target or bool(target[1].search(text))
+
+
+def simplify(
+    page: PageSnapshot, language: SpeechLanguage = "en"
+) -> tuple[str, list[Action], list[PageWarning], Decision | None, str]:
+    """Returns (summary, actions, AI warnings, AI decision or None, mode), in the chosen language.
     mode = which AI answered, or "mock"."""
-    key = hashlib.sha256(_page_prompt(page).encode()).hexdigest()
+    key = hashlib.sha256(f"{language}\n{_page_prompt(page)}".encode()).hexdigest()
     cached = _simplify_cache.get(key)
     if cached and time.time() - cached[0] < _CACHE_SECONDS:
         return cached[1]
 
     try:
-        reply, mode = llm.generate(_SIMPLIFY_SYSTEM, _page_prompt(page), max_tokens=800, want_json=True)
+        system = _in_language(_SIMPLIFY_SYSTEM, language)
+        reply, mode = llm.generate(system, _page_prompt(page), max_tokens=800, want_json=True)
         data = _parse_json(reply)
         valid_ids = {e.id for e in page.elements}  # drop choices the AI made up
         actions = [Action(**a) for a in data.get("actions", []) if a.get("element_id") in valid_ids][:5]
         if not actions:
             raise ValueError("AI gave no usable choices")
-        result = (
-            str(data.get("summary", ""))[:300],
-            actions,
-            _ai_warnings(data.get("warnings", [])),
-            _ai_decision(data.get("decision")),
-            mode,
-        )
+        summary = str(data.get("summary", ""))[:300]
+        if not _is_in_script(summary, language):
+            summary = mock_ai.simplify(page, language)[0]  # a summary in the wrong language is not read out
+        result = (summary, actions, _ai_warnings(data.get("warnings", [])), _ai_decision(data.get("decision")), mode)
     except (llm.NoAI, ValueError, KeyError, TypeError):
-        summary, actions = mock_ai.simplify(page)
+        summary, actions = mock_ai.simplify(page, language)
         result = (summary, actions, [], None, "mock")
 
     # Only remember useful answers. A page read too early (still loading) gives
@@ -307,11 +320,15 @@ def answer(
     )
 
 
-def explain(text: str, page_title: str) -> tuple[str, str]:
+def explain(text: str, page_title: str, language: SpeechLanguage = "en") -> tuple[str, str]:
     try:
-        return llm.generate(_EXPLAIN_SYSTEM, f"Website: {page_title}\n\nText to explain: {text}", max_tokens=200)
+        system = _in_language(_EXPLAIN_SYSTEM, language)
+        reply, mode = llm.generate(system, f"Website: {page_title}\n\nText to explain: {text}", max_tokens=200)
     except llm.NoAI:
-        return mock_answers.explain(text), "mock"
+        return glossary.explain(text, language), "mock"
+    if not _is_in_script(reply, language):
+        return glossary.explain(text, language), "mock"
+    return reply, mode
 
 
 # ---------------------------------------------------------------------------

@@ -34,6 +34,7 @@ from .schemas import (
     PageSnapshot,
     SimplifyResponse,
     SpeakRequest,
+    SpeechLanguage,
     TrustRequest,
     TrustResponse,
 )
@@ -86,9 +87,10 @@ def _clean(page: PageSnapshot) -> None:
 
 
 @app.post("/simplify", response_model=SimplifyResponse)
-def simplify(page: PageSnapshot):
+def simplify(page: PageSnapshot, language: SpeechLanguage = "en"):
+    """`language` is a query parameter (?language=kn), so the body stays the page itself."""
     _clean(page)
-    summary, actions, ai_warnings, ai_decision, mode = ai_features.simplify(page)
+    summary, actions, ai_warnings, ai_decision, mode = ai_features.simplify(page, language)
 
     # Never trust the AI alone about money. The AI may rename "Pay ₹5000" to "Finish",
     # so we check the ORIGINAL label of the page element too, not just the new label.
@@ -99,7 +101,7 @@ def simplify(page: PageSnapshot):
             action.is_payment = True
 
     # Nudi's own rules always run. The AI can only ADD warnings on top of them.
-    rule_warnings = check_page(page)
+    rule_warnings = check_page(page, language)
     known = {w.message for w in rule_warnings}
     warnings = rule_warnings + [w for w in ai_warnings if w.message not in known]
     # Same for the payment decision: the rules decide, the AI can only make it stricter.
@@ -116,7 +118,7 @@ def ask(request: AskRequest):
 
 @app.post("/explain", response_model=ExplainResponse)
 def explain(request: ExplainRequest):
-    explanation, mode = ai_features.explain(redact(request.text), redact(request.page_title))
+    explanation, mode = ai_features.explain(redact(request.text), redact(request.page_title), request.language)
     return ExplainResponse(explanation=explanation, mode=mode)
 
 
