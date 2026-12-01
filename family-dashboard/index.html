@@ -90,6 +90,28 @@
         </details>
       </section>
 
+      <details id="safety-settings" class="settings">
+        <summary data-text="safetySettings"></summary>
+        <div class="stack">
+          <p class="muted" data-text="safetyConsent"></p>
+          <div id="safety-controls" class="stack" hidden>
+            <form id="safety-block-form" class="stack">
+              <label for="safety-site" data-text="safetySite"></label>
+              <input id="safety-site" maxlength="253" autocapitalize="none" spellcheck="false" required />
+              <button class="btn secondary" type="submit" data-text="safetyBlock"></button>
+            </form>
+            <ul id="safety-blocks" class="events"></ul>
+            <form id="safety-limit-form" class="stack">
+              <label for="safety-amount" data-text="safetyLimit"></label>
+              <input id="safety-amount" type="number" min="100" max="1000000" step="1" inputmode="numeric" required />
+              <button class="btn secondary" type="submit" data-text="safetySaveLimit"></button>
+            </form>
+            <div id="safety-limits" class="stack"></div>
+            <button id="safety-remove-limit" class="link" type="button" data-text="safetyRemoveLimit" hidden></button>
+          </div>
+          <p class="feedback" id="safety-feedback" role="status"></p>
+        </div>
+      </details>
       <details class="settings">
         <summary data-text="callSettings"></summary>
         <form id="phone-form" class="stack">

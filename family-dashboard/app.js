@@ -1,8 +1,8 @@
 // Join from a QR / WhatsApp invite, wait for Allow, then show requests and send decisions and replies.
 
 import { language, locale, setLanguage, t } from "./i18n.js";
-
 import { dashboardNotifications } from "./notifications.js";
+import { setupSafetyPanel } from "./safety.js";
 
 const notifications = dashboardNotifications(document.getElementById("push-button"), document.getElementById("push-feedback"), api);
 
@@ -30,6 +30,7 @@ function load(key) {
 }
 
 let session = load(SESSION_KEY);
+const safetyPanel = setupSafetyPanel(api, () => session);
 let pendingInvite = null; // the <family_id>.<secret> from a #join= link, until they tap Join
 let feed = null;
 let refreshing = false;
@@ -45,6 +46,7 @@ function show(screen, moveFocus = false) {
   if (activeScreen === screen) return;
   const hadFocus = !!document.activeElement?.closest("main");
   activeScreen = screen;
+  if (screen !== "feed-screen") document.title = t("brand");
   for (const id of ["start-screen", "join-screen", "wait-screen", "feed-screen"]) $(id).hidden = id !== screen;
   if (moveFocus || hadFocus) {
     const heading = $(screen).querySelector("h1");
@@ -56,6 +58,7 @@ function show(screen, moveFocus = false) {
 function disconnect(message) {
   session = null;
   void notifications.prepare(null);
+  safetyPanel.reset();
   feed = null;
   lastFeed = "";
   lastPhone = "";
@@ -71,10 +74,10 @@ function disconnect(message) {
   show("start-screen", true);
 }
 
-async function api(path, body, current = session) {
+async function api(path, body, current = session, method = body === undefined ? "GET" : "POST") {
   const headers = { "Content-Type": "application/json" };
   if (current?.token) headers.Authorization = "Bearer " + current.token;
-  const options = body === undefined ? { headers } : { headers, method: "POST", body: JSON.stringify(body) };
+  const options = { headers, method, body: JSON.stringify(body) };
   const result = await fetch(path, options);
   if (result.status === 401 && current && current === session) disconnect("disconnected");
   return result;
@@ -145,7 +148,9 @@ function questionCard(item, draft) {
   const stop = button("stopPayment", "danger");
   call.onclick = () => reply({ quick: "wait_call" });
   stop.onclick = () => reply({ quick: "stop_payment" });
-  opts.append(call, stop);
+  const close = button("closePage", "secondary");
+  close.onclick = () => reply({ quick: "close_page" });
+  opts.append(call, stop, close);
 
   const form = element("form", "reply-form stack");
   const label = element("label", "", t("reply"));
@@ -184,13 +189,18 @@ function approvalCard(item) {
   }
 
   const path = "/approvals/" + encodeURIComponent(item.id) + "/decision";
-  const decide = (decision) => submitRequest(card, item, path, { decision }, "decisionSaved");
+  const decide = (decision, quick) => submitRequest(card, item, path, { decision, quick }, "decisionSaved");
   const approve = button(siteCheck ? "trust" : "approve", "secondary");
   const block = button(siteCheck ? "keepWarning" : "block", "danger");
   approve.onclick = () => decide("approved");
   block.onclick = () => decide("blocked");
   const actions = element("div", "buttons");
   actions.append(approve, block);
+  if (!siteCheck) {
+    const stopAndCall = button("stopAndCall", "secondary");
+    stopAndCall.onclick = () => decide("blocked", "wait_call");
+    actions.append(stopAndCall);
+  }
   card.append(actions);
   return card;
 }
@@ -227,6 +237,7 @@ function drawRequests() {
   const count = t("requestCount", { count: pending.length.toLocaleString(locale) });
   if ($("request-count").textContent !== count) $("request-count").textContent = count;
   $("no-requests").hidden = pending.length > 0;
+  document.title = pending.length ? t("pendingTitle", { count: pending.length.toLocaleString(locale) }) : t("brand");
 }
 
 function drawHistory() {
@@ -242,6 +253,15 @@ function drawHistory() {
     if (event.kind === "addon_removed" || event.icon === "saved") {
       history.push({ at: event.at, text: t("extraRemoved", { amount: currency(event.amount_saved) }) });
     }
+    const safetyLabel = {
+      blocked_site_opened: "safetyBlocked",
+      site_reported: "safetyReported",
+      limit_reached: "safetyReached",
+      safety_accepted: "safetyAccepted",
+    }[event.kind];
+    if (safetyLabel) history.push({
+      at: event.at, text: t(safetyLabel, { site: event.site, amount: currency(event.amount) }),
+    });
   }
   for (const item of feed.decisions ?? []) {
     const key = (item.kind === "site" ? "site" : "payment") + (item.status === "approved" ? "Approved" : "Blocked");
@@ -320,6 +340,7 @@ async function refresh() {
     }
     show("feed-screen");
     void notifications.prepare(current);
+    void safetyPanel.refresh();
   } catch {
     if (current !== session) return;
     const status = activeScreen === "feed-screen" ? $("action-feedback") : $("wait-title");
@@ -389,6 +410,7 @@ $("language").onchange = (event) => {
   setLanguage(event.target.value);
   notifications.draw();
   save(LANGUAGE_KEY, language);
+  safetyPanel.languageChanged();
   if (feed) drawFeed();
   else if (session) void refresh();
 };

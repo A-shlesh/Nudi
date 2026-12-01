@@ -68,7 +68,7 @@ Resources:
         ThrottlingRateLimit: 10
       CorsConfiguration:
         AllowOrigins: ["*"]
-        AllowMethods: ["GET", "POST", "OPTIONS"]
+        AllowMethods: ["GET", "POST", "DELETE", "OPTIONS"]
         AllowHeaders: ["Content-Type", "Authorization"]
 
   # ---------- The app ----------

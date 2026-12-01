@@ -7,6 +7,7 @@ import type { FamilyHelper, FamilyInvite, FamilyState } from "../types";
 import { t } from "./i18n";
 import { askBackground } from "./messages";
 import { buildFold } from "./panelParts";
+import { buildSafetySuggestions, clearSafetyAnnouncements } from "./safetySuggestions";
 import { getSettings } from "./settings";
 import { el } from "./ui";
 import { speak } from "./voice";
@@ -15,6 +16,7 @@ const CHECK_EVERY_MS = 3000;
 const SHARED = [
   "family.sharedTask", "family.sharedScam", "family.sharedExtra", "family.sharedHelp", "family.sharedResult",
   "family.sharedQuestion",
+  "safety.shared",
 ] as const;
 
 function sharedList(): HTMLElement {
@@ -44,6 +46,7 @@ export function buildFamilySection(onChange: (state: FamilyState) => void): HTML
   let state: FamilyState | undefined;
   let invite: FamilyInvite | null = null;
   let timer: number | undefined;
+  let safety: HTMLElement | undefined;
   const announced = new Set<string>(); // helpers whose "wants to help you" was already spoken
 
   async function call<T>(request: Parameters<typeof askBackground>[0], apply: (reply: T) => void): Promise<void> {
@@ -149,12 +152,17 @@ export function buildFamilySection(onChange: (state: FamilyState) => void): HTML
     }
 
     if (connected.length) {
+      safety ??= buildSafetySuggestions(() => { fold.open = true; });
+      parts.push(safety);
       const toggle = el("button", "toggle");
       toggle.append(el("span", "track"), el("span", "", t("family.share")));
       toggle.setAttribute("aria-pressed", String(state.sharingOn));
       toggle.onclick = () => update({ type: "family:sharing", on: !state!.sharingOn });
       parts.push(toggle);
       if (!state.sharingOn) parts.push(el("p", "muted", t("family.pausedHelp")));
+    } else {
+      safety = undefined;
+      clearSafetyAnnouncements();
     }
     parts.push(sharedList());
     body.replaceChildren(...parts);
