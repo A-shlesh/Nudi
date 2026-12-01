@@ -100,6 +100,7 @@
               <button type="button" role="tab" data-view="rendered" aria-selected="false">Preview</button>
               <button type="button" role="tab" data-view="raw" aria-selected="false">Markdown</button>
             </div>
+            <button id="improve" type="button" class="secondary" title="Rewords the sections with the Nudi backend's AI. The facts stay the same.">Improve wording with AI</button>
             <button id="copy" type="button" class="secondary">Copy</button>
             <button id="download" type="button" class="secondary">Download</button>
           </div>
@@ -113,11 +114,12 @@
   </main>
 
   <footer class="footer">
-    A browser preview using the same rules file as the GitHub Action. Nothing is sent anywhere except requests to GitHub; the Action can add AI wording with a Gemini or Groq key.
+    A browser preview using the same rules file as the GitHub Action. Only GitHub is contacted, unless you tap Improve wording with AI: then the draft and problem statement go to your Nudi backend, which holds the AI key.
   </footer>
 
   <script src="markdown.js"></script>
   <script src="detect.js"></script>
+  <script src="improve.js"></script>
   <script src="demo.js"></script>
 </body>
 </html>

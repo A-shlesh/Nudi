@@ -3,6 +3,7 @@
 
 const $ = (id) => document.getElementById(id);
 const THEMES = ["auto", "light", "dark"];
+let shown = null; // the project and rules on screen, for "Improve wording with AI"
 
 function setStatus(text) {
   $("status").textContent = text;
@@ -71,11 +72,52 @@ function showResult(project, rules) {
   chips("stack", project.stack, false);
   chips("features", project.features, true);
   scoreRows(project, rules);
-  $("raw").textContent = project.markdown;
-  $("rendered").innerHTML = renderMarkdown(project.markdown);
+  showMarkdown(project.markdown);
+  shown = { project, rules, improved: null };
+  setImproveLabel();
   $("result").hidden = false;
   const note = project.truncated ? " Very large repository: only part of it was read." : "";
   setStatus(`Done in ${((performance.now() - project.started) / 1000).toFixed(1)}s.${note}`);
+}
+
+function showMarkdown(markdown) {
+  $("raw").textContent = markdown;
+  $("rendered").innerHTML = renderMarkdown(markdown);
+}
+
+function setImproveLabel(busy = false) {
+  const label = busy ? "Asking the AI…" : shown?.improved ? "Show the rules' version" : "Improve wording with AI";
+  $("improve").textContent = label;
+  $("improve").disabled = busy;
+}
+
+/** Rewords the sections with AI, or switches back to the rules' text if they are already reworded. */
+async function toggleImprove() {
+  if (!shown) return;
+  const { project, rules } = shown;
+  if (shown.improved) {
+    shown.improved = null;
+    showMarkdown(renderSection(project, rules));
+    setImproveLabel();
+    setStatus("Showing the rules' version.");
+    return;
+  }
+  $("error").hidden = true;
+  setImproveLabel(true);
+  const started = performance.now();
+  try {
+    const reply = await improveWording(project, rules);
+    if (shown?.project !== project) return; // a new repository was generated meanwhile
+    shown.improved = reply.sections;
+    showMarkdown(renderSection(project, rules, reply.sections));
+    const count = Object.keys(reply.sections).length;
+    const seconds = ((performance.now() - started) / 1000).toFixed(1);
+    setStatus(`${count} section${count === 1 ? "" : "s"} reworded by ${reply.mode} in ${seconds}s. Type, stack and features are unchanged.`);
+  } catch (error) {
+    showError(error);
+  } finally {
+    setImproveLabel();
+  }
 }
 
 async function generate(rulesReady) {
@@ -154,6 +196,7 @@ function wireUp(rulesReady) {
   document.querySelectorAll(".segmented button").forEach((button) => {
     button.addEventListener("click", () => setView(button.dataset.view));
   });
+  $("improve").addEventListener("click", toggleImprove);
   $("copy").addEventListener("click", copy);
   $("download").addEventListener("click", download);
 }

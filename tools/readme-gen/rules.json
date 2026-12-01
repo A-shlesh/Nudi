@@ -245,5 +245,19 @@
     ".c": "C",
     ".swift": "Swift",
     ".dart": "Dart"
+  },
+  "guides": {
+    "Features": "What a user can do with it: one bullet per feature, each with a short plain explanation.",
+    "Architecture": "How the parts work together in 2-4 sentences, then the folder table exactly as given.",
+    "Install": "One sentence on what is needed first, then the commands exactly as given.",
+    "Usage": "How to start it and what to try first, then the commands exactly as given.",
+    "Models": "Which AI models or services are used, what for, and how to choose one.",
+    "Datasets": "What data the project uses and where it lives; say plainly when there is none.",
+    "Metrics": "How quality is checked: tests and automated checks, with the numbers given.",
+    "Use case": "Who has the problem and how this project helps them, in 2-4 sentences.",
+    "Transaction flow": "The steps a payment goes through, as a numbered list, naming the files involved.",
+    "Security": "How users and their data are protected, as bullets naming the files involved.",
+    "Commands": "Each command and what it does.",
+    "Integrations": "What it plugs into (CI, hooks, other services) and what each does."
   }
 }

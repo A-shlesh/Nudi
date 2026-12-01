@@ -235,9 +235,16 @@ function writers(project) {
   };
 }
 
-function renderSection(project, rules) {
+/** The rules' text for each section this project gets, by title. */
+function draftSections(project, rules) {
   const write = writers(project);
   const titles = [...new Set(project.categories.flatMap((name) => rules.sections[name]))];
+  return Object.fromEntries(titles.map((title) => [title, write[title]()]));
+}
+
+/** The README section; `improved` holds AI rewordings that replace the rules' text for those titles. */
+function renderSection(project, rules, improved = {}) {
+  const drafts = draftSections(project, rules);
   const labels = project.categories.map((name) => rules.categories[name].label).join(", ");
   const lines = [
     "## Project overview",
@@ -247,7 +254,7 @@ function renderSection(project, rules) {
     "",
     "<sub>This section is refreshed automatically when the code changes. Edit the rest of the README by hand.</sub>",
   ];
-  titles.forEach((title) => lines.push("", `### ${title}`, "", write[title]()));
+  Object.entries(drafts).forEach(([title, text]) => lines.push("", `### ${title}`, "", improved[title] || text));
   return lines.join("\n");
 }
 
