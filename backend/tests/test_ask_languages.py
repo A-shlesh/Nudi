@@ -60,6 +60,23 @@ def test_offline_otp_warning_in_each_language(client, language, question):
     assert ask(client, question, language)["answer"] == TEXT[language]["otp"]
 
 
+@pytest.mark.parametrize("language,question", [
+    ("en", "When is the payment due?"),
+    ("kn", "ಪಾವತಿಸಲು ಕೊನೆಯ ದಿನ ಯಾವುದು?"),
+    ("hi", "भुगतान की आख़िरी तारीख़ क्या है?"),
+])
+def test_due_date_questions_that_mention_paying_get_the_date(client, language, question):
+    assert ask(client, question, language)["answer"] == TEXT[language]["due"].format(date="28 Nov")
+
+
+@pytest.mark.parametrize("language,question", [
+    ("kn", "ನಾನು ಎಷ್ಟು ಪಾವತಿಸಬೇಕು?"),
+    ("hi", "मुझे कितने पैसे देने हैं?"),
+])
+def test_the_side_panel_amount_chips_get_the_amount(client, language, question):
+    assert ask(client, question, language)["answer"] == TEXT[language]["total"].format(amount="₹1,339")
+
+
 def test_pin_inside_another_word_is_not_a_secret(client):
     assert "₹1,339" in ask(client, "What is the total in my shopping cart?", "en")["answer"]
     assert ask(client, "Should I share my PINs?", "en")["answer"] == TEXT["en"]["otp"]
