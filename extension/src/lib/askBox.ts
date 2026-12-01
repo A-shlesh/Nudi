@@ -1,9 +1,12 @@
 // "Ask a question": ready-made question buttons plus a question box.
 // The question, the (already cleaned) page and her earlier questions on this
 // website go to the backend. The answer is shown, read aloud, and the button
-// it talks about is highlighted on the page straight away.
+// it talks about is highlighted on the page straight away. When several links
+// fit, Nudi asks back with buttons instead (clarifyBox.ts).
 
-import type { AskResponse, PageElement, PageSnapshot, SpeechLanguage } from "../types";
+import type { AskResponse, Clarify, ClarifyChoice, PageElement, PageSnapshot, SpeechLanguage } from "../types";
+import { buildClarify } from "./clarifyBox";
+import { decidedByTag } from "./decidedBy";
 import { t } from "./i18n";
 import { askBackground } from "./messages";
 import { redactText } from "./sanitize";
@@ -17,6 +20,10 @@ const SUGGESTIONS = ["ask.cost", "ask.due", "ask.safe"] as const;
 export interface AskBox {
   element: HTMLElement;
   ask: (question: string) => Promise<void>;
+  /** How many buttons Nudi's open question back has (0 if none). */
+  choiceCount: () => number;
+  /** Pick choice number `index` of Nudi's open question back ("option two"). False if there is none. */
+  pickChoice: (index: number) => boolean;
 }
 
 /** Highlights a button or link on the page (the side panel sends it to the page). */
@@ -42,6 +49,7 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
   const answer = el("div", "answer");
   answer.setAttribute("role", "status");
   answer.hidden = true;
+  let openQuestion: Clarify | null = null;
 
   // What she asked earlier on this website, newest first, with a way to forget it.
   const earlier = el("div", "site-memory");
@@ -70,13 +78,43 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
     earlier.append(forget);
   }
 
-  function showAnswer(text: string, language: SpeechLanguage = getSettings().language, source?: string | null): void {
+  function showAnswer(text: string, language: SpeechLanguage = getSettings().language, result?: AskResponse): void {
     answer.hidden = false;
     const content = el("div", "", text);
     content.lang = language;
     answer.replaceChildren(el("div", "answer-who", t("common.says")), content);
-    if (source) answer.append(sourceLink(source));
+    if (result?.source) answer.append(sourceLink(result.source));
+    if (result?.decided_by) answer.append(decidedByTag(result.decided_by));
     answer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function showClarify(clarify: Clarify, result: AskResponse): void {
+    openQuestion = clarify;
+    answer.hidden = false;
+    answer.replaceChildren(el("div", "answer-who", t("common.says")), buildClarify(clarify, pick, closeClarify));
+    if (result.decided_by) answer.append(decidedByTag(result.decided_by));
+    answer.querySelector<HTMLButtonElement>(".choice-btn")?.focus();
+    answer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function closeClarify(): void {
+    openQuestion = null;
+    answer.hidden = true;
+    input.focus();
+  }
+
+  /** Preview the chosen link on the page, then ask with its label; the backend uses the history to go on. */
+  function pick(choice: ClarifyChoice): void {
+    openQuestion = null;
+    const target = page.elements.find((e) => e.id === choice.element_id);
+    if (target) pointAt(target);
+    ask(choice.label);
+  }
+
+  function pickChoice(index: number): boolean {
+    const choice = openQuestion?.choices[index];
+    if (choice) pick(choice);
+    return Boolean(choice);
   }
 
   async function ask(question: string): Promise<void> {
@@ -84,14 +122,16 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
     if (!clean) return;
     const language = getSettings().language;
     input.value = clean;
+    openQuestion = null;
     showAnswer(t("common.wait"), language);
     try {
       const history = memory ? historyOf(memory) : [];
       const result = await askBackground<AskResponse>({ type: "ask", question: clean, page, language, history });
       const target = page.elements.find((e) => e.id === result.element_id);
       if (wrapper.isConnected && getSettings().language === language) {
-        showAnswer(result.answer, language, result.source);
-        speak(result.answer, language);
+        if (result.clarify) showClarify(result.clarify, result);
+        else showAnswer(result.answer, language, result);
+        speak(result.answer, language); // the answer also reads out the choices
         if (target) pointAt(target);
       }
       showMemory(await rememberQuestion(page.url, { question: clean, answer: result.answer, elementId: target?.id ?? null, language }));
@@ -113,7 +153,7 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
 
   const tip = el("p", "ask-tip", t("ask.tip"));
   wrapper.append(chips, form, answer, earlier, tip);
-  return { element: wrapper, ask };
+  return { element: wrapper, ask, pickChoice, choiceCount: () => openQuestion?.choices.length ?? 0 };
 }
 
 /** "Show source": the words on the page the answer came from, hidden until tapped. */

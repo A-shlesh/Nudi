@@ -22,6 +22,9 @@ const nudiWindow = window as typeof window & { nudiReady?: boolean };
 if (!nudiWindow.nudiReady) {
   nudiWindow.nudiReady = true;
   loadSettings();
+  chrome.storage.local.onChanged.addListener((changes) => {
+    if (changes.nudiSettings) void loadSettings();
+  });
   installPageGuard();
 
   // Escape closes the "Show me" spotlight. (The payment question handles its own Escape.)
@@ -34,7 +37,6 @@ if (!nudiWindow.nudiReady) {
   chrome.runtime.onMessage.addListener((request: TabRequest, _sender, sendResponse) => {
     switch (request.type) {
       case "nudi:read":
-        loadSettings(); // pick up any change made in the side panel
         readWhenReady().then((page) => {
           const demo = readDemoDomain();
           fixes = findFixes();
