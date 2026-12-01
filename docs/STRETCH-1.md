@@ -119,3 +119,7 @@ Each person says in one line: done, working, or stuck. If someone is stuck on a 
 ## Next: Stretch 2 (hours 2–6)
 
 C2 finished in the side panel (Show source, highlight from the answer), C3 clarifying questions starting, and Kannada voice for the demo questions.
+
+Carried over from the PR #3 review:
+
+- **Big choices for links in closed menus.** Links inside closed menus can now appear as big choice buttons. Tapping one clicks the hidden link straight away (`runAction` in `extension/src/lib/pageActions.ts`). It should first open the menu and spotlight the link, the same way Show me does, so the person sees where they are going. Owner: Chrome extraction.
