@@ -161,6 +161,20 @@ We do **not** write code before the hackathon. The prototype on `main` (tag `v1.
 - **Remote pointing:** Sushant taps an instruction on his phone and the control lights up on Ajji's laptop. Needs a new backend route, polling, and label + section matching. Large.
 - **"Check this link" before opening it:** the backend previews ordinary HTTP redirects. A separate, isolated headless browser could also follow script redirects, though it may land somewhere different from the person. Keep it apart from the main API, and check every redirect target so it can only reach public websites (server-side request forgery protection: [OWASP cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)).
 
+### Future work (after the hackathon)
+
+- **Step-by-step help from a spoken instruction.** Ajji says what she wants ("go to ration card status"). The AI turns it into a few small steps, such as opening a menu, clicking a link, or choosing a region.
+  - Nudi says each step and highlights it on the page, then does it **only after she taps Yes**. She can stop at any step.
+  - Never anything with money, and never typing into private fields (passwords, OTPs, card or bank details). Those stay her own taps, and the payment check still runs.
+  - The family is told what was done.
+  - Agents do things *for* a person; this helps her do it herself, one step at a time.
+- **A better family dashboard.** Make it easier for Sushant to understand at a glance and act quickly:
+  - one clear "needs you now" area for approvals, with the amount, the website and Nudi's reasons in plain words
+  - phone notifications for approval requests, instead of keeping the page open
+  - a simple history: what Nudi stopped, what was approved, and money saved
+  - more than one family member, so someone else can answer when Sushant is busy
+  - the same accessibility rules as the side panel: large text, high contrast, and screen-reader support
+
 ### Not doing (decided)
 
 - PDF reading.
