@@ -77,3 +77,12 @@ def test_without_a_key_the_model_is_not_called(tmp_path, capsys):
     root = make_repo(tmp_path)
     generate.main(["--root", str(root)])
     assert "rules only (no AI key set up)" in capsys.readouterr().out
+
+
+def test_readme_intro_stands_in_for_a_missing_problem_statement(tmp_path, capsys):
+    root = make_repo(tmp_path)
+    (root / "docs" / "PROBLEM.md").unlink()
+    (root / "README.md").write_text("# Shop\n\n![badge](b.svg)\n\nA till for small shops that checks UPI payments.\n")
+    generate.main(["--root", str(root)])
+    assert "using the README intro" in capsys.readouterr().out
+    assert "### Use case\n\nA till for small shops that checks UPI payments." in (root / "README.md").read_text()
