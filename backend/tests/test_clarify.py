@@ -100,6 +100,40 @@ def test_a_region_alone_with_no_section_is_left_to_the_ai(client):
     assert ask(client, "Bangalore Region")["clarify"] is None
 
 
+def test_other_word_forms_are_understood(client):
+    body = ask(client, "I asked for corrections, where is the status?")
+    assert [e for _, e in choices(body)] == ["n43", "n44", "n45"]
+
+
+def test_news_is_not_read_as_new(client):
+    assert ask(client, "Where is the news about status?")["clarify"] is None
+
+
+def twin_page(menu_first):
+    def link(id, label, section):
+        return {"id": id, "kind": "link", "label": label, "section": section}
+
+    menu = [link("m1", "Request Status", "Menu")] if menu_first else []
+    return {"url": "https://example.gov.in", "title": "Status", "text": "Request Status", "elements": menu + [
+        link("h1", "Request Status", "e-Status"),
+        link("a", "North Region", "e-Status › Request Status"),
+        link("b", "South Region", "e-Status › Request Status"),
+        link("h2", "Request Status", "Archive"),
+        link("c", "North Region", "Archive › Request Status"),
+        link("d", "South Region", "Archive › Request Status"),
+    ]}
+
+
+def test_two_sections_with_the_same_heading_get_different_buttons(client):
+    body = client.post("/ask", json={"question": "Where is my request status?", "page": twin_page(False)}).json()
+    assert choices(body) == [("e-Status › Request Status", "h1"), ("Archive › Request Status", "h2")]
+
+
+def test_a_menu_link_with_the_heading_words_is_not_chosen(client):
+    body = client.post("/ask", json={"question": "Where is my request status?", "page": twin_page(True)}).json()
+    assert [e for _, e in choices(body)] == ["h1", "h2"]
+
+
 def test_kannada_question_back_keeps_page_labels(client):
     body = ask(client, "Where do I check my request?", language="kn")
     assert "ಯಾವುದು" in body["clarify"]["question"]

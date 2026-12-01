@@ -14,15 +14,16 @@ from ..schemas import AskResponse, Clarify, ClarifyChoice, PageElement, PageSnap
 MAX_CHOICES = 4
 EARLIER_USED = 2  # only her last two questions: this conversation, not last week's
 _STOP_WORDS = {"a", "an", "the", "of", "for", "to", "in", "on", "and", "or", "my", "i", "do", "where", "is", "it"}
-# Words people say -> the words the page uses.
+# Words people say -> the words the page uses. A key matches any word starting with it
+# ("correct" covers "corrections", "chang" covers "changed").
 _SAME_AS = {
     "check": ["status"],
     "track": ["status"],
     "ration": ["rc"],
-    "correction": ["amendment"],
     "correct": ["amendment"],
-    "change": ["amendment"],
-    "subsidy": ["dbt"],
+    "chang": ["amendment"],
+    "amend": ["amendment"],
+    "subsid": ["dbt"],
     "bengaluru": ["bangalore"],
     "mysuru": ["mysore"],
     "gulbarga": ["kalaburagi"],
@@ -53,20 +54,21 @@ _TEXT = {
 class _Group:
     """Links in one section whose labels also appear in other sections."""
 
-    heading: str  # the last part of the section, e.g. "Amendment Requests Status"
+    section: str  # the whole section, e.g. "e-Status › Amendment Requests Status"
+    heading: str  # its last part, e.g. "Amendment Requests Status"
     elements: list[PageElement]
 
 
 def _stem(word: str) -> str:
     for ending in ("ing", "ed", "s"):
-        if word.endswith(ending) and len(word) - len(ending) >= 3:
+        if word.endswith(ending) and len(word) > 4 and len(word) - len(ending) >= 3:  # "news" stays
             return word[: -len(ending)]
     return word
 
 
 def _words(text: str) -> set[str]:
     raw = [w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in _STOP_WORDS]
-    raw += [same for w in raw for same in _SAME_AS.get(w, [])]
+    raw += [same for w in raw for key, sames in _SAME_AS.items() if w.startswith(key) for same in sames]
     return {_stem(w) for w in raw}
 
 
@@ -80,7 +82,7 @@ def _groups(page: PageSnapshot) -> list[_Group]:
     for e in page.elements:
         if e.label in repeated:
             heading = e.section.split("›")[-1].strip()
-            groups.setdefault(e.section, _Group(heading, [])).elements.append(e)
+            groups.setdefault(e.section, _Group(e.section, heading, [])).elements.append(e)
     return list(groups.values())
 
 
@@ -122,8 +124,18 @@ def _named(elements: list[PageElement], texts: Sequence[str]) -> PageElement | N
 
 
 def _heading_id(group: _Group, page: PageSnapshot) -> str:
-    """The heading's own link if the page has one, else the group's first link."""
-    return next((e.id for e in page.elements if e.label == group.heading), group.elements[0].id)
+    """The heading's own link in the section above (not a menu link with the same words),
+    else any link with its words, else the group's first link."""
+    parent = group.section.rpartition("›")[0].strip()
+    same = [e for e in page.elements if e.label == group.heading]
+    in_parent = [e for e in same if e.section == parent]
+    return (in_parent or same or group.elements)[0].id
+
+
+def _section_choice(group: _Group, found: list[_Group], page: PageSnapshot) -> ClarifyChoice:
+    """The heading as a button, or the whole section if another choice has the same heading."""
+    twin = any(g is not group and g.heading == group.heading for g in found)
+    return ClarifyChoice(label=group.section if twin else group.heading, element_id=_heading_id(group, page))
 
 
 def _ask_back(question: str, choices: list[ClarifyChoice], language: SpeechLanguage) -> AskResponse:
@@ -141,7 +153,7 @@ def answer(question: str, page: PageSnapshot, earlier: Sequence[str], language: 
     if not found or len(found) > MAX_CHOICES:
         return None
     if len(found) > 1:
-        choices = [ClarifyChoice(label=g.heading, element_id=_heading_id(g, page)) for g in found]
+        choices = [_section_choice(g, found, page) for g in found]
         return _ask_back(text["which_section"], choices, language)
     group = found[0]
     element = group.elements[0] if len(group.elements) == 1 else _named(group.elements, texts)
