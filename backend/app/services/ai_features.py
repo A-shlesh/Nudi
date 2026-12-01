@@ -4,7 +4,7 @@ available, uses Nudi's offline rules instead.
 
   simplify()       page -> short summary, up to 5 big choices, extra scam warnings,
                    and one structured decision: watch / ask_family / block
-  answer()         a question about the page -> a short plain answer
+  answer()         a question about the page -> a short plain answer, or a question back
   explain()        a confusing word or sentence -> a simple explanation
   weekly_digest()  Family Link numbers -> a warm weekly note for the family
 
@@ -25,8 +25,8 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel, Field, ValidationError
 
-from ..schemas import Action, AskHistoryItem, Decision, PageSnapshot, PageWarning, SpeechLanguage
-from . import llm, mock_ai, mock_answers
+from ..schemas import Action, AskHistoryItem, AskResponse, Decision, PageSnapshot, PageWarning, SpeechLanguage
+from . import clarify, llm, mock_ai, mock_answers
 
 PLAIN_WORDS = "Use short sentences and words a 75-year-old would understand. Plain text, no markdown."
 
@@ -261,16 +261,20 @@ def _history_prompt(history: Sequence[AskHistoryItem]) -> str:
     return f"Her earlier questions on this website (oldest first):\n{lines}\n\n"
 
 
-def _ask_fallback(question: str, page: PageSnapshot, language: SpeechLanguage, earlier: str) -> tuple[str, str, None, None]:
+def _ask_fallback(question: str, page: PageSnapshot, language: SpeechLanguage, earlier: str) -> AskResponse:
     text = mock_answers.answer(question, page, earlier) if language == "en" else _ANSWER_UNAVAILABLE[language]
-    return text, "mock", None, None
+    return AskResponse(answer=text, mode="mock")
 
 
 def answer(
     question: str, page: PageSnapshot, language: SpeechLanguage = "en", history: Sequence[AskHistoryItem] = ()
-) -> tuple[str, str, str | None, str | None]:
-    """Returns (answer, mode, element_id or None, source quote or None).
+) -> AskResponse:
+    """A short answer, maybe pointing at one element, or a clarifying question.
     `history` is her earlier questions on this website, oldest first."""
+    if not mock_answers.is_warning_question(question):
+        pointed = clarify.answer(question, page, [h.question for h in reversed(history)], language)
+        if pointed:
+            return pointed
     earlier = history[-1].question if history else ""
     # The parts of the page that match the question go FIRST, then the whole page
     # (up to 6000 characters), so an answer far down a long page is not missed.
@@ -294,11 +298,16 @@ def answer(
     except ValueError:
         if target and not target[1].search(reply):
             return _ask_fallback(question, page, language, earlier)
-        return reply.strip()[:600], mode, None, None  # plain text: still useful, just nothing to highlight
+        return AskResponse(answer=reply.strip()[:600], mode=mode)  # plain text: nothing to highlight
     text = data.get("answer") if isinstance(data, dict) else None
     if not isinstance(text, str) or not text.strip() or (target and not target[1].search(text)):
         return _ask_fallback(question, page, language, earlier)
-    return text.strip()[:600], mode, _checked_element_id(data.get("element_id"), page), _checked_source(data.get("source"), page)
+    return AskResponse(
+        answer=text.strip()[:600],
+        mode=mode,
+        element_id=_checked_element_id(data.get("element_id"), page),
+        source=_checked_source(data.get("source"), page),
+    )
 
 
 def explain(text: str, page_title: str) -> tuple[str, str]:

@@ -19,8 +19,17 @@ _DATE = rf"\b\d{{1,2}}\s{_MONTHS}\b|\b{_MONTHS}\s\d{{1,2}}\b"
 _HELP = "I can help with questions like: How much do I pay? When is it due? Is this page safe?"
 
 
+_SECRET = ["otp", "password", "pin", "cvv"]
+_SAFETY = ["safe", "scam", "fraud", "trust", "real", "fake"]
+
+
 def _is_about(question: str, words: list[str]) -> bool:
     return any(word in question for word in words)
+
+
+def is_warning_question(question: str) -> bool:
+    """True for questions about secrets or scams: they always get Nudi's warning first."""
+    return _is_about(question.lower(), _SECRET + _SAFETY)
 
 
 def _answer_amount(text: str) -> str:
@@ -56,9 +65,9 @@ def _topic_answer(question: str, page: PageSnapshot) -> str | None:
     q = question.lower()
     text = f"{page.title} {page.text}"
 
-    if _is_about(q, ["otp", "password", "pin", "cvv"]):
+    if _is_about(q, _SECRET):
         return "Never share your OTP, PIN or password with anyone. Not even with me. Nudi never reads them."
-    if _is_about(q, ["safe", "scam", "fraud", "trust", "real", "fake"]):
+    if _is_about(q, _SAFETY):
         return _answer_safety(page)
     if _is_about(q, ["how much", "amount", "total", "cost", "price", "pay"]):
         return _answer_amount(text)

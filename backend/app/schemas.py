@@ -88,11 +88,26 @@ class AskRequest(BaseModel):
     history: list[AskHistoryItem] = Field(default_factory=list, max_length=5)
 
 
+class ClarifyChoice(BaseModel):
+    """One button under a clarifying question."""
+
+    label: str  # exactly as on the page, e.g. "Amendment Requests Status"
+    element_id: str  # the element this choice points at
+
+
+class Clarify(BaseModel):
+    """A short question back when several links fit, instead of guessing."""
+
+    question: str  # e.g. "Which of these do you mean?"
+    choices: list[ClarifyChoice] = Field(min_length=2, max_length=4)
+
+
 class AskResponse(BaseModel):
     answer: str
     mode: AiMode
     element_id: str | None = None  # the element the answer points at (to highlight), if any
     source: str | None = None  # a short quote from the page that the answer is based on
+    clarify: Clarify | None = None  # set when Nudi asks back; then element_id and source are None
 
 
 class ExplainRequest(BaseModel):

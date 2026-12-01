@@ -111,10 +111,7 @@ def simplify(page: PageSnapshot):
 def ask(request: AskRequest):
     _clean(request.page)
     history = [AskHistoryItem(question=redact(h.question), answer=redact(h.answer)) for h in request.history]
-    answer, mode, element_id, source = ai_features.answer(
-        redact(request.question), request.page, request.language, history
-    )
-    return AskResponse(answer=answer, mode=mode, element_id=element_id, source=source)
+    return ai_features.answer(redact(request.question), request.page, request.language, history)
 
 
 @app.post("/explain", response_model=ExplainResponse)
