@@ -266,9 +266,10 @@ def answer(
 ) -> AskResponse:
     """A short answer, maybe pointing at one element, or a clarifying question.
     `history` is her earlier questions on this website, oldest first."""
-    pointed = clarify.answer(question, page, [h.question for h in reversed(history)], language)
-    if pointed:
-        return pointed
+    if not mock_answers.is_warning_question(question):
+        pointed = clarify.answer(question, page, [h.question for h in reversed(history)], language)
+        if pointed:
+            return pointed
     earlier = history[-1].question if history else ""
     # The parts of the page that match the question go FIRST, then the whole page
     # (up to 6000 characters), so an answer far down a long page is not missed.
@@ -292,7 +293,7 @@ def answer(
     except ValueError:
         if target and not target[1].search(reply):
             return _ask_fallback(question, page, language, earlier)
-        return AskResponse(answer=reply, mode=mode)  # plain text: still useful, just nothing to highlight
+        return AskResponse(answer=reply.strip()[:600], mode=mode)  # plain text: nothing to highlight
     text = data.get("answer") if isinstance(data, dict) else None
     if not isinstance(text, str) or not text.strip() or (target and not target[1].search(text)):
         return _ask_fallback(question, page, language, earlier)

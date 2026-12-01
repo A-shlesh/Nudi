@@ -74,6 +74,28 @@ def test_an_unrelated_question_is_not_pulled_into_an_earlier_one(client):
     assert body["clarify"] is None and body["element_id"] is None
 
 
+def test_an_otp_question_gets_the_warning_not_a_region_question(client):
+    body = ask(client, "Someone on the phone wants my OTP for my ration card status")
+    assert body["clarify"] is None and "Never share" in body["answer"]
+
+
+def test_one_common_word_is_left_to_the_ai(client):
+    assert ask(client, "What is the status of my Aadhaar update?")["clarify"] is None
+
+
+def test_one_word_found_in_only_one_heading_is_enough(client):
+    assert [e for _, e in choices(ask(client, "Where is my DBT money?"))] == ["n47", "n48", "n49"]
+
+
+def test_an_old_region_does_not_answer_without_asking(client):
+    history = [
+        {"question": "DBT status in Bangalore", "answer": "Click Bangalore Region."},
+        {"question": "How much do I pay?", "answer": "I cannot see any amount."},
+        {"question": "When is it due?", "answer": "I cannot find a due date."},
+    ]
+    assert asked_back(ask(client, "new ration card status", history))
+
+
 def test_a_region_alone_with_no_section_is_left_to_the_ai(client):
     assert ask(client, "Bangalore Region")["clarify"] is None
 
