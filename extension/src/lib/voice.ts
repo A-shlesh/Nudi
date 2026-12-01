@@ -1,9 +1,4 @@
-// Reads text aloud. First tries the natural ElevenLabs voice (through the
-// backend). If that is not set up, or fails, it uses the browser's own
-// built-in voice (speechSynthesis), so narration always works.
-// Follows the user's setting: read aloud on/off. Speaks at normal speed.
-// Only ONE Nudi voice talks at a time: the side panel and the web page each
-// have a voice, and when one starts it tells the other to stop.
+// Plays cloud or browser speech and keeps only one Nudi voice active.
 
 import type { SpeechLanguage } from "../types";
 import { askBackground } from "./messages";
@@ -13,6 +8,7 @@ let currentAudio: HTMLAudioElement | null = null;
 // Goes up by one every time we start or stop speaking. A slow, older request
 // that finishes late sees the number has changed and stays quiet.
 let speechTurn = 0;
+let cancelBrowserStart: (() => void) | undefined;
 
 // Lets the panel show "Stop reading" while Nudi is talking.
 let onSpeakingChange: (speaking: boolean) => void = () => {};
@@ -22,6 +18,8 @@ export function watchSpeaking(listener: (speaking: boolean) => void): void {
 
 export function stopSpeaking(): void {
   speechTurn++;
+  cancelBrowserStart?.();
+  cancelBrowserStart = undefined;
   currentAudio?.pause();
   currentAudio = null;
   speechSynthesis.cancel();
@@ -71,6 +69,8 @@ document.addEventListener(
 
 // Clearest voices first. Chrome's "Google" voices sound the most natural but
 // need internet, so offline we only use voices installed on the computer.
+const SPEECH_LOCALES = { en: "en-IN", kn: "kn-IN", hi: "hi-IN" };
+
 const PREFERRED_VOICES = [
   "Google UK English Female",
   "Google US English",
@@ -84,12 +84,15 @@ const PREFERRED_VOICES = [
 function pickVoice(language: SpeechLanguage): SpeechSynthesisVoice | null {
   const matching = speechSynthesis.getVoices().filter((voice) => voice.lang.toLowerCase().split("-")[0] === language);
   const local = matching.filter((voice) => voice.localService);
-  const voices = navigator.onLine === false && local.length ? local : matching;
+  const voices = navigator.onLine === false ? local : matching;
   for (const name of language === "en" ? PREFERRED_VOICES : []) {
     const voice = voices.find((v) => v.name.startsWith(name));
     if (voice) return voice;
   }
-  return voices.find((voice) => voice.default) ?? voices[0] ?? null;
+  const locale = SPEECH_LOCALES[language].toLowerCase();
+  return voices.find((voice) => voice.lang.toLowerCase() === locale && voice.default)
+    ?? voices.find((voice) => voice.lang.toLowerCase() === locale)
+    ?? voices.find((voice) => voice.default) ?? voices[0] ?? null;
 }
 
 // Chrome loads its voice list a moment after the page starts; ask early.
@@ -102,38 +105,66 @@ function measureStart(provider: "browser" | "elevenlabs", requestedAt: number): 
   performance.measure(name, { start: requestedAt, end: performance.now() });
 }
 
-function speakWithBrowser(text: string, language: SpeechLanguage, turn: number, requestedAt: number): boolean {
+async function browserVoice(language: SpeechLanguage): Promise<SpeechSynthesisVoice | null> {
   const voice = pickVoice(language);
+  if (voice) return voice;
+  await new Promise<void>((resolve) => {
+    const ready = () => {
+      window.clearTimeout(timeout);
+      speechSynthesis.removeEventListener("voiceschanged", ready);
+      resolve();
+    };
+    const timeout = window.setTimeout(ready, 350);
+    speechSynthesis.addEventListener("voiceschanged", ready);
+  });
+  return pickVoice(language);
+}
+
+async function speakWithBrowser(
+  text: string, language: SpeechLanguage, turn: number, requestedAt: number,
+): Promise<boolean | undefined> {
+  const voice = await browserVoice(language);
+  if (turn !== speechTurn) return;
   // Say "₹1,339" as "1,339 rupees": many voices cannot read the ₹ sign.
   const spoken = language === "en" ? text.replace(/₹\s?(\d[\d,]*(\.\d+)?)/g, "$1 rupees") : text;
   // One sentence at a time: Chrome's Google voices can stop in the middle of long text.
   const sentences = (spoken.match(/[^.!?।]+[.!?।]*/g) ?? [spoken]).map((sentence) => sentence.trim()).filter(Boolean);
-  if (!sentences.length || (!voice && language !== "en")) {
+  if (!sentences.length || (!voice && speechSynthesis.getVoices().length > 0 && language !== "en")) {
     onSpeakingChange(false);
     return false;
   }
   let measured = false;
-  sentences.forEach((sentence, index) => {
-    const utterance = new SpeechSynthesisUtterance(sentence);
-    if (voice) utterance.voice = voice;
-    utterance.lang = voice?.lang ?? "en-IN";
-    // Normal speed. Heera sounds slow, so she gets a small push if she is the only voice.
-    utterance.rate = voice?.name.includes("Heera") ? 1.15 : 1;
-    utterance.onstart = () => {
-      if (turn !== speechTurn || measured) return;
-      measured = true;
-      measureStart("browser", requestedAt);
-    };
-    if (index === sentences.length - 1) {
-      const finish = () => {
-        if (turn === speechTurn) onSpeakingChange(false);
+  return new Promise<boolean | undefined>((resolve) => {
+    cancelBrowserStart = () => resolve(undefined);
+    sentences.forEach((sentence, index) => {
+      const utterance = new SpeechSynthesisUtterance(sentence);
+      if (voice) utterance.voice = voice;
+      utterance.lang = voice?.lang ?? SPEECH_LOCALES[language];
+      // Normal speed. Heera sounds slow, so she gets a small push if she is the only voice.
+      utterance.rate = voice?.name.includes("Heera") ? 1.15 : 1;
+      utterance.onstart = () => {
+        if (turn !== speechTurn) return resolve(undefined);
+        if (measured) return;
+        measured = true;
+        measureStart("browser", requestedAt);
+        cancelBrowserStart = undefined;
+        resolve(true);
       };
-      utterance.onend = finish;
-      utterance.onerror = finish;
-    }
-    speechSynthesis.speak(utterance);
+      if (index === sentences.length - 1) {
+        const finish = () => {
+          if (turn === speechTurn) onSpeakingChange(false);
+        };
+        utterance.onend = finish;
+      }
+      utterance.onerror = () => {
+        if (turn !== speechTurn) return resolve(undefined);
+        cancelBrowserStart = undefined;
+        stopSpeaking();
+        resolve(false);
+      };
+      speechSynthesis.speak(utterance);
+    });
   });
-  return true;
 }
 
 /** Speak only if the user has the voice turned on. */
@@ -172,7 +203,11 @@ export async function speakAlways(
       };
       audio.onended = finish;
       await audio.play();
-      audio.onerror = finish;
+      audio.onerror = () => {
+        if (myTurn !== speechTurn) return;
+        currentAudio = null;
+        void speakWithBrowser(text, language, myTurn, requestedAt);
+      };
       return true;
     }
   } catch {
