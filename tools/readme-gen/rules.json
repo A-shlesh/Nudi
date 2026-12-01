@@ -1,0 +1,249 @@
+{
+  "skip_folders": [
+    "node_modules",
+    ".venv",
+    "venv",
+    "dist",
+    "build",
+    ".git",
+    "__pycache__",
+    ".aws-sam",
+    "static"
+  ],
+  "python_packages": {
+    "fastapi": "FastAPI",
+    "flask": "Flask",
+    "django": "Django",
+    "boto3": "AWS SDK (boto3)",
+    "httpx": "httpx",
+    "mangum": "Mangum",
+    "pydantic": "Pydantic",
+    "torch": "PyTorch",
+    "tensorflow": "TensorFlow",
+    "scikit-learn": "scikit-learn",
+    "transformers": "Transformers",
+    "langchain": "LangChain",
+    "pandas": "pandas",
+    "numpy": "NumPy",
+    "stripe": "Stripe",
+    "razorpay": "Razorpay"
+  },
+  "node_packages": {
+    "typescript": "TypeScript",
+    "esbuild": "esbuild",
+    "react": "React",
+    "vue": "Vue",
+    "next": "Next.js",
+    "svelte": "Svelte",
+    "vite": "Vite",
+    "express": "Express",
+    "jest": "Jest",
+    "vitest": "Vitest",
+    "tailwindcss": "Tailwind CSS",
+    "stripe": "Stripe"
+  },
+  "files": {
+    "requirements.txt": "Python",
+    "pyproject.toml": "Python",
+    "package.json": "Node.js",
+    "template.yaml": "AWS SAM",
+    "Dockerfile": "Docker",
+    "go.mod": "Go",
+    "Cargo.toml": "Rust",
+    ".github/workflows/": "GitHub Actions",
+    "manifest.json": "Chrome extension"
+  },
+  "categories": {
+    "ai_ml": {
+      "label": "AI / ML",
+      "stack": [
+        "PyTorch",
+        "TensorFlow",
+        "scikit-learn",
+        "Transformers",
+        "LangChain"
+      ],
+      "paths": [
+        "models/",
+        "notebooks/",
+        "datasets/",
+        "llm",
+        "providers/",
+        "bedrock",
+        "ollama",
+        ".ipynb",
+        "prompt",
+        "train",
+        "model.py",
+        "data/",
+        "dataset",
+        "inference",
+        "embedding"
+      ],
+      "words": [
+        "machine learning",
+        "ai",
+        "model",
+        "llm",
+        "prediction",
+        "classifier",
+        "summarise",
+        "summarize",
+        "neural",
+        "training",
+        "dataset",
+        "gpt",
+        "transformer"
+      ]
+    },
+    "fintech": {
+      "label": "Fintech",
+      "stack": [
+        "Stripe",
+        "Razorpay"
+      ],
+      "paths": [
+        "payment",
+        "wallet",
+        "ledger",
+        "transaction",
+        "checkout"
+      ],
+      "words": [
+        "payment",
+        "payments",
+        "bank",
+        "banking",
+        "upi",
+        "transaction",
+        "fraud",
+        "scam",
+        "money",
+        "wallet",
+        "loan"
+      ]
+    },
+    "web_app": {
+      "label": "Web app",
+      "stack": [
+        "FastAPI",
+        "Flask",
+        "Django",
+        "React",
+        "Vue",
+        "Next.js",
+        "Svelte",
+        "Express",
+        "Chrome extension"
+      ],
+      "paths": [
+        "frontend/",
+        "web/",
+        "public/",
+        "extension/",
+        "dashboard",
+        ".html"
+      ],
+      "words": [
+        "website",
+        "websites",
+        "web app",
+        "browser",
+        "dashboard"
+      ]
+    },
+    "dev_tool": {
+      "label": "Developer tool",
+      "stack": [],
+      "paths": [
+        "cli/",
+        "cli.py",
+        "bin/"
+      ],
+      "words": [
+        "developer",
+        "developers",
+        "command line",
+        "git hook",
+        "github action",
+        "cli",
+        "library",
+        "package",
+        "terminal",
+        "sdk",
+        "plugin"
+      ]
+    }
+  },
+  "features": {
+    "payment": "Payment checks before money is spent",
+    "trust": "Website trust check",
+    "scam": "Scam warnings",
+    "privacy": "Privacy filter",
+    "sanitize": "Privacy filter",
+    "voice": "Voice: read aloud and talk",
+    "translations": "Several languages",
+    "i18n": "Several languages",
+    "family": "Family sharing",
+    "dashboard": "Dashboard",
+    "clarify": "Clarifying questions",
+    "glossary": "Plain-word explanations",
+    "offline": "Works offline",
+    "history": "History",
+    "auth": "Sign-in",
+    "login": "Sign-in",
+    "search": "Search",
+    "upload": "File upload",
+    "commit-hook": "Git hook that suggests prefixed commit messages",
+    "readme-gen": "GitHub Action that keeps the README overview up to date",
+    "template.yaml": "AWS deployment",
+    ".github/workflows/": "Automated checks on GitHub",
+    "train": "Model training",
+    "inference": "Predictions",
+    "predict": "Predictions",
+    ".ipynb": "Notebooks",
+    "data/": "Data preparation"
+  },
+  "sections": {
+    "web_app": [
+      "Features",
+      "Architecture",
+      "Install",
+      "Usage"
+    ],
+    "ai_ml": [
+      "Models",
+      "Datasets",
+      "Metrics"
+    ],
+    "fintech": [
+      "Use case",
+      "Transaction flow",
+      "Security"
+    ],
+    "dev_tool": [
+      "Install",
+      "Commands",
+      "Integrations"
+    ]
+  },
+  "languages": {
+    ".py": "Python",
+    ".ipynb": "Jupyter",
+    ".ts": "TypeScript",
+    ".tsx": "TypeScript",
+    ".js": "JavaScript",
+    ".jsx": "JavaScript",
+    ".go": "Go",
+    ".rs": "Rust",
+    ".java": "Java",
+    ".kt": "Kotlin",
+    ".rb": "Ruby",
+    ".php": "PHP",
+    ".cs": "C#",
+    ".cpp": "C++",
+    ".c": "C",
+    ".swift": "Swift",
+    ".dart": "Dart"
+  }
+}

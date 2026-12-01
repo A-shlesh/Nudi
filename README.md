@@ -381,6 +381,113 @@ Free for the elder and their family. The plan is to charge the organisations tha
 
 On Windows: `.\tools\commit-hook\install.ps1`. Pass a folder to use it in any other repository. Details in [tools/commit-hook](tools/commit-hook/README.md).
 
+**README generator.** A GitHub Action ([`.github/workflows/readme.yml`](.github/workflows/readme.yml)) that keeps the **Project overview** below up to date. When code in `backend/`, `extension/`, `family-dashboard/`, `tools/` or the [problem statement](docs/PROBLEM.md) changes on main, it detects the project type, stack and features, writes the section between the `readme-gen` markers (the rest of this README is never touched) and opens a pull request. It works with no key; with a Gemini or Groq key (repository secrets) the AI explains each section in plain words. Any repo can reuse it; see [tools/readme-gen](tools/readme-gen/README.md).
+
+<!-- readme-gen:start -->
+## Project overview
+
+**Type:** Web app, Fintech, AI / ML  
+**Built with:** Python, AWS SDK (boto3), FastAPI, httpx, Mangum, Chrome extension, Node.js, esbuild, TypeScript, AWS SAM, GitHub Actions
+
+<sub>This section is refreshed automatically when the code changes. Edit the rest of the README by hand.</sub>
+
+### Features
+
+- Payment checks before money is spent: Always asks before any money is spent, and blocks payments on scam websites.
+- Website trust check: Checks whether a website is genuine (age, look-alike names, https) and warns about scams and dark patterns.
+- Scam warnings: Warns users about scams and dark patterns.
+- Privacy filter: Never reads or sends passwords, OTPs, card or bank details.
+- Voice: read aloud and talk: Explains the page aloud in English, Kannada or Hindi.
+- Several languages: Supports English, Kannada, and Hindi.
+- Family sharing: Lets a family member approve a payment or answer a question from their own phone.
+- Dashboard: Helps family members look out for their older relatives.
+- Clarifying questions: Allows family members to answer questions from their own phones.
+- Plain-word explanations: Explains the page in plain words on screen and aloud, turning a busy page into a few big choices while pointing at the real button.
+- Works offline: Everything still works with no AI key and no internet.
+- History: Keeps track of past helper interactions.
+- Git hook that suggests prefixed commit messages: Helps developers write consistent commit messages.
+- GitHub Action that keeps the README overview up to date: Automatically maintains project documentation.
+- AWS deployment: Supports running on cloud infrastructure.
+- Automated checks on GitHub: Runs continuous integration checks on every change.
+
+### Architecture
+
+The project is organized into modular parts including a Python backend, TypeScript and JavaScript browser extension, HTML demo pages, Markdown documentation, and various developer tools. These parts work together to provide a calm helper that sits beside any website in the browser while maintaining safety and privacy.
+
+| Folder | Files | Mostly |
+|---|---|---|
+| `.github/` | 3 | YAML |
+| `backend/` | 62 | Python |
+| `demo/` | 3 | HTML |
+| `docs/` | 5 | Markdown |
+| `extension/` | 55 | TypeScript, JavaScript |
+| `family-dashboard/` | 4 | JavaScript, HTML |
+| `tools/` | 31 | Python, Markdown |
+
+### Install
+
+Make sure you have Python, Node.js, and the required tools installed on your system before running the setup commands.
+
+```bash
+pip install -r backend/requirements.txt
+(cd extension && npm install)
+./tools/commit-hook/install.sh
+```
+
+### Usage
+
+Use the following commands to start the project, build the extension, and run development watches or packaging.
+
+```bash
+./start.sh
+(cd extension && npm run build)
+(cd extension && npm run watch)
+(cd extension && npm run typecheck)
+(cd extension && npm run package)
+```
+
+### Use case
+
+Older people in India are moving online for electricity bills, banking, government services and shopping, often alone. Websites are cluttered and written for confident users, featuring timers that rush them, automatically ticked paid extras, and unexplained financial terms like "KYC", "convenience fee" or "auto-debit". Fake websites look exactly like real ones, posing a constant risk of emptying pension accounts, especially for those who read Kannada or Hindi more comfortably than English. This project acts as a calm helper that sits beside websites to protect elderly users while preserving their independence, and lets distant family members help approve payments or answer questions safely.
+
+### Transaction flow
+
+Payments are carefully monitored to ensure fixed rules decide when a payment is stopped rather than AI.
+
+- `extension/src/lib/paymentGuard.ts`
+
+### Security
+
+Users and their sensitive data are protected through domain checks, strict privacy filtering, and keeping sensitive configuration files out of version control.
+
+- `backend/app/domain_trust.py`
+- `backend/app/privacy.py`
+- `backend/app/trust/https_check.py`
+- `backend/app/trust/lookalike.py`
+- `extension/src/lib/sanitize.ts`
+- Kept out of git: `.env`, `backend/nudi.db`, `samconfig.toml`
+
+### Models
+
+The project uses various AI providers and models to explain, summarise, and add warnings, which can be chosen using specific environment variables.
+
+- Providers: Bedrock, Gemini, Groq, Ollama
+- Chosen with: `BEDROCK_MODEL_ID`, `ELEVENLABS_MODEL_ID`, `GEMINI_MODEL`, `GROQ_MODEL`, `OLLAMA_MODEL`
+
+### Datasets
+
+The project uses sample data snapshots for development and testing purposes.
+
+- `docs/samples/ahara-snapshot.json`
+
+### Metrics
+
+Quality and reliability are maintained through automated testing suites and continuous integration checks.
+
+- 300 automated tests in 33 files
+- Checked on every change by: ci.yml, readme.yml, release.yml
+<!-- readme-gen:end -->
+
 ## Team
 
 Built for wHACK by **Ashlesh**, **Sushant**, **Pranav** and **Sandesh**.
