@@ -182,13 +182,6 @@ export const STYLES = `
   .notice .btn { margin-top: 12px; min-height: 52px; }
 
   /* ================= Ask ================= */
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-  .chip {
-    min-height: 44px; padding: 0 16px; border-radius: 999px; cursor: pointer;
-    border: 2px solid var(--line-strong); background: var(--paper); color: var(--ink);
-    font-size: calc(16px * var(--scale)); font-weight: 700;
-  }
-  .chip:hover { border-color: var(--brand); color: var(--brand); }
   .ask-label { display: block; font-weight: 700; margin-bottom: 6px; }
   .ask-form { display: flex; gap: 8px; }
   .ask-input {
