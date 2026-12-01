@@ -37,7 +37,18 @@ export function buildControls(options: ControlsOptions): HTMLElement {
     speaking = isSpeaking;
     setLabel(read, iconSpan(isSpeaking ? "stop" : "speaker"), t(isSpeaking ? "settings.stop" : "settings.read"));
   });
-  read.onclick = () => (speaking ? stopSpeaking() : speakAlways(options.readText(), getSettings().language));
+  const voiceStatus = el("p", "speech-sample");
+  voiceStatus.hidden = true;
+  voiceStatus.setAttribute("role", "status");
+  read.onclick = async () => {
+    voiceStatus.hidden = true;
+    if (speaking) return stopSpeaking();
+    const language = getSettings().language;
+    if (await speakAlways(options.readText(), language) === false) {
+      voiceStatus.textContent = t("settings.noAudio", {}, language);
+      voiceStatus.hidden = false;
+    }
+  };
 
   // --- Talk (voice commands and questions) ---
   const talk = iconButton("btn secondary", "mic", t("settings.talk"));
@@ -109,6 +120,6 @@ export function buildControls(options: ControlsOptions): HTMLElement {
   const privacy = el("div", "privacy-line");
   privacy.append(iconSpan("shield", 18), el("span", "", t("settings.privacy")));
 
-  controls.append(mainRow, settingsRow, buildSpeechSettings(options.onLanguageChange), privacy);
+  controls.append(mainRow, voiceStatus, settingsRow, buildSpeechSettings(options.onLanguageChange), privacy);
   return controls;
 }
