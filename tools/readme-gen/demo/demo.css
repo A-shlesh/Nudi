@@ -1,0 +1,158 @@
+/* Styles for the README generator demo: one accent colour, light and dark mode, works on a phone. */
+:root {
+  --accent: #0f766e;
+  --accent-text: #ffffff;
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --text: #1c1c1c;
+  --muted: #5c5c5c;
+  --border: #dedcd6;
+  --error: #b42318;
+  --code-bg: #f1f0ec;
+  --radius: 12px;
+  --gap: 1.25rem;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.55;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #2dd4bf;
+    --accent-text: #062a26;
+    --bg: #141414;
+    --surface: #1d1d1d;
+    --text: #ececec;
+    --muted: #a8a8a8;
+    --border: #333333;
+    --error: #ff8a80;
+    --code-bg: #262626;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  padding: 2rem 1rem 4rem;
+}
+
+.page-header, main { max-width: 1200px; margin: 0 auto; }
+.page-header h1 { margin: 0 0 0.5rem; font-size: 1.9rem; }
+.page-header p { margin: 0 0 var(--gap); color: var(--muted); max-width: 60ch; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--gap);
+}
+
+.form { display: grid; gap: 0.5rem; max-width: 720px; }
+label { font-weight: 600; margin-top: 0.5rem; }
+.hint { font-weight: 400; color: var(--muted); }
+
+input, textarea {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.7rem 0.8rem;
+}
+textarea { resize: vertical; }
+
+button {
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  border-radius: 8px;
+  padding: 0.75rem 1.4rem;
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+  justify-self: start;
+  margin-top: 0.75rem;
+  min-height: 44px;
+}
+button:disabled { opacity: 0.6; cursor: progress; }
+button.secondary {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  padding: 0.35rem 0.9rem;
+  margin: 0;
+  min-height: 36px;
+}
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.status { margin: 0.25rem 0 0; min-height: 1.5em; color: var(--muted); }
+.status.loading::before {
+  content: "";
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.5em;
+  vertical-align: -0.1em;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+.status.error { color: var(--error); font-weight: 600; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .status.loading::before { animation: none; } }
+
+.result { display: grid; gap: var(--gap); margin-top: var(--gap); }
+.summary h2, .pane h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.6rem 1rem; margin: 0; }
+dt { font-weight: 600; color: var(--muted); }
+dd { margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chip {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.15rem 0.7rem;
+  font-size: 0.9rem;
+}
+.chip.main { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+.panes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); align-items: start; }
+.pane { min-width: 0; }
+.pane-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+.pane-head h2 { margin: 0; }
+
+.raw {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.85rem;
+  background: var(--code-bg);
+  border-radius: 8px;
+  padding: 1rem;
+  max-height: 75vh;
+  overflow: auto;
+}
+
+.markdown { overflow-wrap: anywhere; }
+.markdown h2 { font-size: 1.35rem; border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; }
+.markdown h3 { font-size: 1.1rem; margin-top: 1.5rem; }
+.markdown code { background: var(--code-bg); border-radius: 4px; padding: 0.1rem 0.3rem; font-size: 0.9em; }
+.markdown pre { background: var(--code-bg); border-radius: 8px; padding: 0.8rem; overflow-x: auto; }
+.markdown pre code { padding: 0; background: none; }
+.markdown table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; }
+.markdown th, .markdown td { border: 1px solid var(--border); padding: 0.4rem 0.6rem; text-align: left; }
+.markdown small { color: var(--muted); }
+.markdown a { color: var(--accent); }
+
+@media (max-width: 800px) {
+  body { padding: 1.25rem 0.75rem 3rem; }
+  .panes { grid-template-columns: 1fr; }
+  dl { grid-template-columns: 1fr; gap: 0.25rem; }
+  dd { margin-bottom: 0.5rem; }
+  button { width: 100%; }
+  button.secondary { width: auto; }
+}
