@@ -24,7 +24,7 @@ import time
 
 from pydantic import BaseModel, Field, ValidationError
 
-from ..schemas import Action, Decision, PageSnapshot, PageWarning
+from ..schemas import Action, Decision, PageSnapshot, PageWarning, SpeechLanguage
 from . import llm, mock_ai, mock_answers
 
 PLAIN_WORDS = "Use short sentences and words a 75-year-old would understand. Plain text, no markdown."
@@ -203,6 +203,15 @@ Explain the given text in at most three short sentences: what it means, and if i
 If it looks like a scam or a trick, say so clearly.
 {PLAIN_WORDS}"""
 
+_ANSWER_LANGUAGES = {
+    "kn": ("Kannada", re.compile(r"[\u0c85-\u0cb9]")),
+    "hi": ("Hindi", re.compile(r"[\u0904-\u0939]")),
+}
+_ANSWER_UNAVAILABLE = {
+    "kn": "ಈಗ ಕನ್ನಡದಲ್ಲಿ ಉತ್ತರಿಸಲು ಸಾಧ್ಯವಾಗುತ್ತಿಲ್ಲ. ದಯವಿಟ್ಟು ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+    "hi": "अभी हिंदी में जवाब उपलब्ध नहीं है। कृपया थोड़ी देर बाद फिर कोशिश करें।",
+}
+
 
 def _ask_prompt(page: PageSnapshot, text_limit: int = 6000) -> str:
     """Like _page_prompt, but each element also says which section of the page it is in."""
@@ -239,7 +248,12 @@ def _checked_source(raw: object, page: PageSnapshot) -> str | None:
     return quote if _squash(quote) in page_words else None
 
 
-def answer(question: str, page: PageSnapshot) -> tuple[str, str, str | None, str | None]:
+def _ask_fallback(question: str, page: PageSnapshot, language: SpeechLanguage) -> tuple[str, str, None, None]:
+    text = mock_answers.answer(question, page) if language == "en" else _ANSWER_UNAVAILABLE[language]
+    return text, "mock", None, None
+
+
+def answer(question: str, page: PageSnapshot, language: SpeechLanguage = "en") -> tuple[str, str, str | None, str | None]:
     """Returns (answer, mode, element_id or None, source quote or None)."""
     # The parts of the page that match the question go FIRST, then the whole page
     # (up to 6000 characters), so an answer far down a long page is not missed.
@@ -247,18 +261,24 @@ def answer(question: str, page: PageSnapshot) -> tuple[str, str, str | None, str
     prompt = _ask_prompt(page)
     if matching:
         prompt = f"Parts of the page that match the question:\n{matching}\n\n{prompt}"
+    system = _ASK_SYSTEM
+    target = _ANSWER_LANGUAGES.get(language)
+    if target:
+        system += f"\nAnswer in plain {target[0]}. Keep any button or link name exactly as shown on the page."
     try:
-        reply, mode = llm.generate(_ASK_SYSTEM, f"{prompt}\n\nQuestion: {question}", max_tokens=300, want_json=True)
+        reply, mode = llm.generate(system, f"{prompt}\n\nQuestion: {question}", max_tokens=300, want_json=True)
     except llm.NoAI:
-        return mock_answers.answer(question, page), "mock", None, None
+        return _ask_fallback(question, page, language)
 
     try:
         data = _parse_json(reply)
     except ValueError:
+        if target and not target[1].search(reply):
+            return _ask_fallback(question, page, language)
         return reply, mode, None, None  # a plain-text answer: still useful, just nothing to highlight
     text = data.get("answer") if isinstance(data, dict) else None
-    if not isinstance(text, str) or not text.strip():
-        return mock_answers.answer(question, page), "mock", None, None  # never show raw JSON to the user
+    if not isinstance(text, str) or not text.strip() or (target and not target[1].search(text)):
+        return _ask_fallback(question, page, language)
     return text.strip()[:600], mode, _checked_element_id(data.get("element_id"), page), _checked_source(data.get("source"), page)
 
 

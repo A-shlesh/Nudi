@@ -3,6 +3,7 @@
 
 import { listenOnce, canListen } from "./listen";
 import { getSettings, saveSettings, TEXT_SCALES, TEXT_SIZE_NAMES } from "./settings";
+import { buildSpeechSettings } from "./speechSettings";
 import { el, iconButton, iconSpan } from "./ui";
 import { speakAlways, stopSpeaking, watchSpeaking } from "./voice";
 
@@ -19,6 +20,8 @@ export function applyTextSize(app: HTMLElement): void {
 
 function setLabel(button: HTMLElement, iconHtml: HTMLElement, text: string): void {
   button.replaceChildren(iconHtml, el("span", "", text));
+  button.setAttribute("aria-label", text);
+  button.title = text;
 }
 
 export function buildControls(options: ControlsOptions): HTMLElement {
@@ -100,6 +103,6 @@ export function buildControls(options: ControlsOptions): HTMLElement {
   const privacy = el("div", "privacy-line");
   privacy.append(iconSpan("shield", 18), el("span", "", "Nudi never reads passwords, OTPs or card numbers."));
 
-  controls.append(mainRow, settingsRow, privacy);
+  controls.append(mainRow, settingsRow, buildSpeechSettings(), privacy);
   return controls;
 }

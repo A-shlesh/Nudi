@@ -50,13 +50,13 @@ async function handle(request: BackgroundRequest): Promise<unknown> {
     case "simplify":
       return postForJson("/simplify", request.page);
     case "ask":
-      return postForJson("/ask", { question: request.question, page: request.page });
+      return postForJson("/ask", { question: request.question, page: request.page, language: request.language });
     case "explain":
       return postForJson("/explain", { text: request.text, page_title: request.pageTitle });
     case "trust":
       return postForJson("/trust", request.request);
     case "speak": {
-      const response = await postJson("/speak", { text: request.text });
+      const response = await postJson("/speak", { text: request.text, language: request.language, voice: request.voice });
       // 204 means "no cloud voice, use the browser voice" -> return null.
       if (response.status === 204 || !response.ok) return null;
       return blobToDataUrl(await response.blob());

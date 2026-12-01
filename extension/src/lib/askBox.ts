@@ -2,9 +2,10 @@
 // The question and the (already cleaned) page summary go to the backend,
 // and the answer is shown on screen and read aloud.
 
-import type { AskResponse, PageSnapshot } from "../types";
+import type { AskResponse, PageSnapshot, SpeechLanguage } from "../types";
 import { askBackground } from "./messages";
 import { redactText } from "./sanitize";
+import { getSettings } from "./settings";
 import { el } from "./ui";
 import { speak } from "./voice";
 
@@ -36,9 +37,11 @@ export function createAskBox(page: PageSnapshot): AskBox {
   answer.setAttribute("role", "status");
   answer.hidden = true;
 
-  function showAnswer(text: string): void {
+  function showAnswer(text: string, language: SpeechLanguage = "en"): void {
     answer.hidden = false;
-    answer.replaceChildren(el("div", "answer-who", "Nudi says"), el("div", "", text));
+    const content = el("div", "", text);
+    content.lang = language;
+    answer.replaceChildren(el("div", "answer-who", "Nudi says"), content);
     answer.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
@@ -48,9 +51,10 @@ export function createAskBox(page: PageSnapshot): AskBox {
     input.value = clean;
     showAnswer("Let me check…");
     try {
-      const result = await askBackground<AskResponse>({ type: "ask", question: clean, page });
-      showAnswer(result.answer);
-      speak(result.answer);
+      const language = getSettings().answerLanguage;
+      const result = await askBackground<AskResponse>({ type: "ask", question: clean, page, language });
+      showAnswer(result.answer, language);
+      if (getSettings().answerLanguage === language) speak(result.answer, language);
     } catch {
       showAnswer("Sorry, I cannot answer right now. Is the Nudi helper server running?");
     }

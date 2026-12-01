@@ -29,6 +29,9 @@ export interface PageWarning {
 
 /** Which AI answered. "ollama" runs on this computer; "mock" = Nudi's offline rules. */
 export type AiMode = "ollama" | "gemini" | "groq" | "bedrock" | "mock";
+export type SpeechLanguage = "en" | "kn" | "hi";
+export type NativeSpeechLanguage = Exclude<SpeechLanguage, "en">;
+export type VoiceChoice = "female" | "male";
 
 /**
  * What Nudi does if the user tries to pay on this page (mild to strict):
@@ -104,10 +107,10 @@ export type ApprovalStatus = "pending" | "approved" | "blocked";
 
 export type BackgroundRequest =
   | { type: "simplify"; page: PageSnapshot }
-  | { type: "ask"; question: string; page: PageSnapshot }
+  | { type: "ask"; question: string; page: PageSnapshot; language?: SpeechLanguage }
   | { type: "explain"; text: string; pageTitle: string }
   | { type: "trust"; request: TrustRequest }
-  | { type: "speak"; text: string }
+  | { type: "speak"; text: string; language?: SpeechLanguage; voice?: VoiceChoice }
   | { type: "health" }
   | { type: "voice:claim"; id: string }
   | { type: "family:state" }
