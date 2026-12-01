@@ -60,6 +60,11 @@ def test_offline_otp_warning_in_each_language(client, language, question):
     assert ask(client, question, language)["answer"] == TEXT[language]["otp"]
 
 
+def test_pin_inside_another_word_is_not_a_secret(client):
+    assert "₹1,339" in ask(client, "What is the total in my shopping cart?", "en")["answer"]
+    assert ask(client, "Should I share my PINs?", "en")["answer"] == TEXT["en"]["otp"]
+
+
 @pytest.mark.parametrize("language,question", [
     ("en", "Is this page safe?"),
     ("kn", "ಈ ಪುಟ ಸುರಕ್ಷಿತವೇ?"),
