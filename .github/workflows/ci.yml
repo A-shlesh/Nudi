@@ -1,6 +1,7 @@
 # Runs Nudi's checks on every push and pull request to main:
 #   - backend: all Python tests (offline mock mode, no keys needed)
 #   - extension: TypeScript check and build
+#   - tools: commit hook and README generator tests (no keys needed)
 name: Tests
 
 on:
@@ -42,3 +43,15 @@ jobs:
       - name: Build
         working-directory: extension
         run: npm run build
+
+  tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: actions/setup-python@v5.3.0
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: pip install pytest
+      - name: Test
+        run: python -m pytest -q tools/tests

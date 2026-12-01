@@ -371,6 +371,16 @@ Free for the elder and their family. The plan is to charge the organisations tha
 - Testing with older people and their families, then on real bank and bill websites
 - The AWS deployment (prepared in `template.yaml`) so families can use the dashboard from anywhere
 
+## Repository tools
+
+**Commit message hook.** Suggests a message like `scribble: update the roadmap` from what you staged, ready to edit in your editor. Rules pick the prefix (`whack`, `unbreak`, `polish`, `brainwave`, `experiment`, `blueprint`, `scribble`, `tune`, `checkpoint`) and the description comes from the diff itself (`whack: add google login`). With a Gemini or Groq key (the same ones in `backend/.env`) the AI writes it instead; with no key it still works offline. Install once per clone:
+
+```bash
+./tools/commit-hook/install.sh
+```
+
+On Windows: `.\tools\commit-hook\install.ps1`. Pass a folder to use it in any other repository. Details in [tools/commit-hook](tools/commit-hook/README.md).
+
 ## Team
 
 Built for wHACK by **Ashlesh**, **Sushant**, **Pranav** and **Sandesh**.
