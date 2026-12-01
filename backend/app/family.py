@@ -1,26 +1,4 @@
-"""
-Family Link API: lets a family member help an elder with payments.
-
-How pairing works:
-  1. Extension  POST /family/pair/start   -> 6-digit code (10 minutes) + elder token
-  2. Dashboard  POST /family/pair/join    -> enters the code, gets a family token
-  3. Extension shows "Sushant wants to connect. Allow?"
-     Extension  POST /family/pair/answer  -> the ELDER decides. Nothing is shared before "Allow".
-
-Security:
-  - Every later call needs a secret token ("Authorization: Bearer ..."), one for
-    the elder's extension and one for the family dashboard. Only a hash of each
-    secret is stored.
-  - Codes work once, expire after 10 minutes, and wrong guesses are limited.
-
-Privacy (what may be shared, and nothing else):
-  - events: only the kinds in EventIn below, with a level or an amount.
-    Never page text, never what was typed, never browsing history.
-  - approvals: the website name (domain only), the amount, and the trust reasons.
-    Two kinds: "payment" (may I pay?) and "site" (I think this website is fine;
-    please check). Approving a "site" request lets the elder's Nudi trust it.
-  - The elder can pause sharing at any time; then events are not stored.
-"""
+"""Family Link pairing, approvals, questions and dashboard feeds."""
 
 import hashlib
 import hmac
@@ -35,6 +13,8 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from .privacy import redact
+from .schemas import TrustReason
 from .services import ai_features, voice
 from .storage import Storage, make_storage
 from . import domain_trust
@@ -201,7 +181,11 @@ def pair_status(family: dict = Depends(elder_family)):
     status = family["status"]
     if status == "waiting" and family["code_expires_at"] < _now():
         status = "expired"
-    return {"status": status, "family_name": family["family_name"], "sharing_on": family["sharing_on"]}
+    return {
+        "status": status,
+        "family_name": family["family_name"],
+        "sharing_on": family["sharing_on"],
+    }
 
 
 @router.post("/family/pair/answer")
@@ -263,6 +247,114 @@ def log_event(body: EventIn, family: dict = Depends(elder_family)):
     return {"stored": True}
 
 
+
+# Codes and credentials can appear in any of the supported languages.
+_FAMILY_PRIVATE = re.compile(
+    r"(?:\b(?:password|passcode|otp|pin|cvv)\b|ಪಾಸ್‌?ವರ್ಡ್|ಒಟಿಪಿ|ಪಿನ್|पासवर्ड|ओटीपी|पिन)"
+    r"(?:\s+(?:is|ಹೀಗಿದೆ|है)\s+|\s*[:=]\s*|\s+(?=\d))[\w@!$%*+./-]+"
+    r"|(?<!\d)\d{3,8}(?=[^\d\n]{0,20}(?:\botp\b|\bpin\b|\bcvv\b|ಒಟಿಪಿ|ಪಿನ್|ओटीपी|पिन))"
+    r"|(?<!\d)\d(?:[\s-]?\d){5,}(?!\d)"
+    r"|(?:https?://|www\.)\S+",
+    re.IGNORECASE,
+)
+_QUICK_REPLIES = {
+    "wait_call": {
+        "en": "Wait, I'll call you.",
+        "kn": "ಸ್ವಲ್ಪ ಕಾಯಿರಿ. ನಾನು ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತೇನೆ.",
+        "hi": "थोड़ा इंतज़ार कीजिए। मैं आपको फ़ोन करूँगा।",
+    },
+    "stop_payment": {
+        "en": "Don't pay. Close this page.",
+        "kn": "ಹಣ ಪಾವತಿಸಬೇಡಿ. ಈ ಪುಟವನ್ನು ಮುಚ್ಚಿ.",
+        "hi": "भुगतान मत कीजिए। यह पेज बंद कर दीजिए।",
+    },
+}
+
+
+class QuestionIn(BaseModel):
+    id: str = Field(pattern=r"^[0-9]{13}-[a-f0-9-]{36}$")
+    question: str = Field(min_length=1, max_length=500)
+    site: str | None = Field(default=None, max_length=253)
+    summary: str = Field(default="", max_length=240)
+    language: Literal["en", "kn", "hi"] = "en"
+
+
+class ReplyIn(BaseModel):
+    text: str | None = Field(default=None, max_length=500)
+    quick: Literal["wait_call", "stop_payment"] | None = None
+
+
+class CallNumberIn(BaseModel):
+    number: str | None = Field(default=None, pattern=r"^\+[1-9][0-9]{7,14}$")
+
+
+def _call_number(family: dict) -> str | None:
+    record = storage().get_family(f"call#{family['family_id']}")
+    return record["number"] if record else None
+
+
+@router.post("/family/call-number")
+def set_call_number(body: CallNumberIn, family: dict = Depends(helper_family)):
+    if family["status"] != "paired":
+        raise HTTPException(409, "Family Link is not connected.")
+    storage().put_family({"family_id": f"call#{family['family_id']}", "number": body.number})
+    return {"call_number": body.number}
+
+
+def _shared_text(text: str) -> str:
+    return _FAMILY_PRIVATE.sub("[hidden]", redact(" ".join(text.split())))
+
+
+def _require_sharing(family: dict) -> None:
+    if family["status"] != "paired" or not family["sharing_on"]:
+        raise HTTPException(409, "Family Link is not on.")
+
+
+@router.post("/family/questions")
+def send_question(body: QuestionIn, family: dict = Depends(elder_family)):
+    _require_sharing(family)
+    question = _shared_text(body.question)
+    if not question.replace("[hidden]", "").strip():
+        raise HTTPException(422, "Enter a question without private details.")
+    item = {
+        "id": body.id,
+        "at": _now(),
+        "question": question,
+        "site": _clean_site(body.site) if body.site and body.site != "localhost" else body.site,
+        "summary": _shared_text(body.summary),
+        "language": body.language,
+        "reply": None,
+    }
+    db = storage()
+    db.add_question(family["family_id"], item)
+    return db.get_question(family["family_id"], body.id)
+
+
+@router.get("/family/questions")
+def elder_questions(family: dict = Depends(elder_family)):
+    return {
+        "questions": storage().list_questions(family["family_id"]) if family["status"] == "paired" else [],
+        "call_number": _call_number(family) if family["status"] == "paired" else None,
+    }
+
+
+@router.post("/family/questions/{question_id}/reply")
+def reply_to_question(question_id: str, body: ReplyIn, family: dict = Depends(helper_family)):
+    _require_sharing(family)
+    db = storage()
+    family_id = family["family_id"]
+    item = db.get_question(family_id, question_id)
+    if not item:
+        raise HTTPException(404, "No such question.")
+    reply = _QUICK_REPLIES[body.quick][item["language"]] if body.quick else _shared_text(body.text or "")
+    if not reply.replace("[hidden]", "").strip():
+        raise HTTPException(422, "Enter a reply without private details.")
+    item.update(reply=reply, replied_at=_now())
+    if not db.reply_to_question(family_id, item):
+        raise HTTPException(409, "This question already has a reply.")
+    return item
+
+
 # ---------------------------------------------------------------------------
 # Approvals
 # ---------------------------------------------------------------------------
@@ -282,18 +374,21 @@ class DecisionIn(BaseModel):
 
 def _clean_site(site: str) -> str:
     """Host name only, even if a full address (with path, ?query, #part or user:password@) was sent."""
-    host = (urlparse(site if "://" in site else "//" + site).hostname or "").lower().removeprefix("www.")
+    try:
+        host = (urlparse(site if "://" in site else "//" + site).hostname or "").lower().removeprefix("www.")
+    except ValueError:
+        host = ""
     if not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", host):
         raise HTTPException(422, "The website must be a plain domain name.")
     return host
 
 
-def _server_reasons(site: str, age_days: int | None) -> list[str]:
+def _server_reasons(site: str, age_days: int | None) -> list[TrustReason]:
     """The reasons are written HERE from the domain and its age, never copied from the client,
     so no page text can ever reach the family."""
     _, age_reasons = domain_trust.age_reasons(age_days)
     _, brand_reasons, _ = domain_trust.lookalike_reasons(registrable_domain(site), site)
-    return [r.message_simple for r in age_reasons + brand_reasons if r.code != "OFFICIAL_BRAND"]
+    return [reason for reason in age_reasons + brand_reasons if reason.code != "OFFICIAL_BRAND"]
 
 
 def voice_note_text(elder: str, amount: str | None, site: str, age_days: int | None, kind: str = "payment") -> str:
@@ -325,7 +420,8 @@ def create_approval(body: ApprovalIn, family: dict = Depends(elder_family)):
         "kind": body.kind,
         "site": site,
         "amount": amount,
-        "reasons": reasons,
+        "reasons": [reason.message_simple for reason in reasons],
+        "reason_codes": [reason.code for reason in reasons],
         "voice_text": text,
         "voice_b64": audio.hex() if audio else None,  # hex keeps it a plain string
     }
@@ -427,20 +523,30 @@ def feed(family_id: str, family: dict = Depends(helper_family)):
         raise HTTPException(403, "Not your family")
     elder, helper = family["elder_name"], family["family_name"] or "you"
     events = storage().list_events(family_id) if family["status"] == "paired" else []
-    approvals = storage().list_approvals(family_id) if family["status"] == "paired" else []
+    paired = family["status"] == "paired"
+    approvals = storage().list_approvals(family_id) if paired else []
+    questions = storage().list_questions(family_id) if paired else []
     return {
         "status": family["status"],
         "elder_name": elder,
         "family_name": family["family_name"],
         "sharing_on": family["sharing_on"],
+        "call_number": _call_number(family) if paired else None,
+        "questions": questions,
         "pending": [
             {k: a[k] for k in ("id", "at", "site", "amount", "reasons", "voice_text")}
-            | {"kind": a.get("kind", "payment"), "has_voice": bool(a.get("voice_b64"))}
+            | {"kind": a.get("kind", "payment"), "has_voice": bool(a.get("voice_b64")), "reason_codes": a.get("reason_codes", [])}
             for a in approvals
             if a["status"] == "pending"
         ],
+        "decisions": [
+            {k: a[k] for k in ("id", "site", "status", "decided_at")}
+            | {"kind": a.get("kind", "payment")}
+            for a in approvals if a["status"] != "pending" and "decided_at" in a
+        ],
         "events": [
-            {"id": e["id"], "at": e["at"], "icon": icon, "text": text}
+            {k: e[k] for k in ("id", "at", "kind", "amount", "amount_saved", "level", "site", "amount_text") if k in e}
+            | {"icon": icon, "text": text}
             for e in events[:50]
             for icon, text in [describe(e, elder, helper)]
         ],

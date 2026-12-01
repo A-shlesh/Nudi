@@ -110,6 +110,22 @@ export interface FamilyState {
   pairCode: string | null; // the 6-digit code shown while waiting
 }
 
+export interface FamilyQuestion {
+  id: string;
+  at: number;
+  question: string;
+  site: string | null;
+  summary: string;
+  language: SpeechLanguage;
+  reply: string | null;
+  replied_at?: number;
+}
+
+export interface FamilyInbox {
+  questions: FamilyQuestion[];
+  call_number: string | null;
+}
+
 export type ApprovalStatus = "pending" | "approved" | "blocked";
 
 // ---------- Messages to the background worker ----------
@@ -135,7 +151,9 @@ export type BackgroundRequest =
       amount: string | null;
       ageDays: number | null;
     }
-  | { type: "family:approval-status"; approvalId: string };
+  | { type: "family:approval-status"; approvalId: string }
+  | { type: "family:questions" }
+  | { type: "family:send-question"; id: string; question: string; site: string | null; summary: string; language: SpeechLanguage };
 
 /** The ONLY kinds of things Nudi may share with family. No pages, no typing, no history. */
 export type FamilyEvent =

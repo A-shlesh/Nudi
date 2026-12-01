@@ -1,0 +1,111 @@
+# Family questions use explicit send, paired roles and a single stored reply.
+
+import time
+from uuid import uuid4
+
+import pytest
+
+from app import family
+from app.storage import SQLiteStorage
+from tests.test_family_pairing import bearer, start_and_join
+
+
+@pytest.fixture(autouse=True)
+def fresh_db(tmp_path):
+    family.set_storage(SQLiteStorage(str(tmp_path / "family.db")))
+    family.reset_rate_limit()
+
+
+def pair(client, *, allow=True):
+    started, joined = start_and_join(client)
+    elder = bearer(started["elder_token"])
+    helper = bearer(joined["family_token"])
+    if allow:
+        assert client.post("/family/pair/answer", headers=elder, json={"allow": True}).status_code == 200
+    return started["family_id"], elder, helper
+
+
+def question(**fields):
+    return {
+        "id": f"{int(time.time() * 1000)}-{uuid4()}",
+        "question": "Can you help me check my application?",
+        "site": "ahara.karnataka.gov.in",
+        "summary": "Ration card services",
+        **fields,
+    }
+
+
+def test_question_retry_and_reply_are_idempotent(client):
+    family_id, elder, helper = pair(client)
+    body = question(language="kn")
+    feed_url = f"/family/{family_id}/feed"
+    assert client.get(feed_url, headers=helper).json()["questions"] == []
+
+    original = client.post("/family/questions", headers=elder, json=body)
+    retry = client.post("/family/questions", headers=elder, json={**body, "question": "Changed text"})
+    assert original.status_code == 200
+    assert original.json() == retry.json()
+    feed = client.get(feed_url, headers=helper).json()
+    assert feed["questions"] == [original.json()]
+    assert feed["pending"] == []
+    assert feed["events"][0]["kind"] == "paired"
+
+    url = f"/family/questions/{body['id']}/reply"
+    response = client.post(url, headers=helper, json={"quick": "wait_call"})
+    assert response.status_code == 200
+    assert response.json()["reply"] == "ಸ್ವಲ್ಪ ಕಾಯಿರಿ. ನಾನು ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತೇನೆ."
+    assert client.post(url, headers=helper, json={"text": "A different answer"}).status_code == 409
+    assert client.get("/family/questions", headers=elder).json()["questions"] == [response.json()]
+
+
+def test_questions_enforce_consent_roles_and_family_boundaries(client):
+    family_id, elder, helper = pair(client, allow=False)
+    outsider_id, outsider_elder, outsider = pair(client)
+    body = question()
+    assert client.post("/family/questions", headers=elder, json=body).status_code == 409
+    assert client.post("/family/questions", headers=helper, json=body).status_code == 401
+    assert client.post("/family/pair/answer", headers=elder, json={"allow": True}).status_code == 200
+    assert client.post("/family/questions", headers=elder, json=body).status_code == 200
+
+    url = f"/family/questions/{body['id']}/reply"
+    assert client.post(url, headers=elder, json={"text": "My reply"}).status_code == 401
+    assert client.post(url, headers=outsider, json={"text": "My reply"}).status_code == 404
+    assert client.get(f"/family/{family_id}/feed", headers=outsider).status_code == 403
+    assert client.get(f"/family/{outsider_id}/feed", headers=outsider).json()["questions"] == []
+    assert client.get("/family/questions", headers=outsider_elder).json()["questions"] == []
+
+    assert client.post("/family/sharing", headers=elder, json={"on": False}).status_code == 200
+    assert client.post("/family/questions", headers=elder, json=question()).status_code == 409
+    assert client.post(url, headers=helper, json={"text": "Please wait"}).status_code == 409
+
+
+def test_question_shares_only_clean_text_and_domain(client):
+    _, elder, helper = pair(client)
+    body = question(
+        question="Please help. OTP: 123456. Password is secret@123.",
+        site="https://user:secret@example.org/private?token=secret#fragment",
+        summary="Application check\nVisit https://example.org/?token=secret. पिन: ४३२१",
+        extra_page_data="This browser form value must never be shared.",
+    )
+    sent = client.post("/family/questions", headers=elder, json=body)
+    assert sent.status_code == 200
+    item = sent.json()
+    assert item["site"] == "example.org"
+    assert "extra_page_data" not in item
+    shared = [item[key] for key in ("question", "summary", "site")]
+    assert all(value not in " ".join(shared) for value in ("secret", "123456", "४३२१", "/private"))
+    assert "\n" not in item["summary"]
+    url = f"/family/questions/{body['id']}/reply"
+    reply = client.post(url, headers=helper, json={"text": "I’ll help. Card 4000 1234 5678 9000."})
+    assert reply.status_code == 200
+    assert "4000" not in reply.json()["reply"]
+
+
+def test_family_can_add_and_remove_the_call_number(client):
+    _, elder, helper = pair(client)
+    assert client.post("/family/call-number", headers=elder, json={"number": "+919000000000"}).status_code == 401
+    assert client.post("/family/call-number", headers=helper, json={"number": "javascript:alert(1)"}).status_code == 422
+    assert client.post("/family/call-number", headers=helper, json={"number": "+919000000000"}).status_code == 200
+    assert client.get("/family/questions", headers=elder).json()["call_number"] == "+919000000000"
+    assert client.post("/family/call-number", headers=helper, json={"number": None}).status_code == 200
+    assert client.get("/family/questions", headers=elder).json()["call_number"] is None

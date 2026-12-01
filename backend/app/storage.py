@@ -2,14 +2,15 @@
 Storage for Family Link: ONE interface, two versions.
 
   SQLiteStorage    a file on this computer (backend/nudi.db). Used by default.
-  DynamoStorage    AWS DynamoDB. Used automatically when the three table names
-                   are set (FAMILIES_TABLE, EVENTS_TABLE, APPROVALS_TABLE) and
+  DynamoStorage    AWS DynamoDB. Used automatically when the configured table names
+                   are set and
                    AWS credentials exist (or we are running on AWS Lambda).
 
 What is stored (and nothing else):
   families   one record per paired family + short-lived pairing codes
   events     small Nudi events (see family.py for the allowed kinds)
-  approvals  payment help requests: website name, amount, reasons, answer
+  approvals  payment and website checks
+  questions  questions and replies explicitly shared with family
 
 Every record is a plain dict. Events and approvals are keyed by
 (family_id, item_id), and item ids start with a timestamp so they sort by time.
@@ -34,6 +35,10 @@ class Storage(Protocol):
     def put_approval(self, family_id: str, approval: dict) -> None: ...
     def get_approval(self, family_id: str, approval_id: str) -> dict | None: ...
     def list_approvals(self, family_id: str, limit: int = 20) -> list[dict]: ...
+    def add_question(self, family_id: str, question: dict) -> None: ...
+    def get_question(self, family_id: str, question_id: str) -> dict | None: ...
+    def list_questions(self, family_id: str, limit: int = 30) -> list[dict]: ...
+    def reply_to_question(self, family_id: str, question: dict) -> bool: ...
 
 
 # ---------------------------------------------------------------------------
@@ -53,6 +58,7 @@ class SQLiteStorage:
                 CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, family_id TEXT NOT NULL, expires_at REAL NOT NULL);
                 CREATE TABLE IF NOT EXISTS events (family_id TEXT, id TEXT, data TEXT NOT NULL, PRIMARY KEY (family_id, id));
                 CREATE TABLE IF NOT EXISTS approvals (family_id TEXT, id TEXT, data TEXT NOT NULL, PRIMARY KEY (family_id, id));
+                CREATE TABLE IF NOT EXISTS questions (family_id TEXT, id TEXT, data TEXT NOT NULL, PRIMARY KEY (family_id, id));
                 """
             )
 
@@ -64,10 +70,11 @@ class SQLiteStorage:
         with self._lock:
             return self._db.execute(sql, args).fetchall()
 
-    def _write(self, sql: str, args: tuple) -> None:
+    def _write(self, sql: str, args: tuple) -> int:
         with self._lock:
-            self._db.execute(sql, args)
+            cursor = self._db.execute(sql, args)
             self._db.commit()
+            return cursor.rowcount
 
     def get_family(self, family_id):
         row = self._one("SELECT data FROM families WHERE id = ?", (family_id,))
@@ -105,6 +112,25 @@ class SQLiteStorage:
         return [json.loads(r[0]) for r in rows]
 
 
+    def add_question(self, family_id, question):
+        self._write("INSERT OR IGNORE INTO questions VALUES (?, ?, ?)", (family_id, question["id"], json.dumps(question)))
+
+    def get_question(self, family_id, question_id):
+        row = self._one("SELECT data FROM questions WHERE family_id = ? AND id = ?", (family_id, question_id))
+        return json.loads(row[0]) if row else None
+
+    def list_questions(self, family_id, limit=30):
+        rows = self._all("SELECT data FROM questions WHERE family_id = ? ORDER BY id DESC LIMIT ?", (family_id, limit))
+        return [json.loads(row[0]) for row in rows]
+
+    def reply_to_question(self, family_id, question):
+        return self._write(
+            """UPDATE questions SET data = ?
+               WHERE family_id = ? AND id = ? AND json_extract(data, '$.reply') IS NULL""",
+            (json.dumps(question), family_id, question["id"]),
+        ) == 1
+
+
 # ---------------------------------------------------------------------------
 # DynamoDB (AWS)
 # ---------------------------------------------------------------------------
@@ -114,20 +140,22 @@ class DynamoStorage:
     """
     families  : partition key "family_id" (pairing codes are stored here too, as "code#123456")
     events    : partition key "family_id", sort key "id"
-    approvals : partition key "family_id", sort key "id"
+    approvals and questions : partition key "family_id", sort key "id"
     Records are stored as one JSON string in "data", so numbers need no special handling.
     """
 
-    def __init__(self, families: str, events: str, approvals: str):
+    def __init__(self, families: str, events: str, approvals: str, questions: str | None = None):
         import boto3  # only needed on AWS
 
         dynamo = boto3.resource("dynamodb")
         self._families = dynamo.Table(families)
         self._events = dynamo.Table(events)
         self._approvals = dynamo.Table(approvals)
+        self._questions = dynamo.Table(questions) if questions else self._approvals
+        self._question_prefix = "" if questions else "question#"
 
     def get_family(self, family_id):
-        item = self._families.get_item(Key={"family_id": family_id}).get("Item")
+        item = self._families.get_item(Key={"family_id": family_id}, ConsistentRead=True).get("Item")
         return json.loads(item["data"]) if item else None
 
     def put_family(self, family):
@@ -138,7 +166,7 @@ class DynamoStorage:
         self._families.put_item(Item={"family_id": f"code#{code}", "data": data})
 
     def get_code(self, code):
-        item = self._families.get_item(Key={"family_id": f"code#{code}"}).get("Item")
+        item = self._families.get_item(Key={"family_id": f"code#{code}"}, ConsistentRead=True).get("Item")
         return json.loads(item["data"]) if item else None
 
     def delete_code(self, code):
@@ -147,7 +175,12 @@ class DynamoStorage:
     def _newest(self, table, family_id, limit):
         from boto3.dynamodb.conditions import Key
 
-        result = table.query(KeyConditionExpression=Key("family_id").eq(family_id), ScanIndexForward=False, Limit=limit)
+        result = table.query(
+            KeyConditionExpression=Key("family_id").eq(family_id),
+            ScanIndexForward=False,
+            Limit=limit,
+            ConsistentRead=True,
+        )
         return [json.loads(item["data"]) for item in result.get("Items", [])]
 
     def add_event(self, family_id, event):
@@ -160,11 +193,44 @@ class DynamoStorage:
         self._approvals.put_item(Item={"family_id": family_id, "id": approval["id"], "data": json.dumps(approval)})
 
     def get_approval(self, family_id, approval_id):
-        item = self._approvals.get_item(Key={"family_id": family_id, "id": approval_id}).get("Item")
+        item = self._approvals.get_item(Key={"family_id": family_id, "id": approval_id}, ConsistentRead=True).get("Item")
         return json.loads(item["data"]) if item else None
 
     def list_approvals(self, family_id, limit=20):
         return self._newest(self._approvals, family_id, limit)
+
+
+    def _write_question(self, item, condition):
+        from botocore.exceptions import ClientError
+
+        try:
+            self._questions.put_item(Item=item, ConditionExpression=condition)
+        except ClientError as error:
+            if error.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
+        return True
+
+    def add_question(self, family_id, question):
+        item = {"family_id": self._question_prefix + family_id, "id": question["id"], "data": json.dumps(question)}
+        self._write_question(item, "attribute_not_exists(id)")
+
+    def get_question(self, family_id, question_id):
+        key = {"family_id": self._question_prefix + family_id, "id": question_id}
+        item = self._questions.get_item(Key=key, ConsistentRead=True).get("Item")
+        return json.loads(item["data"]) if item else None
+
+    def list_questions(self, family_id, limit=30):
+        return self._newest(self._questions, self._question_prefix + family_id, limit)
+
+    def reply_to_question(self, family_id, question):
+        item = {
+            "family_id": self._question_prefix + family_id,
+            "id": question["id"],
+            "data": json.dumps(question),
+            "replied": True,
+        }
+        return self._write_question(item, "attribute_exists(id) AND attribute_not_exists(replied)")
 
 
 # ---------------------------------------------------------------------------
@@ -178,8 +244,9 @@ def make_storage() -> Storage:
     families = os.getenv("FAMILIES_TABLE")
     events = os.getenv("EVENTS_TABLE")
     approvals = os.getenv("APPROVALS_TABLE")
+    questions = os.getenv("QUESTIONS_TABLE")
     on_lambda = bool(os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
     has_aws = on_lambda or bool(os.getenv("AWS_ACCESS_KEY_ID"))
     if families and events and approvals and has_aws:
-        return DynamoStorage(families, events, approvals)
+        return DynamoStorage(families, events, approvals, questions)
     return SQLiteStorage(os.getenv("NUDI_DB_PATH", str(_DEFAULT_DB)))

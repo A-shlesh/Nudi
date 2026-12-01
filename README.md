@@ -114,13 +114,13 @@ flowchart LR
 | Page reader | `extension/src/lib/pageReader.ts` | Lists buttons, links and safe fields; leaves out ads |
 | Privacy filter | `extension/src/lib/sanitize.ts` | Skips private fields, hides private numbers |
 | Payment guard | `extension/src/lib/paymentGuard.ts` | "Check before you pay"; blocks on scam sites; "Ask Sushant first" |
-| Family Link | `extension/src/lib/familyClient.ts`, `familyPanel.ts` | Pairing, sharing switch, events, approval requests |
+| Family Link | `extension/src/lib/familyHelp.ts`, `familyPanel.ts`, `familyClient.ts` | Questions, replies, calls, pairing, events and approvals |
 | Panel parts | `extension/src/lib/panelParts.ts`, `controls.ts`, `askBox.ts` | Header, verdict, choices, notices, controls |
 | Look and feel | `extension/src/lib/styles.ts`, `icons.ts`, `fonts.ts` | Design system, logo, icons, font |
 | Backend address | `extension/src/config.ts` | The ONE place to switch between localhost and AWS |
 | API | `backend/app/main.py` | All routes |
 | Domain trust | `backend/app/domain_trust.py`, `backend/app/trust/` | Age (RDAP), lookalike brands, https, score |
-| Family Link API | `backend/app/family.py`, `backend/app/storage.py` | Pairing, events, approvals, feed; SQLite or DynamoDB |
+| Family Link API | `backend/app/family.py`, `backend/app/storage.py` | Pairing, events, approvals, questions and feed in SQLite or DynamoDB |
 | Family dashboard | `family-dashboard/` | Plain HTML/CSS/JS, served at `/dashboard/` |
 | AWS | `template.yaml`, `backend/app/lambda_handler.py` | SAM template and Lambda entry point |
 
@@ -212,9 +212,16 @@ npm run build
 2. On a phone or a second browser window, open the dashboard (see below), type a name and the code, and tap **Connect**.
 3. Nudi asks **"Sushant wants to connect. Allow?"**. Tap **Allow**. The header shows **Sharing with family: ON**.
 4. On the scam page tap Pay, then **Ask Sushant first**. Nudi shows and says **"Waiting for Sushant…"**.
-5. The dashboard shows the request: amount, website, Nudi's reasons, **Approve** / **Block**.
+5. Under **Needs you now**, the dashboard shows the amount, website, Nudi’s reasons, and **Approve** / **Block**.
 6. Tap **Block**. Nudi says **"Sushant said no… No money was spent."** The dashboard's weekly strip shows the payment stopped and the money saved.
-7. Under the verdict, tap **I think this website is fine**, then **Ask Sushant**. The dashboard shows **Ajji thinks this website is fine** with **Yes, it is fine** / **No, keep warning**. Tap **Yes**: within a few seconds Nudi shows the website as safe, with "Sushant checked this website and said it is fine." Undo it any time under **What Nudi stopped → Websites marked as fine → Warn me again**.
+7. Under the verdict, tap **I think this website is fine**, then **Ask Sushant**. The dashboard shows **Ajji thinks this website is fine** with **Yes, it’s genuine** / **Keep warning**. After you approve, within a few seconds Nudi shows the website as safe, with "Sushant checked this website and said it is fine." Undo it any time under **What Nudi stopped → Websites marked as fine → Warn me again**.
+
+**Ask family on any page**:
+
+1. Tap **Ask family** at the top of the side panel. Type or say a question, review the website name and short summary, and tap **Send**.
+2. On the dashboard, find the question under **Needs you now**. Write a reply or choose a quick reply. Quick replies use the language selected when the question was sent.
+3. The question and reply appear in the side panel. Turn on Read aloud to hear new replies automatically, or tap **Hear reply**. Playback uses a voice installed on the device for that language.
+4. To enable **Call**, save a phone number with its country code under **Phone number for the Call button** on the dashboard. The extension opens the device’s dialer. If a question is unanswered after three minutes, Nudi shows when to wait and when to stop before paying.
 
 **Dashboard on a phone (same Wi-Fi)**: start the backend so other devices can reach it, then open `http://<your-laptop-IP>:8787/dashboard/` on the phone. Find the IP with `ipconfig` (IPv4 Address). Windows may ask to allow Python through the firewall: allow it for **Private** networks.
 
@@ -254,6 +261,10 @@ Edit `backend/.env`:
 If a real service fails at runtime, Nudi quietly falls back to mock mode, so the demo keeps running.
 
 ---
+
+## Family Link field test (T1)
+
+Give 3–5 participants the same task on two websites they haven’t seen. Ask them to find the next step, send a question to their paired family member, then act on the reply. Use a sandbox or demo if the task involves money. Read the task once and let them work without coaching. Record which step they paused on, whether they completed it, and the time between Send and seeing the reply. Share the three most common problems with the team, with the step, number of participants affected, and one observation per problem.
 
 ## Deploy to AWS
 
@@ -306,9 +317,18 @@ npm run build
 
 Reload `extension/dist` in Chrome and open `<ApiUrl>/demo/`. Use **DashboardUrl** to pair Family Link on the cloud backend. Clear `NUDI_BACKEND_URL` and rebuild to use the local backend again.
 
+### Verify each deployment from main
+
+After a merge to main, restage the source and deploy to the existing stack in its existing region. The update adds the Family Link questions table alongside the existing families, events and approvals tables.
+
+1. Open the stack’s **ApiUrl** with `/health` appended. Check that the response has `"status": "ok"`.
+2. Build and reload the cloud extension. On `<ApiUrl>/demo/`, ask Nudi, “How much do I have to pay?” Check that the answer uses the visible demo amount.
+3. Open **DashboardUrl** on a phone. Pair a test family, send an **Ask family** question from the extension, and check that it appears under **Needs you now**. Reply from the dashboard and confirm that the side panel updates within one polling interval under normal connectivity.
+4. Repeat with a payment approval. Switch the dashboard to Kannada and Hindi, and check that it still works with the keyboard and fits on a phone.
+
 ### Delete the deployment
 
-Deleting the stack also deletes all three DynamoDB tables and their data.
+Deleting the stack also deletes its four DynamoDB tables and their data.
 
 ```bash
 sam delete --stack-name nudi --region ap-southeast-2
@@ -328,7 +348,7 @@ sam delete --stack-name nudi --region ap-southeast-2
 - **AI:** only text that already went through the privacy filter is sent. With **Ollama**, nothing leaves the computer at all. On Gemini's **free tier, Google may use what is sent to improve its products**; for real users, use Ollama, a paid tier or Bedrock.
 - **What Nudi stopped** and **websites marked as fine** are stored only in this Chrome profile. They are never sent anywhere.
 - **"Explain this"** sends only the words you selected (up to 500 characters), with private numbers hidden.
-- **Family Link** shares only: a task was started, a warning level was shown, an extra was removed (and the amount saved), a payment help request (website domain, amount, Nudi's reasons), a "this website is fine" request (website domain only), and whether a payment was made, stopped, or made after a warning ("pay anyway"). **Never** the pages visited, page text, or anything typed. The elder must tap **Allow** before anything is shared, sees **Sharing with family: ON**, and can pause sharing at any time.
+- **Family Link** shares only: a task was started, a warning level was shown, an extra was removed (and the amount saved), a payment help request (website domain, amount, Nudi's reasons), a "this website is fine" request (website domain only), and whether a payment was made, stopped, or made after a warning ("pay anyway"). On **Ask family**, it shares the question you choose to send along with the website domain and Nudi’s short summary. Passwords, codes, payment credentials and entries on other websites are private. The elder must tap **Allow** before anything is shared, sees **Sharing with family: ON**, and can pause sharing at any time.
 - Family Link uses separate secret tokens for the elder and the family member. Pairing codes work once, expire after 10 minutes, and wrong guesses are limited.
 - **Talk** uses Chrome's built-in speech recognition, which sends the audio to Google to turn it into text. It only listens while the Talk button is red.
 

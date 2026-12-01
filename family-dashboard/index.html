@@ -1,77 +1,99 @@
 <!doctype html>
-<!--
-  Nudi family dashboard. Opened on the family member's phone at /dashboard.
-  Screens: 1) pair with a 6-digit code  2) wait for the elder to allow
-           3) live feed with payment requests (Approve / Block)
-  Plain HTML + CSS + JS, no framework. Logic is in app.js.
--->
+<!-- Nudi's phone-friendly Family Link dashboard. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0f5257" />
+    <meta name="theme-color" content="#123e37" />
     <title>Nudi Family</title>
     <link rel="icon" href="icon.png" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
     <header class="top">
-      <img src="icon.png" alt="" width="40" height="40" />
-      <div>
-        <div class="brand">Nudi Family</div>
-        <div class="sub" id="subtitle">Help your family stay safe online</div>
+      <div class="top-inner">
+        <div class="brand">
+          <img src="icon.png" alt="" width="40" height="40" />
+          <span data-text="brand"></span>
+        </div>
+        <div class="language">
+          <label for="language" data-text="language"></label>
+          <select id="language">
+            <option value="en" lang="en">English</option>
+            <option value="kn" lang="kn">ಕನ್ನಡ</option>
+            <option value="hi" lang="hi">हिन्दी</option>
+          </select>
+        </div>
       </div>
     </header>
 
-    <!-- Screen 1: pairing -->
     <main id="pair-screen" class="screen" hidden>
-      <h1>Connect to your family member</h1>
-      <p>On their computer, they open Nudi and tap <strong>Connect family</strong>. Type the 6-digit code they see.</p>
-      <form id="pair-form" class="card">
-        <label for="name">Your name</label>
+      <h1 data-text="connectTitle"></h1>
+      <p class="muted" data-text="pairInstructions"></p>
+      <form id="pair-form" class="card stack">
+        <label for="name" data-text="name"></label>
         <input id="name" value="Sushant" maxlength="40" autocomplete="given-name" required />
-        <label for="code">6-digit code</label>
-        <input id="code" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="123456" autocomplete="one-time-code" required />
-        <button class="btn primary" type="submit">Connect</button>
-        <p class="error" id="pair-error" role="alert"></p>
+        <label for="code" data-text="code"></label>
+        <input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required />
+        <button class="btn primary" type="submit" data-text="connect"></button>
+        <p class="feedback error" id="pair-error" role="alert"></p>
       </form>
-      <p class="privacy">You will only see what Nudi helped with: warnings, removed extras, and payments. Never the pages they visit or anything they type.</p>
+      <p class="muted" data-text="pairPrivacy"></p>
     </main>
 
-    <!-- Screen 2: waiting for the elder to tap Allow -->
     <main id="wait-screen" class="screen" hidden>
-      <div class="card center">
-        <div class="spinner"></div>
-        <h1 id="wait-title">Waiting for them to allow…</h1>
-        <p>Nudi is asking on their screen: "<span id="wait-name">You</span> wants to connect. Allow?"</p>
+      <div class="card stack">
+        <h1 id="wait-title"></h1>
+        <p data-text="waitInstructions"></p>
+        <button id="cancel-pair" class="btn secondary" type="button" data-text="cancelPair"></button>
       </div>
     </main>
 
-    <!-- Screen 3: the feed -->
     <main id="feed-screen" class="screen" hidden>
-      <div id="sharing" class="pill"></div>
-
-      <section class="summary" aria-label="This week">
-        <div class="tile"><div class="num" id="sum-tasks">0</div><div class="label">tasks done</div></div>
-        <div class="tile"><div class="num" id="sum-blocked">0</div><div class="label">payments stopped</div></div>
-        <div class="tile"><div class="num" id="sum-saved">₹0</div><div class="label">money saved</div></div>
+      <div class="feed-heading">
+        <p id="sharing" class="pill"></p>
+        <h1 id="needs-title" tabindex="-1" data-text="needs"></h1>
+        <p id="request-count" class="muted" role="status"></p>
+      </div>
+      <section aria-labelledby="needs-title">
+        <p id="action-feedback" class="feedback" role="status"></p>
+        <div id="requests" class="stack"></div>
+        <div id="no-requests" class="card quiet" hidden>
+          <p data-text="allClear"></p>
+        </div>
       </section>
 
-      <section class="digest" aria-labelledby="digest-title">
-        <h2 id="digest-title">This week</h2>
-        <p id="digest-text">Writing this week's note…</p>
-        <p class="digest-by" id="digest-by"></p>
+      <section class="history" aria-labelledby="history-title">
+        <div class="history-heading">
+          <h2 id="history-title" data-text="history"></h2>
+          <span class="muted" data-text="lastWeek"></span>
+        </div>
+        <dl class="summary">
+          <div><dt data-text="paymentsStopped"></dt><dd id="sum-blocked"></dd></div>
+          <div><dt data-text="moneySaved"></dt><dd id="sum-saved"></dd></div>
+        </dl>
+        <ul id="events" class="events"></ul>
+        <p id="empty" class="muted" data-text="emptyHistory" hidden></p>
+
+        <details id="digest" class="settings">
+          <summary data-text="weeklyNote"></summary>
+          <p id="digest-text"></p>
+        </details>
       </section>
 
-      <section id="approvals" aria-live="polite"></section>
-
-      <h2>Activity</h2>
-      <ul id="events" class="events"></ul>
-      <p id="empty" class="muted" hidden>Nothing yet. Activity appears here when Nudi helps.</p>
-
-      <button id="unlink" class="link">Disconnect this phone</button>
+      <details class="settings">
+        <summary data-text="callSettings"></summary>
+        <form id="phone-form" class="stack">
+          <label for="phone" data-text="phone"></label>
+          <input id="phone" type="tel" maxlength="24" autocomplete="tel" aria-describedby="phone-help" />
+          <p id="phone-help" class="muted" data-text="phoneHelp"></p>
+          <button class="btn secondary" type="submit" data-text="saveNumber"></button>
+          <p id="phone-feedback" class="feedback" role="status"></p>
+        </form>
+      </details>
+      <button id="unlink" class="link" type="button" data-text="disconnect"></button>
     </main>
 
-    <script src="app.js"></script>
+    <script type="module" src="app.js"></script>
   </body>
 </html>

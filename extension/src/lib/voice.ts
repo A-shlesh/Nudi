@@ -81,10 +81,10 @@ const PREFERRED_VOICES = [
   "Microsoft Ravi",
 ];
 
-function pickVoice(language: SpeechLanguage): SpeechSynthesisVoice | null {
+function pickVoice(language: SpeechLanguage, localOnly = false): SpeechSynthesisVoice | null {
   const matching = speechSynthesis.getVoices().filter((voice) => voice.lang.toLowerCase().split("-")[0] === language);
   const local = matching.filter((voice) => voice.localService);
-  const voices = navigator.onLine === false && local.length ? local : matching;
+  const voices = localOnly || (navigator.onLine === false && local.length) ? local : matching;
   for (const name of language === "en" ? PREFERRED_VOICES : []) {
     const voice = voices.find((v) => v.name.startsWith(name));
     if (voice) return voice;
@@ -102,13 +102,13 @@ function measureStart(provider: "browser" | "elevenlabs", requestedAt: number): 
   performance.measure(name, { start: requestedAt, end: performance.now() });
 }
 
-function speakWithBrowser(text: string, language: SpeechLanguage, turn: number, requestedAt: number): boolean {
-  const voice = pickVoice(language);
+function speakWithBrowser(text: string, language: SpeechLanguage, turn: number, requestedAt: number, localOnly = false): boolean {
+  const voice = pickVoice(language, localOnly);
   // Say "₹1,339" as "1,339 rupees": many voices cannot read the ₹ sign.
   const spoken = language === "en" ? text.replace(/₹\s?(\d[\d,]*(\.\d+)?)/g, "$1 rupees") : text;
   // One sentence at a time: Chrome's Google voices can stop in the middle of long text.
   const sentences = (spoken.match(/[^.!?।]+[.!?।]*/g) ?? [spoken]).map((sentence) => sentence.trim()).filter(Boolean);
-  if (!sentences.length || (!voice && language !== "en")) {
+  if (!sentences.length || (!voice && (localOnly || language !== "en"))) {
     onSpeakingChange(false);
     return false;
   }
@@ -134,6 +134,15 @@ function speakWithBrowser(text: string, language: SpeechLanguage, turn: number, 
     speechSynthesis.speak(utterance);
   });
   return true;
+}
+
+/** Read private family replies using a voice installed on this device. */
+export function speakLocally(text: string, language: SpeechLanguage): boolean {
+  stopSpeaking();
+  claimTheVoice();
+  startedAt = Date.now();
+  onSpeakingChange(true);
+  return speakWithBrowser(text, language, speechTurn, performance.now(), true);
 }
 
 /** Speak only if the user has the voice turned on. */

@@ -1,9 +1,4 @@
-// The "Family" section of the side panel.
-//   not connected -> "Connect family" button
-//   waiting       -> shows the 6-digit code to give to the family member
-//   request       -> "Sushant wants to connect. Allow?"  [Allow] [Don't allow]
-//   paired        -> "Sharing with family: ON", a pause switch, and exactly what is shared
-// The elder must tap Allow: nothing is shared before that.
+// Family Link pairing and sharing controls.
 
 import type { FamilyState } from "../types";
 import { t } from "./i18n";
@@ -14,10 +9,9 @@ import { el } from "./ui";
 import { speak } from "./voice";
 
 const CHECK_EVERY_MS = 3000;
-
-// What Family Link shares, word for word. Shown to the elder before and after pairing.
 const SHARED = [
   "family.sharedTask", "family.sharedScam", "family.sharedExtra", "family.sharedHelp", "family.sharedResult",
+  "family.sharedQuestion",
 ] as const;
 
 function sharedList(): HTMLElement {
@@ -29,7 +23,6 @@ function sharedList(): HTMLElement {
   return details;
 }
 
-/** Build the section. onChange is called when pairing state changes (to redraw the header badge). */
 export function buildFamilySection(onChange: (state: FamilyState) => void): HTMLElement {
   // A folded section titled "Family"; the right side shows the status at a glance.
   const { fold, body } = buildFold(t("common.family"), false);
@@ -40,9 +33,10 @@ export function buildFamilySection(onChange: (state: FamilyState) => void): HTML
   let lastStatus = "";
 
   async function call(request: Parameters<typeof askBackground>[0]): Promise<void> {
+    if (!fold.isConnected) return;
     try {
       const state = await askBackground<FamilyState>(request);
-      draw(state);
+      if (fold.isConnected) draw(state);
     } catch {
       body.replaceChildren(el("p", "muted", t("family.unreachable")));
     }
@@ -60,10 +54,10 @@ export function buildFamilySection(onChange: (state: FamilyState) => void): HTML
       const nameLabel = el("label", "ask-label", t("family.name"));
       const nameInput = el("input", "ask-input") as HTMLInputElement;
       nameInput.id = "nudi-elder-name";
-      nameInput.value = state.elderName;
+      nameInput.value = state.elderName === "Ajji" ? t("family.elder") : state.elderName;
       nameLabel.setAttribute("for", nameInput.id);
       const connect = el("button", "btn secondary", t("family.connect"));
-      connect.onclick = () => call({ type: "family:start", elderName: nameInput.value.trim() || "Ajji" });
+      connect.onclick = () => call({ type: "family:start", elderName: nameInput.value.trim() || t("family.elder") });
       body.replaceChildren(
         el("p", "", t("family.connectHelp")),
         nameLabel,
@@ -107,12 +101,11 @@ export function buildFamilySection(onChange: (state: FamilyState) => void): HTML
 
     lastStatus = state.status;
     onChange(state);
-    // While waiting for the family member, check every few seconds.
     if (state.status === "waiting" || state.status === "request") {
       timer = window.setTimeout(() => call({ type: "family:state" }), CHECK_EVERY_MS);
     }
   }
 
-  call({ type: "family:state" });
+  queueMicrotask(() => call({ type: "family:state" }));
   return fold;
 }

@@ -47,7 +47,8 @@ def test_full_url_is_stored_as_domain_only(client):
     ask(client, elder, site="https://www.Pay-Now.example.com/checkout/step2?card=4111&otp=998877#x")
     pending = client.get(f"/family/{fid}/feed", headers=helper).json()["pending"]
     assert pending[0]["site"] == "pay-now.example.com"
-    assert "checkout" not in str(pending) and "4111" not in str(pending) and "998877" not in str(pending)
+    details = {key: value for key, value in pending[0].items() if key not in {"id", "at"}}
+    assert all(private not in str(details) for private in ("checkout", "4111", "998877"))
 
 
 def test_elder_polls_family_blocks(client):

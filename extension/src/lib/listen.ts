@@ -35,6 +35,7 @@ export function listenOnce(
   onText: (text: string) => void,
   onDone: () => void,
   onBlocked: () => void = () => {}, // the microphone was not allowed
+  language = "en-IN",
 ): void {
   const RecognitionClass = getRecognitionClass();
   if (!RecognitionClass) {
@@ -43,7 +44,7 @@ export function listenOnce(
   }
   stopListening();
   const recognition = new RecognitionClass();
-  recognition.lang = "en-IN"; // English as spoken in India
+  recognition.lang = language;
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
   recognition.onresult = (event) => onText(event.results[0][0].transcript);
@@ -52,7 +53,7 @@ export function listenOnce(
     if (event.error === "not-allowed" || event.error === "service-not-allowed") onBlocked();
   };
   recognition.onend = () => {
-    active = null;
+    if (active === recognition) active = null;
     onDone();
   };
   active = recognition;

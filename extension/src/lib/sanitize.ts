@@ -97,3 +97,12 @@ export function redactText(text: string): string {
     return phones[n] ?? whole;
   });
 }
+
+
+/** Scrub question and summary text before sharing with family. */
+export function redactFamilyText(text: string): string {
+  return redactText(text.replace(/\s+/g, " ").trim())
+    .replace(/(?:\b(?:password|passcode|otp|pin|cvv)\b|ಪಾಸ್‌?ವರ್ಡ್|ಒಟಿಪಿ|ಪಿನ್|पासवर्ड|ओटीपी|पिन)(?:\s+(?:is|ಹೀಗಿದೆ|है)\s+|\s*[:=]\s*|\s+(?=\p{Nd}))[\p{L}\p{M}\p{N}_@!$%*+./-]+/giu, "[hidden]")
+    .replace(/(?<!\p{Nd})\p{Nd}{3,8}(?=[^\p{Nd}\n]{0,20}(?:\botp\b|\bpin\b|\bcvv\b|ಒಟಿಪಿ|ಪಿನ್|ओटीपी|पिन))/giu, "[hidden]")
+    .replace(/(?<!\p{Nd})\p{Nd}(?:[\s-]?\p{Nd}){5,}(?!\p{Nd})|(?:https?:\/\/|www\.)\S+/giu, "[hidden]");
+}
