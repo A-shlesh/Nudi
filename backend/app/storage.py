@@ -1,5 +1,5 @@
 """
-Storage for Family Link: ONE interface, two versions.
+Storage for Family Connect: ONE interface, two versions.
 
   SQLiteStorage    a file on this computer (backend/nudi.db). Used by default.
   DynamoStorage    AWS DynamoDB. Used automatically when the configured table names
@@ -7,7 +7,7 @@ Storage for Family Link: ONE interface, two versions.
                    AWS credentials exist (or we are running on AWS Lambda).
 
 What is stored (and nothing else):
-  families   one record per paired family + short-lived pairing codes
+  families   one record per family: its helpers and short-lived invites
   events     small Nudi events (see family.py for the allowed kinds)
   approvals  payment and website checks
   questions  questions and replies explicitly shared with family
@@ -28,9 +28,6 @@ from typing import Protocol
 class Storage(Protocol):
     def get_family(self, family_id: str) -> dict | None: ...
     def put_family(self, family: dict) -> None: ...
-    def put_code(self, code: str, family_id: str, expires_at: float) -> None: ...
-    def get_code(self, code: str) -> dict | None: ...
-    def delete_code(self, code: str) -> None: ...
     def add_event(self, family_id: str, event: dict) -> None: ...
     def list_events(self, family_id: str, limit: int = 100) -> list[dict]: ...
     def put_approval(self, family_id: str, approval: dict) -> None: ...
@@ -56,7 +53,6 @@ class SQLiteStorage:
             self._db.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS families (id TEXT PRIMARY KEY, data TEXT NOT NULL);
-                CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, family_id TEXT NOT NULL, expires_at REAL NOT NULL);
                 CREATE TABLE IF NOT EXISTS events (family_id TEXT, id TEXT, data TEXT NOT NULL, PRIMARY KEY (family_id, id));
                 CREATE TABLE IF NOT EXISTS approvals (family_id TEXT, id TEXT, data TEXT NOT NULL, PRIMARY KEY (family_id, id));
                 CREATE TABLE IF NOT EXISTS questions (family_id TEXT, id TEXT, data TEXT NOT NULL, PRIMARY KEY (family_id, id));
@@ -84,16 +80,6 @@ class SQLiteStorage:
 
     def put_family(self, family):
         self._write("INSERT OR REPLACE INTO families (id, data) VALUES (?, ?)", (family["family_id"], json.dumps(family)))
-
-    def put_code(self, code, family_id, expires_at):
-        self._write("INSERT OR REPLACE INTO codes VALUES (?, ?, ?)", (code, family_id, expires_at))
-
-    def get_code(self, code):
-        row = self._one("SELECT family_id, expires_at FROM codes WHERE code = ?", (code,))
-        return {"family_id": row[0], "expires_at": row[1]} if row else None
-
-    def delete_code(self, code):
-        self._write("DELETE FROM codes WHERE code = ?", (code,))
 
     def add_event(self, family_id, event):
         self._write("INSERT INTO events VALUES (?, ?, ?)", (family_id, event["id"], json.dumps(event)))
@@ -144,7 +130,7 @@ class SQLiteStorage:
 
 class DynamoStorage:
     """
-    families  : partition key "family_id" (pairing codes are stored here too, as "code#123456")
+    families  : partition key "family_id"
     events    : partition key "family_id", sort key "id"
     approvals and questions : partition key "family_id", sort key "id"
     Records are stored as one JSON string in "data", so numbers need no special handling.
@@ -166,17 +152,6 @@ class DynamoStorage:
 
     def put_family(self, family):
         self._families.put_item(Item={"family_id": family["family_id"], "data": json.dumps(family)})
-
-    def put_code(self, code, family_id, expires_at):
-        data = json.dumps({"family_id": family_id, "expires_at": expires_at})
-        self._families.put_item(Item={"family_id": f"code#{code}", "data": data})
-
-    def get_code(self, code):
-        item = self._families.get_item(Key={"family_id": f"code#{code}"}, ConsistentRead=True).get("Item")
-        return json.loads(item["data"]) if item else None
-
-    def delete_code(self, code):
-        self._families.delete_item(Key={"family_id": f"code#{code}"})
 
     def _newest(self, table, family_id, limit):
         from boto3.dynamodb.conditions import Key

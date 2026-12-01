@@ -92,6 +92,7 @@ export const STYLES = `
     border-bottom: 1px solid var(--line);
   }
   .family-help-bar .family-help-button { width: 100%; }
+  .family-help-calls { display: grid; gap: 6px; justify-items: start; }
 
   .family-help-notice {
     margin: 6px 0 0; color: var(--ink-2); overflow-wrap: anywhere;
@@ -377,10 +378,16 @@ export const STYLES = `
   .body > .notice.fix, .body > .notice.done { margin-top: 18px; }
   .family .btn { margin-top: 12px; }
   .family .ask-input { width: 100%; }
-  .pair-code {
-    margin: 12px 0; padding: 14px; border-radius: 12px; background: var(--paper); border: 2px dashed var(--brand);
-    text-align: center; font-size: 38px; font-weight: 700; letter-spacing: 0.08em; color: var(--brand);
+  .family .btn, .family .whatsapp { display: flex; width: 100%; justify-content: center; text-decoration: none; }
+  .family-qr {
+    display: block; width: 220px; max-width: 100%; margin: 12px auto; padding: 8px; border-radius: 12px;
+    background: #fff; border: 2px solid var(--brand);
   }
+  .family-people { list-style: none; margin: 8px 0 0; padding: 0; }
+  .family-person { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line); }
+  .family-person strong { font-size: calc(18px * var(--scale)); }
+  .family-person .link-btn { margin-left: auto; }
+  .family-request { padding: 12px; border-radius: 12px; background: var(--paper); border: 2px solid var(--brand); }
   .request-text { font-size: calc(22px * var(--scale)); font-weight: 700; }
   .shared-details { margin: 14px 0 4px; }
   .shared-details summary { cursor: pointer; font-weight: 700; color: var(--brand); min-height: 44px; display: flex; align-items: center; }

@@ -10,7 +10,7 @@ import pytest
 
 from app import family
 from app.storage import DynamoStorage, SQLiteStorage
-from tests.test_family_pairing import bearer, start_and_join
+from tests.family_helpers import allow_all, connect
 
 
 @pytest.fixture(autouse=True)
@@ -20,12 +20,7 @@ def fresh_db(tmp_path):
 
 
 def pair(client, *, allow=True):
-    started, joined = start_and_join(client)
-    elder = bearer(started["elder_token"])
-    helper = bearer(joined["family_token"])
-    if allow:
-        assert client.post("/family/pair/answer", headers=elder, json={"allow": True}).status_code == 200
-    return started["family_id"], elder, helper
+    return connect(client, allow=allow)
 
 
 def question(**fields):
@@ -51,7 +46,7 @@ def test_question_retry_and_reply_are_idempotent(client):
     feed = client.get(feed_url, headers=helper).json()
     assert feed["questions"] == [original.json()]
     assert feed["pending"] == []
-    assert feed["events"][0]["kind"] == "paired"
+    assert feed["events"][0]["kind"] == "helper_joined"
 
     url = f"/family/questions/{body['id']}/reply"
     response = client.post(url, headers=helper, json={"quick": "wait_call"})
@@ -67,7 +62,7 @@ def test_questions_enforce_consent_roles_and_family_boundaries(client):
     body = question()
     assert client.post("/family/questions", headers=elder, json=body).status_code == 409
     assert client.post("/family/questions", headers=helper, json=body).status_code == 401
-    assert client.post("/family/pair/answer", headers=elder, json={"allow": True}).status_code == 200
+    allow_all(client, elder)
     assert client.post("/family/questions", headers=elder, json=body).status_code == 200
 
     url = f"/family/questions/{body['id']}/reply"
@@ -109,9 +104,9 @@ def test_family_can_add_and_remove_the_call_number(client):
     assert client.post("/family/call-number", headers=elder, json={"number": "+919000000000"}).status_code == 401
     assert client.post("/family/call-number", headers=helper, json={"number": "javascript:alert(1)"}).status_code == 422
     assert client.post("/family/call-number", headers=helper, json={"number": "+919000000000"}).status_code == 200
-    assert client.get("/family/questions", headers=elder).json()["call_number"] == "+919000000000"
+    assert client.get("/family/questions", headers=elder).json()["calls"] == [{"name": "Sushant", "number": "+919000000000"}]
     assert client.post("/family/call-number", headers=helper, json={"number": None}).status_code == 200
-    assert client.get("/family/questions", headers=elder).json()["call_number"] is None
+    assert client.get("/family/questions", headers=elder).json()["calls"] == []
 
 
 

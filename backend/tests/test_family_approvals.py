@@ -1,10 +1,11 @@
-# Family Link approvals: only domain, amount and trust reasons are shared;
+# Family Connect approvals: only domain, amount and trust reasons are shared;
 # only the family token can decide; the voice note works in mock mode.
 
 import pytest
 
 from app import family
 from app.storage import SQLiteStorage
+from tests.family_helpers import connect
 
 
 @pytest.fixture(autouse=True)
@@ -13,16 +14,9 @@ def fresh_db(tmp_path):
     family.reset_rate_limit()
 
 
-def bearer(token):
-    return {"Authorization": f"Bearer {token}"}
-
-
 def pair(client, allow=True):
-    started = client.post("/family/pair/start", json={"elder_name": "Ajji"}).json()
-    joined = client.post("/family/pair/join", json={"code": started["code"], "family_name": "Sushant"}).json()
-    if allow:
-        client.post("/family/pair/answer", json={"allow": True}, headers=bearer(started["elder_token"]))
-    return bearer(started["elder_token"]), bearer(joined["family_token"]), started["family_id"]
+    family_id, elder, helper = connect(client, allow=allow)
+    return elder, helper, family_id
 
 
 def ask(client, elder, **overrides):
@@ -54,14 +48,14 @@ def test_full_url_is_stored_as_domain_only(client):
 def test_elder_polls_family_blocks(client):
     elder, helper, fid = pair(client)
     approval_id = ask(client, elder).json()["approval_id"]
-    assert client.get(f"/approvals/{approval_id}", headers=elder).json() == {"status": "pending"}
+    assert client.get(f"/approvals/{approval_id}", headers=elder).json() == {"status": "pending", "decided_by": None}
 
     pending = client.get(f"/family/{fid}/feed", headers=helper).json()["pending"]
     assert [p["id"] for p in pending] == [approval_id]
 
     r = client.post(f"/approvals/{approval_id}/decision", json={"decision": "blocked"}, headers=helper)
-    assert r.json() == {"status": "blocked"}
-    assert client.get(f"/approvals/{approval_id}", headers=elder).json() == {"status": "blocked"}
+    assert r.json() == {"status": "blocked", "decided_by": "Sushant"}
+    assert client.get(f"/approvals/{approval_id}", headers=elder).json() == {"status": "blocked", "decided_by": "Sushant"}
     assert client.get(f"/family/{fid}/feed", headers=helper).json()["pending"] == []
 
 
@@ -70,7 +64,7 @@ def test_elder_token_cannot_decide(client):
     approval_id = ask(client, elder).json()["approval_id"]
     r = client.post(f"/approvals/{approval_id}/decision", json={"decision": "approved"}, headers=elder)
     assert r.status_code == 401
-    assert client.get(f"/approvals/{approval_id}", headers=elder).json() == {"status": "pending"}
+    assert client.get(f"/approvals/{approval_id}", headers=elder).json() == {"status": "pending", "decided_by": None}
 
 
 def test_deciding_twice_is_409(client):
@@ -109,7 +103,7 @@ def test_site_request_has_no_amount_and_its_own_wording(client):
     assert "asked you to check whether bescom-bill.in is a real website" in body["events"][0]["text"]
 
     client.post(f"/approvals/{approval_id}/decision", json={"decision": "approved"}, headers=helper)
-    assert client.get(f"/approvals/{approval_id}", headers=elder).json() == {"status": "approved"}
+    assert client.get(f"/approvals/{approval_id}", headers=elder).json() == {"status": "approved", "decided_by": "Sushant"}
 
 
 def test_payment_requests_say_kind_payment(client):

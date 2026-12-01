@@ -1,4 +1,4 @@
-// Pair a family member, show pending requests, and send their decisions and replies.
+// Join from a QR / WhatsApp invite, wait for Allow, then show requests and send decisions and replies.
 
 import { language, locale, setLanguage, t } from "./i18n.js";
 
@@ -26,6 +26,7 @@ function load(key) {
 }
 
 let session = load(SESSION_KEY);
+let pendingInvite = null; // the <family_id>.<secret> from a #join= link, until they tap Join
 let feed = null;
 let refreshing = false;
 let lastFeed = "";
@@ -40,7 +41,7 @@ function show(screen, moveFocus = false) {
   if (activeScreen === screen) return;
   const hadFocus = !!document.activeElement?.closest("main");
   activeScreen = screen;
-  for (const id of ["pair-screen", "wait-screen", "feed-screen"]) $(id).hidden = id !== screen;
+  for (const id of ["start-screen", "join-screen", "wait-screen", "feed-screen"]) $(id).hidden = id !== screen;
   if (moveFocus || hadFocus) {
     const heading = $(screen).querySelector("h1");
     heading.tabIndex = -1;
@@ -60,10 +61,9 @@ function disconnect(message) {
   $("requests").replaceChildren();
   for (const id of ["action-feedback", "phone-feedback", "digest-text"]) $(id).textContent = "";
   $("phone").value = "";
-  $("code").value = "";
-  $("pair-error").textContent = message ? t(message) : "";
+  $("start-error").textContent = message ? t(message) : "";
   save(SESSION_KEY, null);
-  show("pair-screen", true);
+  show("start-screen", true);
 }
 
 async function api(path, body, current = session) {
@@ -240,7 +240,7 @@ function drawHistory() {
   }
   for (const item of feed.decisions ?? []) {
     const key = (item.kind === "site" ? "site" : "payment") + (item.status === "approved" ? "Approved" : "Blocked");
-    history.push({ at: item.decided_at, text: t(key, { site: item.site }) });
+    history.push({ at: item.decided_at, text: t(key, { site: item.site, name: item.decided_by || t("someone") }) });
   }
   history.sort((a, b) => b.at - a.at);
   $("events").replaceChildren(...history.slice(0, 8).map(({ at, text }) => {
@@ -275,6 +275,7 @@ function drawFeed() {
   const sharing = $("sharing");
   sharing.classList.toggle("paused", !feed.sharing_on);
   sharing.textContent = t(feed.sharing_on ? "sharing" : "paused", { name: feed.elder_name });
+  $("helpers").textContent = t("helpers", { names: feed.helpers.join(", ") });
   if ($("phone").value === lastPhone && document.activeElement !== $("phone")) {
     $("phone").value = feed.call_number ?? "";
   }
@@ -290,18 +291,19 @@ async function refresh() {
   refreshing = true;
   try {
     const response = await api("/family/" + current.familyId + "/feed", undefined, current);
-    if (!response.ok) throw new Error();
-    const result = await response.json();
-    if (current !== session) return;
-    if (result.status === "rejected" || result.status === "unpaired") {
-      disconnect("disconnected");
-      return;
-    }
-    if (result.status !== "paired") {
-      $("wait-title").textContent = t("waiting", { name: result.elder_name });
+    if (response.status === 403) {
+      // Joined, but the elder has not tapped Allow yet.
+      const waiting = await api("/family/me", undefined, current);
+      if (!waiting.ok) throw new Error();
+      const me = await waiting.json();
+      if (current !== session) return;
+      $("wait-title").textContent = t("waiting", { name: me.elder_name });
       show("wait-screen");
       return;
     }
+    if (!response.ok) throw new Error();
+    const result = await response.json();
+    if (current !== session) return;
     feed = result;
     const signature = JSON.stringify(result);
     if (signature !== lastFeed) {
@@ -321,25 +323,26 @@ async function refresh() {
   }
 }
 
-$("pair-form").onsubmit = async (event) => {
+$("join-form").onsubmit = async (event) => {
   event.preventDefault();
   const submit = event.submitter;
   if (submit) submit.disabled = true;
-  $("pair-error").textContent = "";
+  $("join-error").textContent = "";
   try {
-    const result = await api("/family/pair/join", { code: $("code").value, family_name: $("name").value.trim() || "Sushant" }, null);
+    const result = await api("/family/join", { invite: pendingInvite, name: $("name").value.trim() }, null);
     if (!result.ok) {
-      $("pair-error").textContent = t(result.status === 429 ? "tooMany" : result.status < 500 ? "badCode" : "updateError");
+      $("join-error").textContent = t(result.status < 500 ? "badInvite" : "updateError");
       return;
     }
     const joined = await result.json();
-    session = { familyId: joined.family_id, token: joined.family_token };
+    pendingInvite = null;
+    session = { familyId: joined.family_id, token: joined.helper_token };
     save(SESSION_KEY, session);
     $("wait-title").textContent = t("waiting", { name: joined.elder_name });
     show("wait-screen", true);
     void refresh();
   } catch {
-    $("pair-error").textContent = t("updateError");
+    $("join-error").textContent = t("updateError");
   } finally {
     if (submit) submit.disabled = false;
   }
@@ -384,13 +387,29 @@ $("language").onchange = (event) => {
 };
 $("digest").ontoggle = drawDigest;
 $("unlink").onclick = () => disconnect();
-$("cancel-pair").onclick = () => disconnect();
+$("cancel-join").onclick = () => disconnect();
+
+// The invite (or, in demo mode, a ready helper token) arrives after the #, so it never
+// reaches server logs. Read it once, then take it out of the address bar and history.
+const link = new URLSearchParams(location.hash.slice(1));
+if (link.has("join") || link.has("helper")) history.replaceState(null, "", location.pathname + location.search);
+if (link.has("helper")) {
+  const token = link.get("helper");
+  session = { familyId: token.split(".")[0], token };
+  save(SESSION_KEY, session);
+} else if (link.has("join")) {
+  pendingInvite = link.get("join");
+  session = null; // a new invite replaces any old connection on this phone
+  save(SESSION_KEY, null);
+}
 
 if (session) {
   $("wait-title").textContent = t("checking");
   show("wait-screen");
   void refresh();
+} else if (pendingInvite) {
+  show("join-screen", true);
 } else {
-  show("pair-screen");
+  show("start-screen");
 }
 setInterval(refresh, POLL_MS);

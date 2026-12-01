@@ -1,20 +1,23 @@
-"""Family Link pairing, approvals, questions and dashboard feeds.
+"""Family Connect: invites, helpers, approvals, questions and dashboard feeds.
 
-Family can see selected activity events, approval details, and questions the
-elder explicitly sends with the website domain and a short summary. Form
-values, passwords, payment credentials, and full page URLs stay private.
+The elder invites any number of family members with a QR code or a WhatsApp link,
+and allows each one. Helpers can see selected activity events, approval details,
+and questions the elder explicitly sends with the website domain and a short
+summary. Form values, passwords, payment credentials, and full page URLs stay private.
 """
 
 import hashlib
 import hmac
+import os
 import re
 import secrets
 import time
 import uuid
 from collections import defaultdict
-from typing import Literal
+from typing import Literal, NamedTuple
 from urllib.parse import urlparse
 
+import segno
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
@@ -28,8 +31,9 @@ from .trust.domains import registrable_domain
 router = APIRouter()
 _storage: Storage | None = None
 
-CODE_SECONDS = 10 * 60
-MAX_JOIN_TRIES = 10  # wrong codes allowed per client every 10 minutes
+INVITE_SECONDS = 10 * 60
+MAX_INVITES = 10  # invites one family can make every 10 minutes
+MAX_STARTS = 10  # families one client can create every 10 minutes
 WEEK_SECONDS = 7 * 24 * 3600
 QUESTION_LIMIT = 5
 QUESTION_WINDOW_SECONDS = 60
@@ -59,6 +63,9 @@ def _new_id() -> str:
 
 # ---------------------------------------------------------------------------
 # Tokens
+#   elder:  <family_id>.elder.<secret>
+#   helper: <family_id>.helper.<helper_id>.<secret>
+# Only hashes of the secrets are stored.
 # ---------------------------------------------------------------------------
 
 
@@ -66,36 +73,63 @@ def _hash(secret: str) -> str:
     return hashlib.sha256(secret.encode()).hexdigest()
 
 
-def _make_token(family_id: str, role: str) -> tuple[str, str]:
-    """Returns (token for the client, hash to store). Token = family_id.role.secret"""
-    secret = secrets.token_urlsafe(24)
-    return f"{family_id}.{role}.{secret}", _hash(secret)
+def _same(stored_hash: str | None, secret: str) -> bool:
+    return bool(stored_hash) and hmac.compare_digest(stored_hash, _hash(secret))
 
 
-def _family_from_token(authorization: str | None, role: str) -> dict:
+def _bearer(authorization: str | None) -> list[str]:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(401, "Missing token")
-    try:
-        family_id, token_role, secret = authorization.removeprefix("Bearer ").split(".", 2)
-    except ValueError:
-        raise HTTPException(401, "Bad token")
-    family = storage().get_family(family_id)
-    stored_hash = (family or {}).get(f"{role}_token_hash")
-    if token_role != role or not stored_hash or not hmac.compare_digest(stored_hash, _hash(secret)):
+    return authorization.removeprefix("Bearer ").split(".")
+
+
+def elder_family(authorization: str | None = Header(default=None)) -> dict:
+    parts = _bearer(authorization)
+    family = storage().get_family(parts[0]) if len(parts) == 3 and parts[1] == "elder" else None
+    if not family or not _same(family.get("elder_token_hash"), parts[2]):
         raise HTTPException(401, "Bad token")
     return family
 
 
-def elder_family(authorization: str | None = Header(default=None)) -> dict:
-    return _family_from_token(authorization, "elder")
+class Helper(NamedTuple):
+    family: dict
+    id: str
+    name: str
 
 
-def helper_family(authorization: str | None = Header(default=None)) -> dict:
-    return _family_from_token(authorization, "family")
+def _any_helper(authorization: str | None = Header(default=None)) -> Helper:
+    """A helper who joined, whether or not the elder has allowed them yet."""
+    parts = _bearer(authorization)
+    family = storage().get_family(parts[0]) if len(parts) == 4 and parts[1] == "helper" else None
+    helper = (family or {}).get("helpers", {}).get(parts[2]) if family else None
+    if not helper or not _same(helper["token_hash"], parts[3]):
+        raise HTTPException(401, "Bad token")  # also: removed or refused by the elder
+    return Helper(family, parts[2], helper["name"])
+
+
+def helper_family(me: Helper = Depends(_any_helper)) -> Helper:
+    """A helper the elder has allowed."""
+    if me.family["helpers"][me.id]["status"] != "connected":
+        raise HTTPException(403, "Waiting for the elder to allow you.")
+    return me
+
+
+def _connected(family: dict) -> list[dict]:
+    return [h for h in family["helpers"].values() if h["status"] == "connected"]
+
+
+def _sharing(family: dict) -> bool:
+    return family["sharing_on"] and bool(_connected(family))
+
+
+def _touch(me: Helper) -> None:
+    """Remember who answered last, so "Call family" rings them first."""
+    me.family["helpers"][me.id]["last_answer_at"] = _now()
+    storage().put_family(me.family)
 
 
 # ---------------------------------------------------------------------------
-# Pairing
+# Family Connect: start, invite, join, allow, remove
 # ---------------------------------------------------------------------------
 
 
@@ -104,8 +138,8 @@ class StartRequest(BaseModel):
 
 
 class JoinRequest(BaseModel):
-    code: str = Field(pattern=r"^\d{6}$")
-    family_name: str = Field(default="Sushant", min_length=1, max_length=40)
+    invite: str = Field(min_length=10, max_length=100)  # <family_id>.<secret>, from the QR link
+    name: str = Field(default="Sushant", min_length=1, max_length=40)
 
 
 class AnswerRequest(BaseModel):
@@ -116,115 +150,186 @@ class SharingRequest(BaseModel):
     on: bool
 
 
-# client address -> times of wrong code guesses
-_wrong_guesses: dict[str, list[float]] = defaultdict(list)
+# client address or family id -> recent times (stops someone filling the database)
+_recent: dict[str, list[float]] = defaultdict(list)
 
 
 def reset_rate_limit() -> None:
-    _wrong_guesses.clear()
-    _starts.clear()
+    _recent.clear()
 
 
-def _new_code() -> str:
-    for _ in range(20):
-        code = f"{secrets.randbelow(1_000_000):06d}"
-        if storage().get_code(code) is None:
-            return code
-    raise HTTPException(503, "Please try again")
-
-
-# client address -> times pairing was started (stops someone filling the database)
-_starts: dict[str, list[float]] = defaultdict(list)
-MAX_STARTS = 10
-
-
-@router.post("/family/pair/start")
-def pair_start(body: StartRequest, request: Request):
-    client = request.client.host if request.client else "unknown"
-    _starts[client] = [t for t in _starts[client] if _now() - t < CODE_SECONDS] + [_now()]
-    if len(_starts[client]) > MAX_STARTS:
+def _limit(key: str, most: int) -> None:
+    _recent[key] = [t for t in _recent[key] if _now() - t < INVITE_SECONDS] + [_now()]
+    if len(_recent[key]) > most:
         raise HTTPException(429, "Too many tries. Please wait 10 minutes.")
-    family_id = uuid.uuid4().hex[:12]
-    elder_token, elder_hash = _make_token(family_id, "elder")
-    code = _new_code()
-    storage().put_family({
-        "family_id": family_id,
-        "elder_name": body.elder_name.strip(),
-        "family_name": None,
-        "status": "waiting",  # waiting -> request -> paired (or rejected)
-        "sharing_on": True,
-        "elder_token_hash": elder_hash,
-        "family_token_hash": None,
-        "code_expires_at": _now() + CODE_SECONDS,
-        "created_at": _now(),
-    })
-    storage().put_code(code, family_id, _now() + CODE_SECONDS)
-    return {"family_id": family_id, "code": code, "elder_token": elder_token, "expires_in_seconds": CODE_SECONDS}
 
 
-@router.post("/family/pair/join")
-def pair_join(body: JoinRequest, request: Request):
-    client = request.client.host if request.client else "unknown"
-    recent = [t for t in _wrong_guesses[client] if _now() - t < CODE_SECONDS]
-    _wrong_guesses[client] = recent
-    if len(recent) >= MAX_JOIN_TRIES:
-        raise HTTPException(429, "Too many wrong codes. Please wait 10 minutes.")
-
-    found = storage().get_code(body.code)
-    family = storage().get_family(found["family_id"]) if found else None
-    if not found or found["expires_at"] < _now() or not family or family["status"] != "waiting":
-        _wrong_guesses[client].append(_now())
-        raise HTTPException(404, "That code is wrong or has expired.")
-
-    storage().delete_code(body.code)  # a code works only once
-    family_token, family_hash = _make_token(family["family_id"], "family")
-    family.update(status="request", family_name=body.family_name.strip(), family_token_hash=family_hash)
-    storage().put_family(family)
-    return {"family_id": family["family_id"], "family_token": family_token, "elder_name": family["elder_name"]}
+def _public_url(request: Request) -> str:
+    """Where a phone can reach this backend. Set NUDI_PUBLIC_URL (start.sh --lan does) for phones."""
+    return (os.getenv("NUDI_PUBLIC_URL") or str(request.base_url)).rstrip("/")
 
 
-@router.get("/family/pair/status")
-def pair_status(family: dict = Depends(elder_family)):
-    status = family["status"]
-    if status == "waiting" and family["code_expires_at"] < _now():
-        status = "expired"
+def _state(family: dict) -> dict:
+    """What the elder's side panel shows."""
     return {
-        "status": status,
-        "family_name": family["family_name"],
+        "family_id": family["family_id"],
+        "elder_name": family["elder_name"],
         "sharing_on": family["sharing_on"],
+        "helpers": [
+            {"id": helper_id, "name": h["name"], "status": h["status"]}
+            for helper_id, h in sorted(family["helpers"].items(), key=lambda item: item[1]["joined_at"])
+        ],
     }
 
 
-@router.post("/family/pair/answer")
-def pair_answer(body: AnswerRequest, family: dict = Depends(elder_family)):
-    if family["status"] != "request":
+def new_family(elder_name: str) -> tuple[dict, str]:
+    family_id = uuid.uuid4().hex[:12]
+    secret = secrets.token_urlsafe(24)
+    family = {
+        "family_id": family_id,
+        "elder_name": elder_name.strip(),
+        "sharing_on": True,
+        "elder_token_hash": _hash(secret),
+        "invites": {},
+        "helpers": {},
+        "created_at": _now(),
+    }
+    return family, f"{family_id}.elder.{secret}"
+
+
+def add_helper(family: dict, name: str, status: str) -> str:
+    """Adds a helper to the record (caller saves it) and returns their token."""
+    helper_id = "h_" + secrets.token_hex(3)
+    secret = secrets.token_urlsafe(24)
+    family["helpers"][helper_id] = {
+        "name": name.strip(), "token_hash": _hash(secret), "status": status,
+        "call_number": None, "joined_at": _now(),
+    }
+    return f"{family['family_id']}.helper.{helper_id}.{secret}"
+
+
+@router.post("/family/start")
+def start(body: StartRequest, request: Request):
+    """Called once, the first time she opens Add family."""
+    _limit(request.client.host if request.client else "unknown", MAX_STARTS)
+    if demo_on() and storage().get_family(DEMO_FAMILY_ID):
+        return _demo_elder_token(body.elder_name)
+    family, elder_token = new_family(body.elder_name)
+    storage().put_family(family)
+    return {"family_id": family["family_id"], "elder_token": elder_token}
+
+
+@router.post("/family/invite")
+def invite(request: Request, family: dict = Depends(elder_family)):
+    """A single-use link for 10 minutes. The secret sits after the # so it never reaches server logs."""
+    _limit("invite#" + family["family_id"], MAX_INVITES)
+    secret = secrets.token_urlsafe(24)
+    family["invites"] = {h: i for h, i in family.get("invites", {}).items() if i["expires_at"] > _now()}
+    family["invites"][_hash(secret)] = {"expires_at": _now() + INVITE_SECONDS}
+    storage().put_family(family)
+    url = f"{_public_url(request)}/dashboard/#join={family['family_id']}.{secret}"
+    return {
+        "invite_url": url,
+        "qr_image": segno.make(url, error="m").svg_data_uri(scale=6, border=2, dark="#123e37"),
+        "expires_in_seconds": INVITE_SECONDS,
+    }
+
+
+@router.post("/family/join")
+def join(body: JoinRequest):
+    family_id, _, secret = body.invite.partition(".")
+    family = storage().get_family(family_id) if secret else None
+    found = (family or {}).get("invites", {}).pop(_hash(secret), None) if family else None
+    if not found or found["expires_at"] < _now():
+        raise HTTPException(404, "This invite has expired or was already used.")
+    token = add_helper(family, body.name, "request")  # she still has to tap Allow
+    storage().put_family(family)  # saved without the invite: it works only once
+    return {"family_id": family_id, "helper_token": token, "elder_name": family["elder_name"]}
+
+
+@router.get("/family/state")
+def state(family: dict = Depends(elder_family)):
+    return _state(family)
+
+
+@router.post("/family/helpers/{helper_id}/answer")
+def answer(helper_id: str, body: AnswerRequest, family: dict = Depends(elder_family)):
+    helper = family["helpers"].get(helper_id)
+    if not helper or helper["status"] != "request":
         raise HTTPException(409, "Nobody is waiting to connect.")
     if body.allow:
-        family["status"] = "paired"
-        _store_event(family, {"kind": "paired"})
+        helper["status"] = "connected"
+        _store_event(family, {"kind": "helper_joined", "name": helper["name"]})
     else:
-        family.update(status="rejected", family_token_hash=None)
+        del family["helpers"][helper_id]  # their token stops working
     storage().put_family(family)
-    return {"status": family["status"]}
+    return _state(family)
 
 
-@router.post("/family/unpair")
-def unpair(family: dict = Depends(elder_family)):
-    """The elder disconnects: the family member's token stops working at once."""
-    family.update(status="unpaired", family_token_hash=None, elder_token_hash=None)
+@router.delete("/family/helpers/{helper_id}")
+def remove_helper(helper_id: str, family: dict = Depends(elder_family)):
+    """Cuts off only this person, at once."""
+    helper = family["helpers"].pop(helper_id, None)
+    if not helper:
+        raise HTTPException(404, "No such person.")
     storage().put_family(family)
-    return {"status": "unpaired"}
+    if helper["status"] == "connected":
+        _store_event(family, {"kind": "helper_removed", "name": helper["name"]})
+    return _state(family)
+
+
+@router.get("/family/me")
+def me(helper: Helper = Depends(_any_helper)):
+    """The dashboard polls this while waiting for Allow."""
+    return {
+        "family_id": helper.family["family_id"],
+        "elder_name": helper.family["elder_name"],
+        "name": helper.name,
+        "status": helper.family["helpers"][helper.id]["status"],
+    }
 
 
 @router.post("/family/sharing")
 def set_sharing(body: SharingRequest, family: dict = Depends(elder_family)):
-    if family["status"] == "paired" and family["sharing_on"] and not body.on:
+    if _sharing(family) and not body.on:
         _store_event(family, {"kind": "sharing_paused"})  # the last thing family sees
     family["sharing_on"] = body.on
     storage().put_family(family)
     if body.on:
         _store_event(family, {"kind": "sharing_resumed"})
     return {"sharing_on": family["sharing_on"]}
+
+
+# ---------------------------------------------------------------------------
+# Demo mode: NUDI_DEMO_FAMILY=1 makes a family with Sushant already connected
+# ---------------------------------------------------------------------------
+
+DEMO_FAMILY_ID = "demofamily01"
+
+
+def demo_on() -> bool:
+    return os.getenv("NUDI_DEMO_FAMILY") == "1"
+
+
+def setup_demo(public_url: str) -> str:
+    """Creates (or refreshes) the demo family and returns Sushant's dashboard link."""
+    family = storage().get_family(DEMO_FAMILY_ID)
+    if not family:
+        family, _ = new_family("Ajji")
+        family["family_id"] = DEMO_FAMILY_ID
+    family["helpers"] = {h: v for h, v in family["helpers"].items() if v["name"] != "Sushant"}
+    token = add_helper(family, "Sushant", "connected")
+    storage().put_family(family)
+    return f"{public_url.rstrip('/')}/dashboard/#helper={token}"
+
+
+def _demo_elder_token(elder_name: str) -> dict:
+    """In demo mode the side panel joins the demo family instead of making a new one."""
+    family = storage().get_family(DEMO_FAMILY_ID)
+    secret = secrets.token_urlsafe(24)
+    family.update(elder_name=elder_name.strip(), elder_token_hash=_hash(secret))
+    storage().put_family(family)
+    return {"family_id": DEMO_FAMILY_ID, "elder_token": f"{DEMO_FAMILY_ID}.elder.{secret}"}
 
 
 # ---------------------------------------------------------------------------
@@ -248,8 +353,8 @@ def _store_event(family: dict, fields: dict) -> None:
 
 @router.post("/events")
 def log_event(body: EventIn, family: dict = Depends(elder_family)):
-    if family["status"] != "paired" or not family["sharing_on"]:
-        return {"stored": False}  # sharing paused or not paired: store nothing
+    if not _sharing(family):
+        return {"stored": False}  # sharing paused or nobody connected: store nothing
     _store_event(family, body.model_dump(exclude_none=True))
     return {"stored": True}
 
@@ -322,16 +427,17 @@ class CallNumberIn(BaseModel):
     number: str | None = Field(default=None, pattern=r"^\+[1-9][0-9]{7,14}$")
 
 
-def _call_number(family: dict) -> str | None:
-    record = storage().get_family(f"call#{family['family_id']}")
-    return record["number"] if record else None
+def _calls(family: dict) -> list[dict]:
+    """Numbers to call, the person who answered most recently first."""
+    people = sorted(_connected(family), key=lambda h: h.get("last_answer_at", 0), reverse=True)
+    return [{"name": h["name"], "number": h["call_number"]} for h in people if h["call_number"]]
 
 
 @router.post("/family/call-number")
-def set_call_number(body: CallNumberIn, family: dict = Depends(helper_family)):
-    if family["status"] != "paired":
-        raise HTTPException(409, "Family Link is not connected.")
-    storage().put_family({"family_id": f"call#{family['family_id']}", "number": body.number})
+def set_call_number(body: CallNumberIn, me: Helper = Depends(helper_family)):
+    """Each helper saves their own number."""
+    me.family["helpers"][me.id]["call_number"] = body.number
+    storage().put_family(me.family)
     return {"call_number": body.number}
 
 
@@ -356,8 +462,8 @@ def _shared_text(text: str) -> str:
 
 
 def _require_sharing(family: dict) -> None:
-    if family["status"] != "paired" or not family["sharing_on"]:
-        raise HTTPException(409, "Family Link is not on.")
+    if not _sharing(family):
+        raise HTTPException(409, "Family sharing is not on.")
 
 
 @router.post("/family/questions")
@@ -390,14 +496,16 @@ def send_question(body: QuestionIn, family: dict = Depends(elder_family)):
 
 @router.get("/family/questions")
 def elder_questions(family: dict = Depends(elder_family)):
+    connected = bool(_connected(family))
     return {
-        "questions": storage().list_questions(family["family_id"]) if family["status"] == "paired" else [],
-        "call_number": _call_number(family) if family["status"] == "paired" else None,
+        "questions": storage().list_questions(family["family_id"]) if connected else [],
+        "calls": _calls(family),
     }
 
 
 @router.post("/family/questions/{question_id}/reply")
-def reply_to_question(question_id: str, body: ReplyIn, family: dict = Depends(helper_family)):
+def reply_to_question(question_id: str, body: ReplyIn, me: Helper = Depends(helper_family)):
+    family = me.family
     _require_sharing(family)
     db = storage()
     family_id = family["family_id"]
@@ -407,9 +515,10 @@ def reply_to_question(question_id: str, body: ReplyIn, family: dict = Depends(he
     reply = _QUICK_REPLIES[body.quick][item["language"]] if body.quick else _shared_text(body.text or "")
     if not reply.replace("[hidden]", "").strip():
         raise HTTPException(422, "Enter a reply without private details.")
-    item.update(reply=reply, replied_at=_now())
+    item.update(reply=reply, replied_at=_now(), replied_by=me.name)
     if not db.reply_to_question(family_id, item):
         raise HTTPException(409, "This question already has a reply.")
+    _touch(me)
     return item
 
 
@@ -464,8 +573,7 @@ def voice_note_text(elder: str, amount: str | None, site: str, age_days: int | N
 
 @router.post("/approvals")
 def create_approval(body: ApprovalIn, family: dict = Depends(elder_family)):
-    if family["status"] != "paired" or not family["sharing_on"]:
-        raise HTTPException(409, "Family Link is not on.")
+    _require_sharing(family)
     site = _clean_site(body.site)
     reasons = _server_reasons(site, body.age_days)
     amount = body.amount if body.kind == "payment" else None
@@ -496,24 +604,27 @@ def approval_status(approval_id: str, family: dict = Depends(elder_family)):
     approval = storage().get_approval(family["family_id"], approval_id)
     if not approval:
         raise HTTPException(404, "No such request")
-    return {"status": approval["status"]}
+    return {"status": approval["status"], "decided_by": approval.get("decided_by")}
 
 
 @router.post("/approvals/{approval_id}/decision")
-def decide(approval_id: str, body: DecisionIn, family: dict = Depends(helper_family)):
-    approval = storage().get_approval(family["family_id"], approval_id)
+def decide(approval_id: str, body: DecisionIn, me: Helper = Depends(helper_family)):
+    """Sent to every helper; the first answer wins and the others get 409."""
+    family_id = me.family["family_id"]
+    approval = storage().get_approval(family_id, approval_id)
     if not approval:
         raise HTTPException(404, "No such request")
     if approval["status"] != "pending":
-        raise HTTPException(409, "Already answered")
-    approval.update(status=body.decision, decided_at=_now())
-    storage().put_approval(family["family_id"], approval)
-    return {"status": approval["status"]}
+        raise HTTPException(409, f"{approval.get('decided_by') or 'Someone'} already answered")
+    approval.update(status=body.decision, decided_at=_now(), decided_by=me.name)
+    storage().put_approval(family_id, approval)
+    _touch(me)
+    return {"status": approval["status"], "decided_by": me.name}
 
 
 @router.get("/approvals/{approval_id}/voice")
-def approval_voice(approval_id: str, family: dict = Depends(helper_family)):
-    approval = storage().get_approval(family["family_id"], approval_id)
+def approval_voice(approval_id: str, me: Helper = Depends(helper_family)):
+    approval = storage().get_approval(me.family["family_id"], approval_id)
     if not approval:
         raise HTTPException(404, "No such request")
     if not approval.get("voice_b64"):
@@ -555,8 +666,10 @@ def describe(event: dict, elder: str, helper: str) -> tuple[str, str]:
         return "ask", f"{elder} asked you to check whether {event.get('site')} is a real website"
     if kind == "approval_requested":
         return "ask", f"{elder} asked you to check a payment of {event.get('amount_text') or 'money'} to {event.get('site')}"
-    if kind == "paired":
-        return "link", f"{elder} connected Family Link with {helper}"
+    if kind == "helper_joined":
+        return "link", f"{elder} connected {event.get('name') or helper} to Nudi"
+    if kind == "helper_removed":
+        return "link", f"{elder} removed {event.get('name') or 'a family member'} from Nudi"
     if kind == "sharing_paused":
         return "pause", f"{elder} paused sharing"
     if kind == "sharing_resumed":
@@ -576,20 +689,21 @@ def weekly_summary(events: list[dict]) -> dict:
 
 
 @router.get("/family/{family_id}/feed")
-def feed(family_id: str, family: dict = Depends(helper_family)):
+def feed(family_id: str, me: Helper = Depends(helper_family)):
+    family = me.family
     if family["family_id"] != family_id:
         raise HTTPException(403, "Not your family")
-    elder, helper = family["elder_name"], family["family_name"] or "you"
-    events = storage().list_events(family_id) if family["status"] == "paired" else []
-    paired = family["status"] == "paired"
-    approvals = storage().list_approvals(family_id) if paired else []
-    questions = storage().list_questions(family_id) if paired else []
+    elder = family["elder_name"]
+    events = storage().list_events(family_id)
+    approvals = storage().list_approvals(family_id)
+    questions = storage().list_questions(family_id)
     return {
-        "status": family["status"],
+        "status": "connected",
         "elder_name": elder,
-        "family_name": family["family_name"],
+        "my_name": me.name,
+        "helpers": [h["name"] for h in _connected(family)],
         "sharing_on": family["sharing_on"],
-        "call_number": _call_number(family) if paired else None,
+        "call_number": family["helpers"][me.id]["call_number"],
         "questions": questions,
         "pending": [
             {k: a[k] for k in ("id", "at", "site", "amount", "reasons", "voice_text")}
@@ -599,14 +713,14 @@ def feed(family_id: str, family: dict = Depends(helper_family)):
         ],
         "decisions": [
             {k: a[k] for k in ("id", "site", "status", "decided_at")}
-            | {"kind": a.get("kind", "payment")}
+            | {"kind": a.get("kind", "payment"), "decided_by": a.get("decided_by")}
             for a in approvals if a["status"] != "pending" and "decided_at" in a
         ],
         "events": [
             {k: e[k] for k in ("id", "at", "kind", "amount", "amount_saved", "level", "site", "amount_text") if k in e}
             | {"icon": icon, "text": text}
             for e in events[:50]
-            for icon, text in [describe(e, elder, helper)]
+            for icon, text in [describe(e, elder, me.name)]
         ],
         "summary": weekly_summary(events),
     }
@@ -617,24 +731,25 @@ def feed(family_id: str, family: dict = Depends(helper_family)):
 # ---------------------------------------------------------------------------
 
 DIGEST_CACHE_SECONDS = 30 * 60
-# family id -> (time written, number of events then, digest, mode)
+# helper id -> (time written, number of events then, digest, mode)
 _digests: dict[str, tuple[float, int, str, str]] = {}
 
 
 @router.get("/family/{family_id}/digest")
-def digest(family_id: str, family: dict = Depends(helper_family)):
+def digest(family_id: str, me: Helper = Depends(helper_family)):
     """Written from the week's numbers and event sentences only (no page content exists to leak).
     Rewritten at most every 30 minutes, or sooner when new events arrive."""
+    family = me.family
     if family["family_id"] != family_id:
         raise HTTPException(403, "Not your family")
-    events = storage().list_events(family_id) if family["status"] == "paired" else []
-    cached = _digests.get(family_id)
+    events = storage().list_events(family_id)
+    cached = _digests.get(me.id)
     if cached and cached[1] == len(events) and _now() - cached[0] < DIGEST_CACHE_SECONDS:
         return {"digest": cached[2], "mode": cached[3]}
 
-    elder, helper = family["elder_name"], family["family_name"] or "you"
+    elder, helper = family["elder_name"], me.name
     week = [e for e in events if _now() - e["at"] < WEEK_SECONDS]
     highlights = [describe(e, elder, helper)[1] for e in week]
     text, mode = ai_features.weekly_digest(elder, helper, weekly_summary(events), highlights)
-    _digests[family_id] = (_now(), len(events), text, mode)
+    _digests[me.id] = (_now(), len(events), text, mode)
     return {"digest": text, "mode": mode}

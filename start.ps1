@@ -72,7 +72,10 @@ if ($Lan) {
         Where-Object { $_.IPAddress -notlike "127.*" -and $_.IPAddress -notlike "169.254.*" -and $_.InterfaceAlias -notlike "*vEthernet*" } |
         Sort-Object { if ($_.InterfaceAlias -like "*Wi-Fi*") { 0 } else { 1 } } |
         Select-Object -First 1 -ExpandProperty IPAddress
-    if ($ip) { $phoneLink = "http://${ip}:$port/dashboard/" }
+    if ($ip) {
+        $phoneLink = "http://${ip}:$port/dashboard/"
+        if (-not $env:NUDI_PUBLIC_URL) { $env:NUDI_PUBLIC_URL = "http://${ip}:$port" }  # QR invites point here, so a phone can open them
+    }
 }
 
 Write-Host ""
