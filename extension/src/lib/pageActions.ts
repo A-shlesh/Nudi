@@ -17,7 +17,8 @@ const SHOW_BEFORE_CLICK_MS = 1500; // time to see where a hidden link was before
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 export async function runAction(action: Action): Promise<void> {
-  const target = locate(action.element_id, action.label);
+  // Choice labels are reworded ("Type your name"), so trust the id; match by label only if it is gone.
+  const target = findElement(action.element_id) ?? matchByLabel(action.label);
   if (!target) {
     speak(`Sorry, I cannot find "${action.label}" on the page any more.`);
     return;
@@ -72,12 +73,17 @@ export async function showMe(elementId: string, label: string, section?: string)
 }
 
 /**
- * The element with this id, if it still has the same label. If the page changed,
- * read it again and match by label (and section, when known).
+ * For Show me, where the label comes from the page: the element with this id if it
+ * still has the same label; otherwise read the page again and match by label.
  */
 function locate(elementId: string, label: string, section?: string): HTMLElement | null {
   const target = findElement(elementId);
   if (target && labelOf(target) === label) return target;
+  return matchByLabel(label, section);
+}
+
+/** Read the page again and find the element with this label (and section, when known). */
+function matchByLabel(label: string, section?: string): HTMLElement | null {
   const match = readPage().elements.find((e) => e.label === label && (!section || e.section === section));
   return match ? findElement(match.id) : null;
 }

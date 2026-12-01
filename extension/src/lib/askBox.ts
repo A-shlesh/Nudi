@@ -62,7 +62,7 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
     const forget = el("button", "link-btn", "Forget this website");
     forget.onclick = async () => {
       await forgetSite(page.url);
-      showMemory({ questions: [], goal: "", summary: "", updatedAt: 0 });
+      showMemory(await loadSite(page.url));
       speak("Done. I forgot your questions on this website.");
     };
     if (next.questions.length > 0) earlier.append(list);

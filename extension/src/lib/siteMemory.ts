@@ -21,11 +21,12 @@ export interface AskedQuestion {
 export interface SiteMemory {
   questions: AskedQuestion[];
   goal: string; // what she is trying to do here: her first question on this website
+  goalSetAt: number; // when she first asked it (kept when the goal follows her to another website)
   summary: string;
   updatedAt: number;
 }
 
-const EMPTY: SiteMemory = { questions: [], goal: "", summary: "", updatedAt: 0 };
+const EMPTY: SiteMemory = { questions: [], goal: "", goalSetAt: 0, summary: "", updatedAt: 0 };
 
 function keyFor(url: string): string | null {
   try {
@@ -58,6 +59,7 @@ export function rememberQuestion(url: string, item: Omit<AskedQuestion, "at">): 
   return save(url, (memory) => ({
     ...memory,
     goal: memory.goal || clean.question,
+    goalSetAt: memory.goal ? memory.goalSetAt : clean.at,
     questions: [...memory.questions, clean].slice(-MAX_QUESTIONS),
   }));
 }
@@ -69,8 +71,8 @@ export function rememberQuestion(url: string, item: Omit<AskedQuestion, "at">): 
 export async function carryGoal(fromUrl: string, toUrl: string): Promise<void> {
   if (keyFor(fromUrl) === keyFor(toUrl)) return;
   const from = await loadSite(fromUrl);
-  if (!from.goal || Date.now() - from.updatedAt > JOURNEY_MS) return;
-  await save(toUrl, (memory) => ({ ...memory, goal: memory.goal || from.goal }));
+  if (!from.goal || Date.now() - from.goalSetAt > JOURNEY_MS) return;
+  await save(toUrl, (memory) => (memory.goal ? memory : { ...memory, goal: from.goal, goalSetAt: from.goalSetAt }));
 }
 
 export function rememberSummary(url: string, summary: string): Promise<SiteMemory> {
