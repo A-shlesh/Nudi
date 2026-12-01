@@ -13,11 +13,11 @@ BINARY_SUFFIXES = (
 )
 KEY_PATTERNS = [
     re.compile(r"AKIA[0-9A-Z]{16}"),
-    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)"),
     re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),
     re.compile(r"\b(sk|gsk|xai)-[A-Za-z0-9_-]{20,}"),
     re.compile(r"AIza[0-9A-Za-z_-]{30,}"),
-    re.compile(r"(?i)\b([a-z_]*(api_?key|secret|token|password))\s*[:=]\s*['\"]?[^\s'\"]{8,}"),
+    re.compile(r"(?i)\b([a-z_]*(api_?key|secret|token|password))['\"]?\s*[:=]\s*['\"]?[^\s'\"]{8,}"),
 ]
 
 
@@ -25,6 +25,7 @@ def is_private(path: str) -> bool:
     name = PurePosixPath(path).name.lower()
     return (
         name.startswith(".env")
+        or name.endswith(".env")
         or name in PRIVATE_NAMES
         or name.endswith(PRIVATE_SUFFIXES)
         or "secret" in name

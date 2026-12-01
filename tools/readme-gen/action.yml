@@ -15,7 +15,7 @@ inputs:
     description: Branch used for the pull request.
     default: readme-gen/update
   token:
-    description: Token used to push and open the pull request.
+    description: Token used to open the pull request. Pushes use the token given to actions/checkout.
     default: ${{ github.token }}
 runs:
   using: composite
