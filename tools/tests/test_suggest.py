@@ -108,3 +108,9 @@ def test_installs_into_another_repository(repo):
     subprocess.run(["git", "commit", "-q"], cwd=repo, check=True, env={**os.environ, "GIT_EDITOR": "true"})
     subject = subprocess.run(["git", "log", "-1", "--format=%B"], cwd=repo, capture_output=True, text=True).stdout
     assert subject.strip() == "polish: improve save button styles"
+
+
+def test_long_subject_is_cut_at_a_word():
+    long = "checkpoint: update generation tests for missing readme and folder handling in the generator"
+    assert suggest.fit(long) == "checkpoint: update generation tests for missing readme and folder"
+    assert suggest.fit("whack: add google login") == "whack: add google login"
