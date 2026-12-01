@@ -115,3 +115,28 @@ def test_payment_requests_say_kind_payment(client):
 def test_unknown_request_kind_is_rejected(client):
     elder, _, _ = pair(client)
     assert ask(client, elder, kind="anything").status_code == 422
+
+
+def test_block_and_call_reaches_elder_without_approving_payment(client):
+    elder, helper, fid = pair(client)
+    approval_id = ask(client, elder).json()["approval_id"]
+    path = f"/approvals/{approval_id}"
+    assert client.post(f"{path}/decision", headers=helper, json={
+        "decision": "approved", "quick": "wait_call",
+    }).status_code == 422
+    assert client.get(path, headers=elder).json() == {"status": "pending", "decided_by": None}
+    assert client.post(f"{path}/decision", headers=helper, json={
+        "decision": "blocked", "quick": "wait_call",
+    }).json() == {"status": "blocked", "decided_by": "Sushant"}
+    assert client.get(path, headers=elder).json() == {"status": "blocked", "quick": "wait_call", "decided_by": "Sushant"}
+    assert client.get(f"/family/{fid}/feed", headers=helper).json()["pending"] == []
+
+
+def test_stale_approval_cannot_overwrite_first_decision():
+    db = SQLiteStorage(":memory:")
+    pending = {"id": "request", "status": "pending"}
+    db.put_approval("family", pending)
+    blocked = {**pending, "status": "blocked", "quick": "wait_call"}
+    assert db.decide_approval("family", pending, blocked)
+    assert not db.decide_approval("family", pending, {**pending, "status": "approved"})
+    assert db.get_approval("family", "request") == blocked

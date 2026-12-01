@@ -251,6 +251,7 @@ export const en = {
   "pay.ok": "OK",
   "pay.saidNo": "{person} said no",
   "pay.saidNoHelp": "{person} thinks this is not safe, so I stopped the payment. No money was spent. You did the right thing by asking.",
+  "pay.waitForCall": "The payment was stopped. No money was spent. Wait for {person} to call you.",
   "pay.saySaidNo": "{person} said no, so I stopped the payment. No money was spent. You did the right thing by asking.",
   "pay.stoppedOk": "Okay, I stopped. No money was spent.",
   "pay.goingAhead": "Okay. Going ahead.",

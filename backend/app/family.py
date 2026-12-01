@@ -439,6 +439,11 @@ _QUICK_REPLIES = {
         "kn": "ಸ್ವಲ್ಪ ಕಾಯಿರಿ. ನಾನು ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತೇನೆ.",
         "hi": "थोड़ा इंतज़ार कीजिए, अभी फ़ोन आएगा।",
     },
+    "close_page": {
+        "en": "Close this page.",
+        "kn": "ಈ ಪುಟವನ್ನು ಮುಚ್ಚಿ.",
+        "hi": "यह पेज बंद कर दीजिए।",
+    },
     "stop_payment": {
         "en": "Don't pay. Close this page.",
         "kn": "ಹಣ ಪಾವತಿಸಬೇಡಿ. ಈ ಪುಟವನ್ನು ಮುಚ್ಚಿ.",
@@ -457,7 +462,7 @@ class QuestionIn(BaseModel):
 
 class ReplyIn(BaseModel):
     text: str | None = Field(default=None, max_length=500)
-    quick: Literal["wait_call", "stop_payment"] | None = None
+    quick: Literal["wait_call", "stop_payment", "close_page"] | None = None
 
 
 class CallNumberIn(BaseModel):
@@ -573,6 +578,7 @@ class ApprovalIn(BaseModel):
 
 class DecisionIn(BaseModel):
     decision: Literal["approved", "blocked"]
+    quick: Literal["wait_call"] | None = None
 
 
 def _clean_site(site: str) -> str:
@@ -640,7 +646,10 @@ def approval_status(approval_id: str, family: dict = Depends(elder_family)):
     approval = storage().get_approval(family["family_id"], approval_id)
     if not approval:
         raise HTTPException(404, "No such request")
-    return {"status": approval["status"], "decided_by": approval.get("decided_by")}
+    result = {"status": approval["status"], "decided_by": approval.get("decided_by")}
+    if approval.get("quick"):
+        result["quick"] = approval["quick"]
+    return result
 
 
 @router.post("/approvals/{approval_id}/decision")
@@ -652,10 +661,15 @@ def decide(approval_id: str, body: DecisionIn, me: Helper = Depends(helper_famil
         raise HTTPException(404, "No such request")
     if approval["status"] != "pending":
         raise HTTPException(409, f"{approval.get('decided_by') or 'Someone'} already answered")
-    approval.update(status=body.decision, decided_at=_now(), decided_by=me.name)
-    storage().put_approval(family_id, approval)
+    if body.quick and (body.decision != "blocked" or approval.get("kind", "payment") != "payment"):
+        raise HTTPException(422, "A call reply must block a payment.")
+    update = {**approval, "status": body.decision, "decided_at": _now(), "decided_by": me.name}
+    if body.quick:
+        update["quick"] = body.quick
+    if not storage().decide_approval(family_id, approval, update):
+        raise HTTPException(409, "Already answered")
     _touch(me)
-    return {"status": approval["status"], "decided_by": me.name}
+    return {"status": body.decision, "decided_by": me.name}
 
 
 @router.get("/approvals/{approval_id}/voice")

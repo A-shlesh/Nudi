@@ -219,3 +219,17 @@ def test_dynamo_question_limit_and_retry_use_one_transaction():
     assert transaction.call_count == 3
     assert not db.add_question("family", item, since=40, limit=5)
     assert transaction.call_count == 4
+
+
+@pytest.mark.parametrize("language, reply", [
+    ("en", "Close this page."),
+    ("kn", "ಈ ಪುಟವನ್ನು ಮುಚ್ಚಿ."),
+    ("hi", "यह पेज बंद कर दीजिए।"),
+])
+def test_close_page_quick_reply_uses_question_language(client, language, reply):
+    _, elder, helper = pair(client)
+    body = question(language=language)
+    assert client.post("/family/questions", headers=elder, json=body).status_code == 200
+    assert client.post(f"/family/questions/{body['id']}/reply", headers=helper, json={
+        "quick": "close_page",
+    }).json()["reply"] == reply

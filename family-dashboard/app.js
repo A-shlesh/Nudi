@@ -41,6 +41,7 @@ function show(screen, moveFocus = false) {
   if (activeScreen === screen) return;
   const hadFocus = !!document.activeElement?.closest("main");
   activeScreen = screen;
+  if (screen !== "feed-screen") document.title = t("brand");
   for (const id of ["start-screen", "join-screen", "wait-screen", "feed-screen"]) $(id).hidden = id !== screen;
   if (moveFocus || hadFocus) {
     const heading = $(screen).querySelector("h1");
@@ -140,7 +141,9 @@ function questionCard(item, draft) {
   const stop = button("stopPayment", "danger");
   call.onclick = () => reply({ quick: "wait_call" });
   stop.onclick = () => reply({ quick: "stop_payment" });
-  opts.append(call, stop);
+  const close = button("closePage", "secondary");
+  close.onclick = () => reply({ quick: "close_page" });
+  opts.append(call, stop, close);
 
   const form = element("form", "reply-form stack");
   const label = element("label", "", t("reply"));
@@ -179,13 +182,18 @@ function approvalCard(item) {
   }
 
   const path = "/approvals/" + encodeURIComponent(item.id) + "/decision";
-  const decide = (decision) => submitRequest(card, item, path, { decision }, "decisionSaved");
+  const decide = (decision, quick) => submitRequest(card, item, path, { decision, quick }, "decisionSaved");
   const approve = button(siteCheck ? "trust" : "approve", "secondary");
   const block = button(siteCheck ? "keepWarning" : "block", "danger");
   approve.onclick = () => decide("approved");
   block.onclick = () => decide("blocked");
   const actions = element("div", "buttons");
   actions.append(approve, block);
+  if (!siteCheck) {
+    const stopAndCall = button("stopAndCall", "secondary");
+    stopAndCall.onclick = () => decide("blocked", "wait_call");
+    actions.append(stopAndCall);
+  }
   card.append(actions);
   return card;
 }
@@ -222,6 +230,7 @@ function drawRequests() {
   const count = t("requestCount", { count: pending.length.toLocaleString(locale) });
   if ($("request-count").textContent !== count) $("request-count").textContent = count;
   $("no-requests").hidden = pending.length > 0;
+  document.title = pending.length ? t("pendingTitle", { count: pending.length.toLocaleString(locale) }) : t("brand");
 }
 
 function drawHistory() {
