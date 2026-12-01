@@ -157,7 +157,8 @@ export interface FamilyInbox {
 export type ApprovalStatus = "pending" | "approved" | "blocked";
 export interface ApprovalReply {
   status: ApprovalStatus;
-  decidedBy: string | null; // the helper who answered first
+  decidedBy: string | null;
+  quick?: "wait_call";
 }
 
 // ---------- Messages to the background worker ----------

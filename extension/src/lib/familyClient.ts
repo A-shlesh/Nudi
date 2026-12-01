@@ -185,10 +185,10 @@ export async function handleFamily(request: BackgroundRequest): Promise<unknown>
       }, state.elderToken!);
 
     case "family:approval-status": {
-      const reply = await getJson<{ status: ApprovalStatus; decided_by: string | null }>(
+      const reply = await getJson<{ status: ApprovalStatus; decided_by: string | null; quick?: ApprovalReply["quick"] }>(
         `/approvals/${request.approvalId}`, state.elderToken ?? "",
       );
-      return { status: reply.status, decidedBy: reply.decided_by } satisfies ApprovalReply;
+      return { status: reply.status, decidedBy: reply.decided_by, quick: reply.quick } satisfies ApprovalReply;
     }
   }
   return null;

@@ -394,17 +394,19 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
         });
         if (closed) return;
         polling = window.setInterval(async () => {
-          const { status, decidedBy } = await askBackground<ApprovalReply>({ type: "family:approval-status", approvalId: approval_id })
+          const reply = await askBackground<ApprovalReply>({ type: "family:approval-status", approvalId: approval_id })
             .catch((): ApprovalReply => ({ status: "pending", decidedBy: null }));
-          if (closed) return;
-          if (decidedBy) familyName = decidedBy;
-          if (status === "approved") {
+          if (closed || polling === undefined) return;
+          if (reply.decidedBy) familyName = reply.decidedBy;
+          if (reply.status === "approved") {
             window.clearInterval(polling);
+            polling = undefined;
             familyApproved = true;
             showCheck(true);
-          } else if (status === "blocked") {
+          } else if (reply.status === "blocked") {
             window.clearInterval(polling);
-            showFamilySaidNo();
+            polling = undefined;
+            showFamilySaidNo(reply.quick === "wait_call");
           }
         }, POLL_EVERY_MS);
       } catch {
@@ -414,18 +416,19 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       }
     }
 
-    function showFamilySaidNo(): void {
+    function showFamilySaidNo(willCall: boolean): void {
       familySaidNo = true;
       const ok = el("button", "btn primary", t("pay.ok"));
       ok.onclick = () => finish(false);
       dialog.className = "dialog blocked";
+      const help = t(willCall ? "pay.waitForCall" : "pay.saidNoHelp", { person: familyName });
       dialog.replaceChildren(
         el("h2", "", t("pay.saidNo", { person: familyName })),
-        el("p", "", t("pay.saidNoHelp", { person: familyName })),
+        el("p", "", help),
         ok,
       );
       ok.focus();
-      speak(t("pay.saySaidNo", { person: familyName }));
+      speak(willCall ? help : t("pay.saySaidNo", { person: familyName }));
     }
 
     if (mode === "block") showBlocked();
