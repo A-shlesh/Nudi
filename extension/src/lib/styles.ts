@@ -301,6 +301,10 @@ export const STYLES = `
   }
   @keyframes rise { from { transform: translateY(16px); opacity: 0; } }
   .dialog h2 { margin: 0 0 6px; font-size: 28px; line-height: 1.2; }
+  .report-dialog, .safety-cover { position: fixed; width: min(480px, calc(100% - 32px)); margin: auto; }
+  .report-dialog { padding-right: 68px; }
+  .report-dialog::backdrop, .safety-cover::backdrop { background: rgb(26 26 26 / 88%); }
+  .report-dialog a.btn { text-decoration: none; }
   .amount { margin: 18px 0; padding: 14px 18px; border-radius: 10px; background: var(--warn-tint); border: 2px solid var(--warn-line); }
   .amount-label { font-size: 15px; font-weight: 700; color: var(--warn); }
   .amount-value { font-size: 40px; font-weight: 700; line-height: 1.1; color: var(--ink); }

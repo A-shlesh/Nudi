@@ -3,9 +3,10 @@
 // Form values, credentials and full page URLs are kept out of these messages.
 
 import { BACKEND_URL } from "../config";
-import type { ApprovalStatus, BackgroundRequest, FamilyEvent, FamilyInbox, FamilyQuestion, FamilyState } from "../types";
+import type { ApprovalStatus, BackgroundRequest, FamilyEvent, FamilyInbox, FamilyQuestion, FamilyState, SafetySettings } from "../types";
 import { getJson, postForJson } from "./api";
 import { redactFamilyText } from "./sanitize";
+import { cachedSafety, DEFAULT_SAFETY, SAFETY_KEY } from "./safetySettings";
 
 // Keep the existing local pairing and give each cloud backend its own pairing.
 const STORAGE_KEY = BACKEND_URL === "http://localhost:8787" ? "nudiFamily" : `nudiFamily:${BACKEND_URL}`;
@@ -25,6 +26,10 @@ async function load(): Promise<FamilyState> {
 }
 
 async function save(state: FamilyState): Promise<FamilyState> {
+  const cache = await cachedSafety();
+  if (cache && (state.status !== "paired" || cache.familyId !== state.familyId)) {
+    await chrome.storage.local.remove(SAFETY_KEY);
+  }
   await chrome.storage.local.set({ [STORAGE_KEY]: state });
   return state;
 }
@@ -36,6 +41,7 @@ async function refresh(state: FamilyState): Promise<FamilyState> {
     const reply = await getJson<{ status: string; family_name: string | null; sharing_on: boolean }>(
       "/family/pair/status",
       state.elderToken,
+      AbortSignal.timeout(2500),
     );
     if (reply.status === "expired" || reply.status === "rejected" || reply.status === "unpaired") return save({ ...DEFAULT_STATE, elderName: state.elderName });
     return save({
@@ -60,10 +66,44 @@ function eventBody(event: FamilyEvent): Record<string, unknown> {
   if ("level" in event) body.level = event.level;
   if ("amount" in event) body.amount = event.amount;
   if ("amount_saved" in event) body.amount_saved = event.amount_saved;
+  if ("site" in event) body.site = event.site;
   return body;
 }
 
+let safetyQueue: Promise<unknown> = Promise.resolve();
+
+async function safetyRequest(request: Extract<BackgroundRequest, { type: "family:safety" | "family:safety-answer" }>) {
+  const state = await load();
+  if (state.status !== "paired" || !state.familyId || !state.elderToken) return DEFAULT_SAFETY;
+  const cache = await cachedSafety();
+  const current = cache?.familyId === state.familyId ? cache : undefined;
+  let settings: SafetySettings;
+  if (request.type === "family:safety-answer") {
+    settings = await postForJson<SafetySettings>(
+      request.accept ? "/family/safety/accept" : "/family/safety/decline",
+      { kind: request.kind, id: request.id },
+      state.elderToken,
+    );
+  } else {
+    if (current && Date.now() - current.checkedAt < 3000) return current.settings;
+    try {
+      settings = await getJson<SafetySettings>("/family/safety", state.elderToken, AbortSignal.timeout(2500));
+    } catch {
+      return current?.settings ?? DEFAULT_SAFETY;
+    }
+  }
+  const latest = await load();
+  if (latest.status !== "paired" || latest.elderToken !== state.elderToken) return DEFAULT_SAFETY;
+  await chrome.storage.local.set({ [SAFETY_KEY]: { familyId: state.familyId, checkedAt: Date.now(), settings } });
+  return settings;
+}
+
 export async function handleFamily(request: BackgroundRequest): Promise<unknown> {
+  if (request.type === "family:safety" || request.type === "family:safety-answer") {
+    const result = safetyQueue.then(() => safetyRequest(request));
+    safetyQueue = result.catch(() => {});
+    return result;
+  }
   const state = await load();
 
   switch (request.type) {

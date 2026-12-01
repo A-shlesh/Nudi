@@ -155,6 +155,8 @@ export type BackgroundRequest =
   | { type: "health" }
   | { type: "voice:claim"; id: string }
   | { type: "family:state" }
+  | { type: "family:safety" }
+  | { type: "family:safety-answer"; kind: "block" | "limit"; id: string; accept: boolean }
   | { type: "family:start"; elderName: string }
   | { type: "family:answer"; allow: boolean }
   | { type: "family:sharing"; on: boolean }
@@ -176,9 +178,33 @@ export type FamilyEvent =
   | { kind: "task_started" }
   | { kind: "warning_shown"; level: "caution" | "danger" }
   | { kind: "addon_removed"; amount_saved: number }
+  | { kind: "blocked_site_opened" | "site_reported"; site: string }
+  | { kind: "limit_reached"; site: string; amount: number }
+  | { kind: "safety_accepted" }
   | { kind: "payment_confirmed"; amount: number | null }
   | { kind: "payment_blocked"; amount: number | null }
   | { kind: "payment_overridden"; amount: number | null };
+
+export interface SafetyBlock {
+  id: string;
+  site: string;
+  added_by: string;
+  status: "suggested" | "active";
+}
+
+export interface SafetyLimit {
+  id: string;
+  amount: number;
+  set_by: string;
+  status: "suggested" | "active";
+}
+
+export interface SafetySettings {
+  blocked_sites: SafetyBlock[];
+  spending_limit: SafetyLimit | null;
+  suggested_limit: SafetyLimit | null;
+  first_time_check: boolean;
+}
 
 // Every reply from the background worker has this shape.
 export interface BackgroundReply<T> {
@@ -202,6 +228,7 @@ export interface PageReadResult {
 /** Things the side panel can tell the page to do. */
 export type TabRequest =
   | { type: "nudi:read" }
+  | { type: "nudi:report" }
   | { type: "nudi:search"; question: string; previousQuestion: string }
   | { type: "nudi:run"; action: Action }
   | { type: "nudi:show-me"; elementId: string; label: string; section?: string }

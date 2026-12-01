@@ -22,7 +22,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import config, family
+from . import config, family, safety_net
 from .privacy import redact, safe_url
 from .risk_rules import check_page, is_payment_label, rules_decision, stricter
 from .domain_trust import check_trust
@@ -52,6 +52,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 # Family Link: pairing, events, approvals, dashboard feed (see family.py).
 app.include_router(family.router)
+app.include_router(safety_net.router)
 
 # Serve the demo web pages (the fake, cluttered sites we test Nudi on) at /demo,
 # and the family dashboard (plain HTML/CSS/JS) at /dashboard.

@@ -28,6 +28,7 @@ from typing import Protocol
 class Storage(Protocol):
     def get_family(self, family_id: str) -> dict | None: ...
     def put_family(self, family: dict) -> None: ...
+    def replace_family(self, family: dict, previous: dict | None) -> bool: ...
     def put_code(self, code: str, family_id: str, expires_at: float) -> None: ...
     def get_code(self, code: str) -> dict | None: ...
     def delete_code(self, code: str) -> None: ...
@@ -84,6 +85,15 @@ class SQLiteStorage:
 
     def put_family(self, family):
         self._write("INSERT OR REPLACE INTO families (id, data) VALUES (?, ?)", (family["family_id"], json.dumps(family)))
+
+    def replace_family(self, family, previous):
+        data = json.dumps(family)
+        if previous is None:
+            return self._write("INSERT OR IGNORE INTO families VALUES (?, ?)", (family["family_id"], data)) == 1
+        return self._write(
+            "UPDATE families SET data = ? WHERE id = ? AND data = ?",
+            (data, family["family_id"], json.dumps(previous)),
+        ) == 1
 
     def put_code(self, code, family_id, expires_at):
         self._write("INSERT OR REPLACE INTO codes VALUES (?, ?, ?)", (code, family_id, expires_at))
@@ -166,6 +176,26 @@ class DynamoStorage:
 
     def put_family(self, family):
         self._families.put_item(Item={"family_id": family["family_id"], "data": json.dumps(family)})
+
+    def replace_family(self, family, previous):
+        from botocore.exceptions import ClientError
+
+        condition = {"ConditionExpression": "attribute_not_exists(family_id)"}
+        if previous is not None:
+            condition = {
+                "ConditionExpression": "#data = :previous",
+                "ExpressionAttributeNames": {"#data": "data"},
+                "ExpressionAttributeValues": {":previous": json.dumps(previous)},
+            }
+        try:
+            self._families.put_item(
+                Item={"family_id": family["family_id"], "data": json.dumps(family)}, **condition,
+            )
+        except ClientError as error:
+            if error.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
+        return True
 
     def put_code(self, code, family_id, expires_at):
         data = json.dumps({"family_id": family_id, "expires_at": expires_at})

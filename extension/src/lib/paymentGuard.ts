@@ -16,10 +16,12 @@
 // gives the person time to think, and the family is told afterwards.
 
 import type { ApprovalStatus, Decision, FamilyState, TrustResult } from "../types";
-import { addHistory, type HistoryItem } from "./history";
+import { addHistory, hasApprovedPayment, rememberApprovedPayment, type HistoryItem } from "./history";
 import { t } from "./i18n";
 import { askBackground } from "./messages";
 import { visibleLabel } from "./pageReader";
+import { reportButton } from "./reportSite";
+import { blockedSite, getSafetySettings, refreshSafety, safetySite } from "./safetyNet";
 import { createOverlayHost, el, iconButton, iconSpan } from "./ui";
 import { speak } from "./voice";
 
@@ -88,11 +90,30 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
   if (dialogOpen) return false;
   dialogOpen = true;
 
-  const family = await askBackground<FamilyState>({ type: "family:state" }).catch(() => null);
+  const paymentSite = safetySite();
+  const site = pageTrust?.domain ?? paymentSite;
+  const [family, safety, paidBefore] = await Promise.all([
+    askBackground<FamilyState>({ type: "family:state" }).catch(() => null),
+    refreshSafety(),
+    hasApprovedPayment(paymentSite).catch(() => false),
+  ]);
+  if (blockedSite()) {
+    dialogOpen = false;
+    return false;
+  }
   const familyReady = family?.status === "paired" && family.sharingOn;
   const familyName = family?.familyName ?? t("family.yours");
   const amount = findAmount(actionLabel);
-  const site = pageTrust?.domain ?? location.hostname;
+  const numericAmount = amountToNumber(amount);
+  const limit = safety.spending_limit;
+  const overLimit = limit?.status === "active" && numericAmount !== null && numericAmount > limit.amount;
+  const limitReason = overLimit ? t("safety.overLimit", { amount: "₹" + limit.amount.toLocaleString("en-IN") }) : "";
+  const firstPayment = safety.first_time_check && !paidBefore;
+  if (overLimit) {
+    void askBackground({
+      type: "family:event", event: { kind: "limit_reached", site, amount: numericAmount },
+    }).catch(() => {});
+  }
 
   const { host, app } = createOverlayHost("nudi-confirm");
   const dialog = el("div", "dialog");
@@ -110,13 +131,22 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     let polling: number | undefined;
     const timers: number[] = []; // countdown and hold timers, stopped when the dialog closes
-    const mode = paymentMode();
+    const pageMode = paymentMode();
+    const mode = overLimit && pageMode !== "block" ? "ask_family" : pageMode;
     const reasons = riskReasons();
+    if (overLimit) reasons.unshift(limitReason);
     const risk: HistoryItem["risk"] = mode === "block" ? "danger" : "caution";
     let familySaidNo = false;
+    let familyApproved = false;
+    let closed = false;
 
     /** how: "normal" (Yes or No), or "anyway" (paid after the slow override). */
     const finish = (paid: boolean, how: "normal" | "anyway" = "normal") => {
+      if (closed) return;
+      closed = true;
+      const currentLimit = getSafetySettings().spending_limit;
+      const needsApproval = currentLimit?.status === "active" && numericAmount !== null && numericAmount > currentLimit.amount;
+      paid = paid && !blockedSite() && (!needsApproval || familyApproved);
       dialogOpen = false;
       window.clearInterval(polling);
       timers.forEach((t) => window.clearInterval(t));
@@ -128,7 +158,8 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       const what: HistoryItem["what"] | null =
         how === "anyway" ? "paid_anyway" : familySaidNo ? "family_no" : !paid && mode !== "watch" ? "stopped" : null;
       if (what) addHistory({ site, what, risk, amount, reasons }).catch(() => {});
-      resolve(paid);
+      if (paid) void rememberApprovedPayment(paymentSite).catch(() => {}).finally(() => resolve(!blockedSite()));
+      else resolve(false);
     };
 
     // Escape means "No". stopPropagation so Escape does not ALSO close other Nudi parts.
@@ -160,6 +191,12 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       return button;
     };
 
+    const firstPaymentNote = () => {
+      const note = el("li", "");
+      note.append(iconSpan("alert", 20), el("span", "", t("safety.firstPayment")));
+      return note;
+    };
+
     /** Normal check: No (big, default) / Yes / Ask family. */
     function showCheck(approvedByFamily = false): void {
       const title = el("h2", "", t("pay.checkTitle"));
@@ -172,6 +209,7 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
         li.append(iconSpan("check", 20), el("span", "", t(item)));
         list.append(li);
       }
+      if (firstPayment) list.prepend(firstPaymentNote());
       const no = el("button", "btn primary", t("pay.no"));
       const yes = el("button", "btn secondary", amount ? t("pay.yesAmount", { amount }) : t("pay.yes"));
       // isTrusted is only true for a real tap or key press by the person,
@@ -192,6 +230,7 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
 
     const reasonList = () => {
       const list = el("ul", "checklist danger-list");
+      if (firstPayment) list.append(firstPaymentNote());
       for (const reason of reasons) {
         const li = el("li", "");
         li.append(iconSpan("alert", 20), el("span", "", reason));
@@ -219,7 +258,8 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       const what = t(pageTrust?.level === "danger" ? "pay.scamSite" : "pay.scamPage");
       const lead = t(familyReady ? "pay.blockedFamily" : "pay.blocked", { what, person: familyName });
       if (familyReady) buttons.append(askFamilyButton(false));
-      buttons.append(payAnywayLink());
+      if (!overLimit) buttons.append(payAnywayLink());
+      buttons.append(reportButton(app, site));
 
       dialog.className = "dialog blocked";
       dialog.replaceChildren(title, el("p", "", lead), amountBox(), reasonList(), buttons, privacyLine());
@@ -236,8 +276,10 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       const buttons = el("div", "dialog-buttons");
       buttons.append(no);
       if (familyReady) buttons.append(askFamilyButton(false));
-      buttons.append(payAnywayLink());
-      const lead = t(familyReady ? "pay.worryFamily" : "pay.worry", { person: familyName });
+      if (!overLimit) buttons.append(payAnywayLink());
+      buttons.append(reportButton(app, site));
+      const lead = overLimit && !familyReady ? t("safety.familyRequired")
+        : t(familyReady ? "pay.worryFamily" : "pay.worry", { person: familyName });
 
       dialog.className = "dialog";
       dialog.replaceChildren(title, el("p", "", lead), amountBox(), reasonList(), buttons, privacyLine());
@@ -257,7 +299,7 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       no.onclick = () => finish(false);
       const hold = holdButton(() => finish(true, "anyway"));
       const buttons = el("div", "dialog-buttons");
-      buttons.append(no, hold.button);
+      buttons.append(no, hold.button, reportButton(app, site));
 
       dialog.className = "dialog blocked";
       dialog.replaceChildren(title, lead, reasonList(), phone, amountBox(), buttons);
@@ -350,12 +392,15 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
           amount,
           ageDays: pageTrust?.domain_age_days ?? null,
         });
+        if (closed) return;
         polling = window.setInterval(async () => {
           const status = await askBackground<ApprovalStatus>({ type: "family:approval-status", approvalId: approval_id }).catch(
             () => "pending" as ApprovalStatus,
           );
+          if (closed) return;
           if (status === "approved") {
             window.clearInterval(polling);
+            familyApproved = true;
             showCheck(true);
           } else if (status === "blocked") {
             window.clearInterval(polling);
@@ -363,6 +408,7 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
           }
         }, POLL_EVERY_MS);
       } catch {
+        if (closed) return;
         dialog.replaceChildren(el("h2", "", t("pay.unreachable")), el("p", "", t("pay.unreachableHelp")), cancel);
         speak(`${t("pay.unreachable")}. ${t("pay.unreachableHelp")}`);
       }

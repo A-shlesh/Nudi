@@ -6,6 +6,7 @@ import type { FamilyState } from "../types";
 import { t } from "./i18n";
 import { askBackground } from "./messages";
 import { buildFold } from "./panelParts";
+import { buildSafetySuggestions, clearSafetyAnnouncements } from "./safetySuggestions";
 import { getSettings } from "./settings";
 import { el } from "./ui";
 import { speak } from "./voice";
@@ -14,6 +15,7 @@ const CHECK_EVERY_MS = 3000;
 const SHARED = [
   "family.sharedTask", "family.sharedScam", "family.sharedExtra", "family.sharedHelp", "family.sharedResult",
   "family.sharedQuestion",
+  "safety.shared",
 ] as const;
 
 function sharedList(): HTMLElement {
@@ -53,6 +55,7 @@ export function buildFamilySection(onChange: (state: FamilyState) => void): HTML
     if (state.status === "waiting" || state.status === "request") fold.open = true;
 
     if (state.status === "none") {
+      clearSafetyAnnouncements();
       const nameLabel = el("label", "ask-label", t("family.name"));
       const nameInput = el("input", "ask-input") as HTMLInputElement;
       nameInput.id = "nudi-elder-name";
@@ -98,7 +101,7 @@ export function buildFamilySection(onChange: (state: FamilyState) => void): HTML
       const status = t(state.sharingOn ? "family.connectedHelp" : "family.pausedHelp", {
         person: state.familyName ?? t("family.yours"),
       });
-      body.replaceChildren(el("p", "", status), toggle, sharedList(), disconnect);
+      body.replaceChildren(el("p", "", status), buildSafetySuggestions(() => { fold.open = true; }), toggle, sharedList(), disconnect);
     }
 
     lastStatus = state.status;

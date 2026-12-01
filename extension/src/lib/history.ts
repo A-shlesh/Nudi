@@ -24,6 +24,18 @@ const HISTORY_KEY = "nudiHistory";
 const MAX_ITEMS = 30;
 const DAY_MS = 24 * 3600 * 1000;
 
+// Separate per-site entries keep normal payments out of "What Nudi stopped".
+export async function hasApprovedPayment(site: string): Promise<boolean> {
+  const key = `nudiPaid:${site}`;
+  const stored = await chrome.storage.local.get(key);
+  if (stored[key]) return true;
+  return (await getHistory()).some((item) => item.site === site && item.what === "paid_anyway");
+}
+
+export async function rememberApprovedPayment(site: string): Promise<void> {
+  await chrome.storage.local.set({ [`nudiPaid:${site}`]: true });
+}
+
 export async function getHistory(): Promise<HistoryItem[]> {
   const stored = await chrome.storage.local.get(HISTORY_KEY);
   return (stored[HISTORY_KEY] as HistoryItem[] | undefined) ?? [];

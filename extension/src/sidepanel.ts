@@ -205,6 +205,9 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
       ? buildSiteCheck(trust.domain, trust.level, trust.domain_age_days, () => analyze({ quiet: true }))
       : null;
   body.append(buildVerdict(trust, result.warnings, result.decision, familyName, siteCheck));
+  const report = el("button", "link-btn", t("safety.report"));
+  report.onclick = () => void sendToPage({ type: "nudi:report" }).catch(() => {});
+  body.append(report);
   if (result.mode === "bedrock") body.append(el("p", "summary", result.summary)); // the mock summary adds nothing
 
   // 1. Choices
