@@ -5,6 +5,7 @@
 import type { PageElement, PageSnapshot } from "../types";
 import { BACKEND_URL } from "../config";
 import { isPrivateField, redactText } from "./sanitize";
+import { SKIP_IN_TEXT, nearbyText, pageHeadings, sectionOf } from "./pageContext";
 
 const MAX_ELEMENTS = 150;
 const MAX_LABEL_LENGTH = 200;
@@ -83,17 +84,6 @@ function kindOf(element: HTMLElement): PageElement["kind"] {
   return "button";
 }
 
-// Things we leave out of the page text:
-//   - anything the user can type into (privacy)
-//   - code and Nudi's own parts
-//   - adverts: an ad saying "You won a prize!" does not make the BILL page a scam
-const SKIP_IN_TEXT = [
-  "input", "textarea", "select", "[contenteditable]", "script", "style", "noscript",
-  "#nudi-root", "#nudi-confirm", "#nudi-spotlight",
-  ".ad", ".ads", ".advert", "[class*='advert']", "[class*='sponsor']", "[id^='ad-']", "[id*='google_ads']",
-  "ins.adsbygoogle", "iframe", "[aria-label*='advert' i]",
-].join(", ");
-
 /**
  * The visible page text, WITHOUT anything the user typed and without adverts.
  * We copy the page and delete those parts from the copy before reading it.
@@ -111,6 +101,7 @@ export function readPage(): PageSnapshot {
 
   const selector = "button, a[href], input, select, textarea, [role=button]";
   const elements: PageElement[] = [];
+  const headings = pageHeadings(); // read once, used to find each element's section
   let counter = 0;
 
   for (const node of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
@@ -129,7 +120,11 @@ export function readPage(): PageSnapshot {
 
     const id = `n${counter++}`;
     node.dataset.nudiId = id;
-    elements.push({ id, kind, label });
+    // Where it sits (heading or menu title) and the words around it, so links
+    // with the same words in different sections can be told apart.
+    const section = sectionOf(node, label, headings);
+    const nearby = nearbyText(node, label);
+    elements.push({ id, kind, label, section, nearby });
   }
 
   return {
