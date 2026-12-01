@@ -94,8 +94,14 @@ def build_message(changes, diff: str) -> str:
     model_prefix, description = ask_model(changes, diff, result.prefix) if ai.is_configured() else (None, None)
     prefix, reason = choose_prefix(result, changes, diff, model_prefix)
     description = description or describe(prefix, result.main_files, diff) or offline_description(changes)
-    subject = f"{prefix}: {description}"[:SUBJECT_LIMIT]
+    subject = fit(f"{prefix}: {description}")
     return subject + body(result.others, prefix) + note(prefix, reason)
+
+
+def fit(subject: str) -> str:
+    if len(subject) <= SUBJECT_LIMIT:
+        return subject
+    return subject[: SUBJECT_LIMIT + 1].rsplit(" ", 1)[0].rstrip(",;:-")
 
 
 def body(others: dict[str, list[str]], main: str) -> str:
