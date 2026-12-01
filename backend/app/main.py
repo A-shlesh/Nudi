@@ -26,6 +26,7 @@ from .privacy import redact, safe_url
 from .risk_rules import check_page, is_payment_label, rules_decision, stricter
 from .domain_trust import check_trust
 from .schemas import (
+    AskHistoryItem,
     AskRequest,
     AskResponse,
     ExplainRequest,
@@ -109,8 +110,8 @@ def simplify(page: PageSnapshot):
 @app.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest):
     _clean(request.page)
-    answer, mode, element_id, source = ai_features.answer(redact(request.question), request.page, request.language)
-    return AskResponse(answer=answer, mode=mode, element_id=element_id, source=source)
+    history = [AskHistoryItem(question=redact(h.question), answer=redact(h.answer)) for h in request.history]
+    return ai_features.answer(redact(request.question), request.page, request.language, history)
 
 
 @app.post("/explain", response_model=ExplainResponse)

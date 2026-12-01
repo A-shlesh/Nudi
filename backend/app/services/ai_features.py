@@ -4,7 +4,7 @@ available, uses Nudi's offline rules instead.
 
   simplify()       page -> short summary, up to 5 big choices, extra scam warnings,
                    and one structured decision: watch / ask_family / block
-  answer()         a question about the page -> a short plain answer
+  answer()         a question about the page -> a short plain answer, or a question back
   explain()        a confusing word or sentence -> a simple explanation
   weekly_digest()  Family Link numbers -> a warm weekly note for the family
 
@@ -21,11 +21,12 @@ import hashlib
 import json
 import re
 import time
+from collections.abc import Sequence
 
 from pydantic import BaseModel, Field, ValidationError
 
-from ..schemas import Action, Decision, PageSnapshot, PageWarning, SpeechLanguage
-from . import llm, mock_ai, mock_answers
+from ..schemas import Action, AskHistoryItem, AskResponse, Decision, PageSnapshot, PageWarning, SpeechLanguage
+from . import clarify, llm, mock_ai, mock_answers
 
 PLAIN_WORDS = "Use short sentences and words a 75-year-old would understand. Plain text, no markdown."
 
@@ -196,6 +197,9 @@ Rules:
 - element_id: only an id from the list, and only if the answer is about clicking or opening that element.
   If you are not sure which one, use null. Never guess.
 - source: copy the words exactly as they appear on the page.
+- You may also get her earlier questions on this website. Use them only to understand what she means now:
+  "Actually, I asked for a correction" changes what the earlier question was about.
+  The answer, element_id and source must still come from the current page, never from an earlier answer.
 - Never ask for an OTP, PIN, password or card number, and warn against sharing them.
 - {PLAIN_WORDS}"""
 
@@ -207,10 +211,6 @@ If it looks like a scam or a trick, say so clearly.
 _ANSWER_LANGUAGES = {
     "kn": ("Kannada", re.compile(r"[\u0c85-\u0cb9]")),
     "hi": ("Hindi", re.compile(r"[\u0904-\u0939]")),
-}
-_ANSWER_UNAVAILABLE = {
-    "kn": "ಈಗ ಕನ್ನಡದಲ್ಲಿ ಉತ್ತರಿಸಲು ಸಾಧ್ಯವಾಗುತ್ತಿಲ್ಲ. ದಯವಿಟ್ಟು ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-    "hi": "अभी हिंदी में जवाब उपलब्ध नहीं है। कृपया थोड़ी देर बाद फिर कोशिश करें।",
 }
 
 
@@ -249,16 +249,32 @@ def _checked_source(raw: object, page: PageSnapshot) -> str | None:
     return quote if _squash(quote) in page_words else None
 
 
-def _ask_fallback(question: str, page: PageSnapshot, language: SpeechLanguage) -> tuple[str, str, None, None]:
-    text = mock_answers.answer(question, page) if language == "en" else _ANSWER_UNAVAILABLE[language]
-    return text, "mock", None, None
+def _history_prompt(history: Sequence[AskHistoryItem]) -> str:
+    """Her earlier questions on this website, oldest first, or "" if there are none."""
+    if not history:
+        return ""
+    lines = "\n".join(f"Q: {h.question}\nA: {h.answer}" for h in history)
+    return f"Her earlier questions on this website (oldest first):\n{lines}\n\n"
 
 
-def answer(question: str, page: PageSnapshot, language: SpeechLanguage = "en") -> tuple[str, str, str | None, str | None]:
-    """Returns (answer, mode, element_id or None, source quote or None)."""
+def _ask_fallback(question: str, page: PageSnapshot, language: SpeechLanguage, earlier: str) -> AskResponse:
+    return AskResponse(answer=mock_answers.answer(question, page, earlier, language), mode="mock", decided_by="rules")
+
+
+def answer(
+    question: str, page: PageSnapshot, language: SpeechLanguage = "en", history: Sequence[AskHistoryItem] = ()
+) -> AskResponse:
+    """A short answer, maybe pointing at one element, or a clarifying question.
+    `history` is her earlier questions on this website, oldest first."""
+    if not mock_answers.is_warning_question(question):
+        pointed = clarify.answer(question, page, [h.question for h in reversed(history)], language)
+        if pointed:
+            return pointed
+    earlier = history[-1].question if history else ""
     # The parts of the page that match the question go FIRST, then the whole page
     # (up to 6000 characters), so an answer far down a long page is not missed.
-    matching = relevant_text(page.text, question)
+    # A follow-up like "Actually, a correction" also searches with the earlier question.
+    matching = relevant_text(page.text, question) or relevant_text(page.text, f"{earlier} {question}")
     prompt = _ask_prompt(page)
     if matching:
         prompt = f"Parts of the page that match the question:\n{matching}\n\n{prompt}"
@@ -267,20 +283,28 @@ def answer(question: str, page: PageSnapshot, language: SpeechLanguage = "en") -
     if target:
         system += f"\nAnswer in plain {target[0]}. Keep any button or link name exactly as shown on the page."
     try:
-        reply, mode = llm.generate(system, f"{prompt}\n\nQuestion: {question}", max_tokens=300, want_json=True)
+        user = f"{prompt}\n\n{_history_prompt(history)}Question: {question}"
+        reply, mode = llm.generate(system, user, max_tokens=300, want_json=True)
     except llm.NoAI:
-        return _ask_fallback(question, page, language)
+        return _ask_fallback(question, page, language, earlier)
 
     try:
         data = _parse_json(reply)
     except ValueError:
         if target and not target[1].search(reply):
-            return _ask_fallback(question, page, language)
-        return reply, mode, None, None  # a plain-text answer: still useful, just nothing to highlight
+            return _ask_fallback(question, page, language, earlier)
+        # A plain-text answer: still useful, just nothing to highlight.
+        return AskResponse(answer=reply.strip()[:600], mode=mode, decided_by="ai")
     text = data.get("answer") if isinstance(data, dict) else None
     if not isinstance(text, str) or not text.strip() or (target and not target[1].search(text)):
-        return _ask_fallback(question, page, language)
-    return text.strip()[:600], mode, _checked_element_id(data.get("element_id"), page), _checked_source(data.get("source"), page)
+        return _ask_fallback(question, page, language, earlier)
+    return AskResponse(
+        answer=text.strip()[:600],
+        mode=mode,
+        decided_by="ai",
+        element_id=_checked_element_id(data.get("element_id"), page),
+        source=_checked_source(data.get("source"), page),
+    )
 
 
 def explain(text: str, page_title: str) -> tuple[str, str]:

@@ -7,6 +7,7 @@ import pytest
 
 from app import config
 from app.services import llm
+from app.services.offline_text import TEXT
 
 
 @pytest.mark.parametrize(
@@ -56,7 +57,7 @@ def test_native_speech_and_ask_fall_back_without_cloud(client, language, script_
         "language": language, "question": "What is this page for?", "page": {"url": "https://example.com"},
     })
     assert result.json()["mode"] == "mock"
-    assert script_sample in result.json()["answer"]
+    assert result.json()["answer"] == TEXT[language]["not_sure"]
 
 
 def test_ask_requests_the_selected_language_and_keeps_page_labels(client, monkeypatch):
@@ -74,7 +75,7 @@ def test_ask_requests_the_selected_language_and_keeps_page_labels(client, monkey
 
     monkeypatch.setattr(llm, "generate", fake_generate)
     result = client.post("/ask", json={
-        "language": "kn", "question": "Where do I check my correction request?",
+        "language": "kn", "question": "Which link should I open?",
         "page": {"url": "https://example.com", "elements": [
             {"id": "new", "kind": "link", "label": "Bangalore Region", "section": "New/Existing RC Request Status"},
             {"id": "amend", "kind": "link", "label": "Bangalore Region", "section": "Amendment Requests Status"},
@@ -82,7 +83,7 @@ def test_ask_requests_the_selected_language_and_keeps_page_labels(client, monkey
     })
     assert result.json() == {
         "answer": "Amendment Requests Status ಅಡಿಯಲ್ಲಿ Bangalore Region ಆಯ್ಕೆ ಮಾಡಿ.",
-        "mode": "gemini", "element_id": "amend", "source": "Amendment Requests Status",
+        "mode": "gemini", "decided_by": "ai", "element_id": "amend", "source": "Amendment Requests Status", "clarify": None,
     }
 
 
@@ -97,4 +98,4 @@ def test_ask_falls_back_when_the_response_uses_the_wrong_script(client, monkeypa
         "language": "hi", "question": "What is this page for?", "page": {"url": "https://example.com"},
     })
     assert result.json()["mode"] == "mock"
-    assert "हिंदी" in result.json()["answer"]
+    assert result.json()["answer"] == TEXT["hi"]["not_sure"]

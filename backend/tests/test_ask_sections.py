@@ -18,7 +18,7 @@ AHARA = {
         {"id": "e2", "kind": "link", "label": "Bangalore Region", "section": "Amendment Requests Status"},
     ],
 }
-QUESTION = "Where do I check my new ration card request?"
+QUESTION = "Which link should I open?"  # names no section or region, so the AI decides
 
 
 @pytest.fixture
@@ -73,8 +73,10 @@ def test_ai_answer_returns_element_and_source(client, ai):
     assert body == {
         "answer": "Click Bangalore Region under New/Existing RC Request Status.",
         "mode": "gemini",
+        "decided_by": "ai",
         "element_id": "e1",
         "source": "New/Existing RC Request Status",
+        "clarify": None,
     }
 
 
