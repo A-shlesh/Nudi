@@ -50,7 +50,12 @@ async function handle(request: BackgroundRequest): Promise<unknown> {
     case "simplify":
       return postForJson("/simplify", request.page);
     case "ask":
-      return postForJson("/ask", { question: request.question, page: request.page, language: request.language });
+      return postForJson("/ask", {
+        question: request.question,
+        page: request.page,
+        language: request.language,
+        history: request.history ?? [],
+      });
     case "explain":
       return postForJson("/explain", { text: request.text, page_title: request.pageTitle });
     case "trust":

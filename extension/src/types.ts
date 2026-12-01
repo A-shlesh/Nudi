@@ -57,6 +57,14 @@ export interface SimplifyResponse {
 export interface AskResponse {
   answer: string;
   mode: AiMode;
+  element_id?: string | null; // the button or link the answer points at
+  source?: string | null; // a short quote from the page the answer is based on
+}
+
+/** An earlier question on the same website, sent so follow-ups make sense. */
+export interface AskHistoryItem {
+  question: string;
+  answer: string;
 }
 
 export interface ExplainResponse {
@@ -107,7 +115,7 @@ export type ApprovalStatus = "pending" | "approved" | "blocked";
 
 export type BackgroundRequest =
   | { type: "simplify"; page: PageSnapshot }
-  | { type: "ask"; question: string; page: PageSnapshot; language?: SpeechLanguage }
+  | { type: "ask"; question: string; page: PageSnapshot; language?: SpeechLanguage; history?: AskHistoryItem[] }
   | { type: "explain"; text: string; pageTitle: string }
   | { type: "trust"; request: TrustRequest }
   | { type: "speak"; text: string; language?: SpeechLanguage; voice?: VoiceChoice }
@@ -153,12 +161,13 @@ export interface PageReadResult {
   hasLogin: boolean;
   demoDomain: string | null;
   demoAgeDays: number | null;
+  cameFrom: string | null; // the website (origin only) whose link opened this page
 }
 
 /** Things the side panel can tell the page to do. */
 export type TabRequest =
   | { type: "nudi:read" }
   | { type: "nudi:run"; action: Action }
-  | { type: "nudi:show-me"; elementId: string; label: string }
+  | { type: "nudi:show-me"; elementId: string; label: string; section?: string }
   | { type: "nudi:fix"; index: number }
   | { type: "nudi:set-trust"; trust: TrustResult | null; decision: Decision | null };

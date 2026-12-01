@@ -1,22 +1,26 @@
 // What happens IN THE PAGE when the user taps a choice in the side panel.
 //   - text box     -> point at it and put the cursor there
 //   - payment      -> ask first (payment guard), then click
-//   - anything else -> click it
+//   - anything else -> click it (a link in a closed menu is opened and shown first)
 
 import type { Action } from "../types";
 import { closedMenusAround, toggleFor } from "./menus";
 import { sectionOf } from "./pageContext";
-import { findElement, isFormField, isVisible, visibleLabel } from "./pageReader";
+import { findElement, isFormField, isVisible, labelOf, readPage, visibleLabel } from "./pageReader";
 import { clickApproved, confirmPayment, looksLikePayment } from "./paymentGuard";
-import { spotlight } from "./spotlight";
+import { closeSpotlight, spotlight } from "./spotlight";
 import { speak } from "./voice";
 
 const MENU_OPEN_MS = 500; // folding menus take about this long to open
+const SHOW_BEFORE_CLICK_MS = 1500; // time to see where a hidden link was before it is clicked
+
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 export async function runAction(action: Action): Promise<void> {
-  const target = findElement(action.element_id);
+  // Choice labels are reworded ("Type your name"), so trust the id; match by label only if it is gone.
+  const target = findElement(action.element_id) ?? matchByLabel(action.label);
   if (!target) {
-    speak("Sorry, I cannot find that button on the page any more.");
+    speak(`Sorry, I cannot find "${action.label}" on the page any more.`);
     return;
   }
 
@@ -41,30 +45,65 @@ export async function runAction(action: Action): Promise<void> {
     return;
   }
 
+  // A link in a closed menu: open the menu and show it first, so she learns where it lives.
+  if (!isVisible(target)) {
+    if (!(await openMenusAround(target))) return tellWhere(target, action.label);
+    spotlight(target, `Opening "${action.label}"`);
+    await wait(SHOW_BEFORE_CLICK_MS);
+    closeSpotlight();
+  }
+
   // Not a payment: a plain click. The page-wide guard still checks it, as a backup.
   speak(`Okay. ${action.label}.`);
   target.click();
 }
 
-export function showMe(elementId: string, label: string): void {
-  const target = findElement(elementId);
-  if (!target) return;
-  const toggles = closedMenusAround(target).map(toggleFor);
-  if (toggles.length === 0) return pointAt(target, label);
-  // Open the menus by clicking their titles, like a person would, but only when
-  // every title is clear, and never one that looks like a payment.
-  const safe = toggles.every((toggle) => toggle && !looksLikePayment(visibleLabel(toggle)));
-  if (safe) toggles.forEach((toggle) => toggle?.click());
-  setTimeout(() => pointAt(target, label), safe ? MENU_OPEN_MS : 0);
-}
-
-/** Spotlight the element if it is on screen; otherwise say where to find it. */
-function pointAt(target: HTMLElement, label: string): void {
-  if (isVisible(target)) {
-    spotlight(target, `This is "${label}"`);
-    speak(`Here it is: ${label}`);
+export async function showMe(elementId: string, label: string, section?: string): Promise<void> {
+  const target = locate(elementId, label, section);
+  if (!target) {
+    speak(`Sorry, I cannot find "${label}" on this page now. The page may have changed.`);
     return;
   }
+  if (isVisible(target) || (await openMenusAround(target))) {
+    spotlight(target, `This is "${label}"`);
+    speak(`Here it is: ${label}`);
+  } else {
+    tellWhere(target, label);
+  }
+}
+
+/**
+ * For Show me, where the label comes from the page: the element with this id if it
+ * still has the same label; otherwise read the page again and match by label.
+ */
+function locate(elementId: string, label: string, section?: string): HTMLElement | null {
+  const target = findElement(elementId);
+  if (target && labelOf(target) === label) return target;
+  return matchByLabel(label, section);
+}
+
+/** Read the page again and find the element with this label (and section, when known). */
+function matchByLabel(label: string, section?: string): HTMLElement | null {
+  const match = readPage().elements.find((e) => e.label === label && (!section || e.section === section));
+  return match ? findElement(match.id) : null;
+}
+
+/**
+ * Open the closed menus around an element by clicking their titles, like a person
+ * would, but only when every title is clear and none looks like a payment.
+ * True if the element can be seen afterwards.
+ */
+async function openMenusAround(target: HTMLElement): Promise<boolean> {
+  const toggles = closedMenusAround(target).map(toggleFor);
+  if (toggles.length === 0) return isVisible(target);
+  if (!toggles.every((toggle) => toggle && !looksLikePayment(visibleLabel(toggle)))) return false;
+  toggles.forEach((toggle) => toggle?.click());
+  await wait(MENU_OPEN_MS);
+  return isVisible(target);
+}
+
+/** Say which menus to tap, when Nudi cannot open them itself. */
+function tellWhere(target: HTMLElement, label: string): void {
   const where = sectionOf(target, label).split(" › ").join(", then ");
   speak(where ? `"${label}" is in a closed menu. Tap ${where}, then ${label}.` : `Sorry, I cannot show "${label}" right now.`);
 }
