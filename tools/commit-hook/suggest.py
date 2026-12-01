@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path, PurePosixPath
 
@@ -49,8 +50,8 @@ def offline_description(changes) -> str:
         return f"{verb} {paths[0] if len(paths[0]) <= 40 else PurePosixPath(paths[0]).name}"
     if len(paths) == 2:
         return f"{verb} {PurePosixPath(paths[0]).name} and {PurePosixPath(paths[1]).name}"
-    folders = {str(PurePosixPath(path).parent) for path in paths}
-    where = f" in {folders.pop()}" if len(folders) == 1 and "." not in folders else ""
+    folder = os.path.commonpath([str(PurePosixPath(path).parent) for path in paths])
+    where = f" in {folder}" if folder not in ("", ".") else ""
     return f"{verb} {len(paths)} files{where}"
 
 

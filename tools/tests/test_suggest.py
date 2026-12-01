@@ -7,6 +7,7 @@ import pytest
 import suggest
 from shared import ai
 from shared.safe_files import is_safe, redact
+from staged import Change
 
 
 def git(repo, *args):
@@ -86,3 +87,8 @@ def test_private_and_binary_files_are_never_sent():
 def test_redacts_key_like_text():
     text = redact('GEMINI_API_KEY = "AIzaSyA1234567890abcdefghijklmnopqrstu"\nkey AKIAABCDEFGHIJKLMNOP')
     assert "AIza" not in text and "AKIA" not in text
+
+
+def test_offline_description_names_the_shared_folder():
+    changes = [Change("tools/shared/ai.py", "A"), Change("tools/commit-hook/suggest.py", "A"), Change("tools/x.py", "A")]
+    assert suggest.offline_description(changes) == "add 3 files in tools"
