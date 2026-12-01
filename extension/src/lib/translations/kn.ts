@@ -3,6 +3,18 @@
 import type { MessageKey } from "./en";
 
 export const kn = {
+  "confused.title": "ನನಗೆ ಗೊಂದಲವಾಗಿದೆ",
+  "confused.goal": "ನೀವು ಮಾಡಲು ಬಯಸಿದ್ದು: {goal}",
+  "confused.noGoal": "ಇಲ್ಲಿ ನೀವು ಏನು ಮಾಡಲು ಬಯಸುತ್ತೀರಿ ಎಂದು ಇನ್ನೂ ಹೇಳಿಲ್ಲ.",
+  "confused.page": "ನೀವು ಈಗಿರುವ ಪುಟ: {page}",
+  "confused.noPage": "ಈ ಪುಟಕ್ಕೆ ಶೀರ್ಷಿಕೆ ಇಲ್ಲ.",
+  "confused.next": "ಮುಂದೆ, ಈ ಪುಟದಲ್ಲಿ “{label}” ಅನ್ನು ಹುಡುಕಿ.",
+  "confused.askNext": "ಮುಂದೆ, ಪ್ರಶ್ನೆ ಕೇಳಿ ಎಂಬುದನ್ನು ತೆರೆದು ನೀವು ಏನನ್ನು ಹುಡುಕುತ್ತಿದ್ದೀರಿ ಎಂದು ಹೇಳಿ.",
+  "confused.stop": "ಸದ್ಯಕ್ಕೆ ಇಲ್ಲೇ ನಿಲ್ಲಿಸಿ. ಈ ಪುಟವನ್ನು ನಿಮ್ಮ ಜೊತೆ ಪರಿಶೀಲಿಸಲು ನೀವು ನಂಬುವವರನ್ನು ಕೇಳಿ.",
+  "confused.hear": "ಮತ್ತೆ ಕೇಳಿ",
+  "confused.back": "ಹಿಂದಕ್ಕೆ ಹೋಗಿ",
+  "confused.family": "ಕುಟುಂಬದವರನ್ನು ಕೇಳಿ",
+  "confused.noBack": "ಹಿಂದಕ್ಕೆ ಹೋಗಲು ಹಿಂದಿನ ಪುಟ ಇಲ್ಲ.",
   "common.cancel": "ರದ್ದುಮಾಡಿ",
   "common.close": "ಮುಚ್ಚಿ",
   "common.family": "ಕುಟುಂಬ",
