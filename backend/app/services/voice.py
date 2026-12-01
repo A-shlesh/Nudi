@@ -1,40 +1,38 @@
-"""
-Text-to-speech with ElevenLabs.
-
-If the ElevenLabs key or voice id is missing (MOCK mode), this returns None
-and the extension speaks with the browser's built-in speechSynthesis instead.
-"""
+"""Request speech audio or let the extension use its browser voice."""
 
 import logging
 
 import httpx
 
 from .. import config
-from ..schemas import SpeechLanguage, VoiceChoice
+from ..schemas import SpeechLanguage
 
 _URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
 _TIMEOUT = httpx.Timeout(5.0, connect=1.5)
-_NATIVE_TIMEOUT = httpx.Timeout(15.0, connect=1.5)
+_NATIVE_TIMEOUT = httpx.Timeout(7.0, connect=1.5)
 _LOGGER = logging.getLogger(__name__)
 
 # eleven_v4_turbo is fast and supports Indian languages such as Kannada and Hindi.
 _DEFAULT_MODEL = "eleven_v4_turbo"
 _NATIVE_VOICES = {
-    "kn": {"female": "rtcmOPBIMycbYDKGYA35", "male": "ZP395Tqu6ul3fSRx4wAj"},
-    "hi": {"female": "1qEiC6qsybMkmnNdVMbK", "male": "zT03pEAEi0VHKciJODfn"},
+    "kn": "rtcmOPBIMycbYDKGYA35",
+    "hi": "1qEiC6qsybMkmnNdVMbK",
 }
 
 
-def speak(text: str, language: SpeechLanguage = "en", voice: VoiceChoice = "female") -> bytes | None:
+def speak(text: str, language: SpeechLanguage = "en") -> bytes | None:
     """Return MP3 audio bytes, or None if we should use the browser voice."""
     if not config.USE_REAL_ELEVENLABS:
+        return None
+
+    if language == "en" and not config.ELEVENLABS_VOICE_ID:
         return None
 
     voice_id = config.ELEVENLABS_VOICE_ID
     body = {"text": text, "model_id": config.ELEVENLABS_MODEL_ID or _DEFAULT_MODEL}
     timeout = _TIMEOUT
     if language != "en":
-        voice_id = _NATIVE_VOICES[language][voice]
+        voice_id = _NATIVE_VOICES[language]
         body.update(model_id=_DEFAULT_MODEL, language_code=language)
         timeout = _NATIVE_TIMEOUT
 

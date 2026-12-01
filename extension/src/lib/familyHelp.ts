@@ -117,7 +117,10 @@ export function buildFamilyHelp(openSettings: () => void) {
   }
 
   function readReply(question: FamilyQuestion): void {
-    if (question.reply && !speakLocally(question.reply, question.language)) feedback.textContent = t("familyHelp.noVoice");
+    if (!question.reply) return;
+    void speakLocally(question.reply, question.language).then((spoken) => {
+      if (spoken === false) feedback.textContent = t("familyHelp.noVoice");
+    });
   }
 
   function renderInbox() {

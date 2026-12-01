@@ -9,8 +9,8 @@ function headers(token?: string): Record<string, string> {
   return result;
 }
 
-export async function postJson(path: string, body: unknown, token?: string): Promise<Response> {
-  return fetch(`${BACKEND_URL}${path}`, { method: "POST", headers: headers(token), body: JSON.stringify(body) });
+export async function postJson(path: string, body: unknown, token?: string, signal?: AbortSignal): Promise<Response> {
+  return fetch(`${BACKEND_URL}${path}`, { method: "POST", headers: headers(token), body: JSON.stringify(body), signal });
 }
 
 /** POST and read the JSON reply. Throws if the backend says no. */

@@ -1,13 +1,4 @@
-// Nudi's design system: all the CSS for the side panel, the "Open Nudi" tab,
-// the spotlight and the payment dialog.
-//
-// Accessibility choices (on purpose, not decoration):
-//   - Atkinson Hyperlegible font, made for people with low vision
-//   - text is 18px or bigger, and can be made 15% / 30% bigger
-//   - every text color has at least 7:1 contrast (WCAG AAA)
-//   - every button is at least 56px tall and looks pressable (bottom edge)
-//   - keyboard focus is a thick yellow highlight that is hard to miss
-//   - animations are switched off if the computer asks for less motion
+// Styles the panel and on-page overlays.
 
 import { FONT_FAMILY } from "./fonts";
 
@@ -37,9 +28,20 @@ export const STYLES = `
   .app * { box-sizing: border-box; font-family: inherit; }
 
   /* Every interactive thing gets the same, very visible focus style. */
-  .app button:focus-visible, .app input:focus-visible {
+  .app :is(button, input, select, summary, a):focus-visible {
     outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--focus);
   }
+
+  .panel :is(button, summary, a, select):active:not(:disabled) { filter: brightness(0.86); }
+  .panel .panel-box { position: relative; }
+  .panel details:not([open]) > .panel-close { display: none; }
+  .panel details[open] > summary { padding-inline-end: 64px; }
+  .panel .answer-quote.panel-box { min-height: 54px; }
+  .panel .panel-close { width: 44px; height: 44px; inset: 6px 6px auto auto; }
+  .panel details[open] > :not(summary, .panel-close) { animation: fade-up 0.18s ease both; }
+  .panel :is(.notice, .voice-question, .explain-card, .answer-quote).panel-box { padding-inline-end: 60px; }
+  .speech-settings[open] > summary { min-height: 54px; }
+  .shared-details[open] > summary { min-height: 54px; }
 
   /* ================= Side panel ================= */
   .panel {
@@ -66,8 +68,22 @@ export const STYLES = `
   .header-btn:hover { background: rgba(255, 255, 255, 0.12); border-color: #fff; }
   .header .header-btn:focus-visible { outline: 3px solid var(--focus); box-shadow: none; }
 
-  .body { flex: 1; overflow-y: auto; padding: 20px 20px 28px; }
+  .body { flex: 1; overflow-y: auto; padding: 20px 20px 28px; overflow-wrap: anywhere; }
   .body h2 { font-size: calc(21px * var(--scale)); font-weight: 700; margin: 30px 0 12px; line-height: 1.25; }
+  .confused { margin-bottom: 16px; }
+  .confused-trigger { width: 100%; }
+  .confused-dialog {
+    width: min(390px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
+    padding: 18px; border: 2px solid var(--brand); border-radius: 12px; color: var(--ink);
+    background: var(--paper); overflow-wrap: anywhere; animation: fade-up 0.2s ease both;
+  }
+  .confused-dialog::backdrop { background: rgb(26 26 26 / 48%); }
+  .body .confused-dialog h2 { margin: 0 48px 12px 0; }
+  .confused-recap p { margin: 0 0 12px; }
+  .confused-actions { display: grid; gap: 12px; }
+  .confused-actions button { min-width: 0; }
+  .confused-dialog > .muted { margin: 10px 0 0; }
+  .confused-dialog > .muted:empty { display: none; }
   .summary { margin: 18px 0 0; }
   .muted { color: var(--ink-2); }
 
@@ -128,6 +144,9 @@ export const STYLES = `
 
   /* ================= Big choices ================= */
   .choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .choices:has(+ .extra-choices[open]) { display: none; }
+  .extra-choice-controls { display: flex; flex-wrap: wrap; gap: 12px; }
+  .extra-choice-controls:empty { display: none; }
   .choice { animation: fade-up 0.3s ease both; }
   .choice-btn {
     width: 100%; min-height: 68px; display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 14px;
@@ -200,10 +219,10 @@ export const STYLES = `
   /* ================= Bottom controls ================= */
   .controls { flex: none; padding: 14px 20px 16px; background: var(--paper); border-top: 1px solid var(--line); display: grid; gap: 12px; }
   .controls-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .controls .btn { width: 100%; font-size: 17px; padding: 6px 12px; overflow-wrap: anywhere; }
+  .controls .btn { width: 100%; font-size: calc(17px * var(--scale)); padding: 6px 12px; overflow-wrap: anywhere; }
   .btn.listening { background: var(--danger); box-shadow: 0 4px 0 #6e0f12; color: #fff; border-color: var(--danger); }
   .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .speech-settings > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+  .speech-settings > summary { cursor: pointer; font-weight: 700; padding: 6px 0; min-height: 44px; }
   .speech-settings > .speech-settings-body { max-height: 34vh; overflow: auto; padding: 4px; }
   .speech-settings-body:not([hidden]) { display: grid; gap: 6px; }
   .speech-settings select, .speech-settings button {
@@ -313,6 +332,11 @@ export const STYLES = `
     flex: none; padding: 6px 10px; border-radius: 999px; font-size: 13px; font-weight: 700;
     background: rgba(255, 255, 255, 0.16); border: 2px solid rgba(255, 255, 255, 0.7);
   }
+  @media (max-width: 360px) {
+    .panel.docked .header:has(.share-badge) { flex-wrap: wrap; }
+    .panel.docked .header:has(.share-badge) .wordmark { flex-basis: calc(100% - 52px); }
+    .panel.docked .share-badge { max-width: calc(100% - 52px); margin-inline-start: 52px; overflow-wrap: anywhere; }
+  }
   .share-badge.on { background: #fff; color: var(--brand); border-color: #fff; }
 
   /* Website trust inside the verdict */
@@ -383,11 +407,16 @@ export const STYLES = `
 
   /* AI features */
   .ai-note { margin: 10px 0 0; font-size: 14px; color: var(--ink-2); }
-  .ai-tag {
-    display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 999px; vertical-align: 1px;
-    font-size: 12px; font-weight: 700; background: var(--brand-tint); color: var(--brand);
+  .decided-tag {
+    display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; vertical-align: 1px;
+    font-size: 12px; font-weight: 700; font-style: normal; background: var(--line); color: var(--ink-2);
   }
+  .decided-tag.ai { background: var(--brand-tint); color: var(--brand); }
+  .decided-tag.family { background: var(--warn-tint); color: var(--ink); }
   .answer-quote { margin: 6px 0 8px; padding-left: 10px; border-left: 3px solid var(--line-strong); color: var(--ink-2); font-style: italic; }
+  .clarify { position: relative; padding-right: 60px; }
+  .clarify .close-x { top: 0; right: 0; width: 44px; height: 44px; }
+  .clarify-question { margin: 0 0 12px; font-size: calc(19px * var(--scale)); font-weight: 700; }
   .site-memory { margin-top: 14px; }
   .site-goal { margin: 0 0 8px; font-weight: 700; }
   .site-questions { margin: 4px 0 6px; padding-left: 20px; display: grid; gap: 6px; }
@@ -400,8 +429,6 @@ export const STYLES = `
     margin-bottom: 16px; padding: 14px 16px; border-radius: 12px;
     background: var(--paper); border: 2px solid var(--brand); animation: fade-up 0.2s ease;
   }
-  .explain-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .explain-top .link-btn { min-height: 44px; }
   .explain-answer { font-size: calc(19px * var(--scale)); }
 
   /* What happens if you pay here (under the verdict) */
