@@ -258,7 +258,7 @@ def _history_prompt(history: Sequence[AskHistoryItem]) -> str:
 
 
 def _ask_fallback(question: str, page: PageSnapshot, language: SpeechLanguage, earlier: str) -> AskResponse:
-    return AskResponse(answer=mock_answers.answer(question, page, earlier, language), mode="mock")
+    return AskResponse(answer=mock_answers.answer(question, page, earlier, language), mode="mock", decided_by="rules")
 
 
 def answer(
@@ -292,13 +292,15 @@ def answer(
     except ValueError:
         if target and not target[1].search(reply):
             return _ask_fallback(question, page, language, earlier)
-        return AskResponse(answer=reply, mode=mode)  # plain text: still useful, just nothing to highlight
+        # A plain-text answer: still useful, just nothing to highlight.
+        return AskResponse(answer=reply, mode=mode, decided_by="ai")
     text = data.get("answer") if isinstance(data, dict) else None
     if not isinstance(text, str) or not text.strip() or (target and not target[1].search(text)):
         return _ask_fallback(question, page, language, earlier)
     return AskResponse(
         answer=text.strip()[:600],
         mode=mode,
+        decided_by="ai",
         element_id=_checked_element_id(data.get("element_id"), page),
         source=_checked_source(data.get("source"), page),
     )

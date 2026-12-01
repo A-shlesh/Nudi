@@ -137,7 +137,8 @@ def _heading_id(group: _Group, page: PageSnapshot) -> str:
 def _ask_back(question: str, choices: list[ClarifyChoice], language: SpeechLanguage) -> AskResponse:
     labels = [c.label for c in choices]
     spoken = f"{question} {', '.join(labels[:-1])} {_TEXT[language]['or']} {labels[-1]}?"
-    return AskResponse(answer=spoken, mode="mock", clarify=Clarify(question=question, choices=choices))
+    asked = Clarify(question=question, choices=choices)
+    return AskResponse(answer=spoken, mode="mock", decided_by="rules", clarify=asked)
 
 
 def answer(question: str, page: PageSnapshot, earlier: Sequence[str], language: SpeechLanguage) -> AskResponse | None:
@@ -155,7 +156,7 @@ def answer(question: str, page: PageSnapshot, earlier: Sequence[str], language: 
     element = group.elements[0] if len(group.elements) == 1 else _named(group.elements, texts)
     if element:
         reply = text["pick"].format(label=element.label, heading=group.heading)
-        return AskResponse(answer=reply, mode="mock", element_id=element.id, source=group.heading)
+        return AskResponse(answer=reply, mode="mock", decided_by="rules", element_id=element.id, source=group.heading)
     if len(group.elements) > MAX_CHOICES:
         return None
     choices = [ClarifyChoice(label=e.label, element_id=e.id) for e in group.elements]
