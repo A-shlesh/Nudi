@@ -17,6 +17,9 @@ class PageElement(BaseModel):
     id: str  # Nudi's own id, so the extension can find the element again
     kind: Literal["button", "link", "input", "select"]
     label: str = Field(max_length=200)
+    # Optional, so older extensions still work:
+    section: str = Field(default="", max_length=200)  # nearest heading above, e.g. "Amendment Requests Status"
+    nearby: str = Field(default="", max_length=300)  # short visible text around it, private data removed
 
 
 class PageSnapshot(BaseModel):
@@ -75,6 +78,8 @@ class AskRequest(BaseModel):
 class AskResponse(BaseModel):
     answer: str
     mode: AiMode
+    element_id: str | None = None  # the element the answer points at (to highlight), if any
+    source: str | None = None  # a short quote from the page that the answer is based on
 
 
 class ExplainRequest(BaseModel):

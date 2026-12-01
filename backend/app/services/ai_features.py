@@ -183,10 +183,20 @@ def simplify(page: PageSnapshot) -> tuple[str, list[Action], list[PageWarning], 
 # ---------------------------------------------------------------------------
 
 _ASK_SYSTEM = f"""You help elderly and low-tech users understand a web page.
-Answer the question in one or two short sentences, using ONLY the page information given.
-If the page does not say, answer that you cannot see it on this page.
-Never ask for an OTP, PIN, password or card number, and warn against sharing them.
-{PLAIN_WORDS}"""
+You get page elements like: [e12] link "Bangalore Region" (section: Amendment Requests Status)
+The same label can appear in different sections; the section tells them apart.
+Reply with ONLY a JSON object in this shape:
+{{"answer": "<one or two short sentences>",
+ "element_id": "<the id of the ONE element the user should click, e.g. e12, or null>",
+ "source": "<a short exact quote (under 15 words) from the page that your answer is based on, or null>"}}
+Rules:
+- Use ONLY the page information given. If the page does not say, answer that you cannot see it on this page,
+  with element_id and source null.
+- element_id: only an id from the list, and only if the answer is about clicking or opening that element.
+  If you are not sure which one, use null. Never guess.
+- source: copy the words exactly as they appear on the page.
+- Never ask for an OTP, PIN, password or card number, and warn against sharing them.
+- {PLAIN_WORDS}"""
 
 _EXPLAIN_SYSTEM = f"""You explain confusing words on websites to elderly users in India.
 Explain the given text in at most three short sentences: what it means, and if it matters for their money or safety.
@@ -194,17 +204,62 @@ If it looks like a scam or a trick, say so clearly.
 {PLAIN_WORDS}"""
 
 
-def answer(question: str, page: PageSnapshot) -> tuple[str, str]:
+def _ask_prompt(page: PageSnapshot, text_limit: int = 6000) -> str:
+    """Like _page_prompt, but each element also says which section of the page it is in."""
+    lines = []
+    for e in page.elements:
+        line = f'[{e.id}] {e.kind} "{e.label}"'
+        if e.section:
+            line += f" (section: {e.section})"
+        lines.append(line)
+    elements = "\n".join(lines)
+    return f"Title: {page.title}\nURL: {page.url}\n\nElements:\n{elements}\n\nPage text:\n{page.text[:text_limit]}"
+
+
+def _squash(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def _checked_element_id(raw: object, page: PageSnapshot) -> str | None:
+    """The element id only if it is really on the page. Never guessed."""
+    if not isinstance(raw, str):
+        return None
+    element_id = raw.strip().strip("[]").strip()
+    return element_id if element_id in {e.id for e in page.elements} else None
+
+
+def _checked_source(raw: object, page: PageSnapshot) -> str | None:
+    """The quote only if those words really are on the page (text, labels or sections)."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    quote = raw.strip().strip("\"'“”‘’").strip()[:200]
+    if not quote:
+        return None
+    page_words = _squash(" ".join([page.title, page.text] + [f"{e.label} {e.section} {e.nearby}" for e in page.elements]))
+    return quote if _squash(quote) in page_words else None
+
+
+def answer(question: str, page: PageSnapshot) -> tuple[str, str, str | None, str | None]:
+    """Returns (answer, mode, element_id or None, source quote or None)."""
     # The parts of the page that match the question go FIRST, then the whole page
     # (up to 6000 characters), so an answer far down a long page is not missed.
     matching = relevant_text(page.text, question)
-    prompt = _page_prompt(page, text_limit=6000)
+    prompt = _ask_prompt(page)
     if matching:
         prompt = f"Parts of the page that match the question:\n{matching}\n\n{prompt}"
     try:
-        return llm.generate(_ASK_SYSTEM, f"{prompt}\n\nQuestion: {question}", max_tokens=200)
+        reply, mode = llm.generate(_ASK_SYSTEM, f"{prompt}\n\nQuestion: {question}", max_tokens=300, want_json=True)
     except llm.NoAI:
-        return mock_answers.answer(question, page), "mock"
+        return mock_answers.answer(question, page), "mock", None, None
+
+    try:
+        data = _parse_json(reply)
+    except ValueError:
+        return reply, mode, None, None  # a plain-text answer: still useful, just nothing to highlight
+    text = data.get("answer") if isinstance(data, dict) else None
+    if not isinstance(text, str) or not text.strip():
+        return mock_answers.answer(question, page), "mock", None, None  # never show raw JSON to the user
+    return text.strip()[:600], mode, _checked_element_id(data.get("element_id"), page), _checked_source(data.get("source"), page)
 
 
 def explain(text: str, page_title: str) -> tuple[str, str]:
