@@ -14,12 +14,12 @@ from app.services.offline_text import TEXT
     "language,choice,voice_id",
     [
         ("kn", "female", "rtcmOPBIMycbYDKGYA35"),
-        ("kn", "male", "ZP395Tqu6ul3fSRx4wAj"),
+        ("kn", "male", "rtcmOPBIMycbYDKGYA35"),
         ("hi", "female", "1qEiC6qsybMkmnNdVMbK"),
-        ("hi", "male", "zT03pEAEi0VHKciJODfn"),
+        ("hi", "male", "1qEiC6qsybMkmnNdVMbK"),
     ],
 )
-def test_speak_uses_selected_voice(client, monkeypatch, language, choice, voice_id):
+def test_speak_uses_one_voice_per_language_even_for_legacy_clients(client, monkeypatch, language, choice, voice_id):
     def fake_post(url, *, json, **kwargs):
         assert url.endswith(f"/{voice_id}")
         assert json == {"text": "Sample", "language_code": language, "model_id": "eleven_v4_turbo"}

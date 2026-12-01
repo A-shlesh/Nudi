@@ -130,7 +130,7 @@ def trust(request: TrustRequest, http: Request):
 
 @app.post("/speak")
 def speak(request: SpeakRequest):
-    audio = voice.speak(redact(request.text), request.language, request.voice)
+    audio = voice.speak(redact(request.text), request.language)
     if audio is None:
         # 204 No Content tells the extension to use the browser's own voice.
         return Response(status_code=204)

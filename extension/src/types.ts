@@ -30,7 +30,6 @@ export interface PageWarning {
 /** Which AI answered. "ollama" runs on this computer; "mock" = Nudi's offline rules. */
 export type AiMode = "ollama" | "gemini" | "groq" | "bedrock" | "mock";
 export type SpeechLanguage = "en" | "kn" | "hi";
-export type NativeSpeechLanguage = Exclude<SpeechLanguage, "en">;
 export type VoiceChoice = "female" | "male";
 
 /**
