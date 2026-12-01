@@ -19,7 +19,9 @@ _MONTHS = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
 _DATE = rf"\b\d{{1,2}}\s{_MONTHS}\b|\b{_MONTHS}\s\d{{1,2}}\b"
 
 # The words that show what a question is about, in English, Kannada and Hindi.
-_SECRET = ["otp", "password", "pin", "cvv", "ಒಟಿಪಿ", "ಪಿನ್", "ಪಾಸ್‌ವರ್ಡ್", "ओटीपी", "पिन", "पासवर्ड"]
+# English secret words must be whole words: "pin" is not in "shopping".
+_SECRET_WORD = re.compile(r"\b(?:otp|password|pin|cvv)s?\b")
+_SECRET = ["ಒಟಿಪಿ", "ಪಿನ್", "ಪಾಸ್‌ವರ್ಡ್", "ओटीपी", "पिन", "पासवर्ड"]
 _SAFETY = ["safe", "scam", "fraud", "trust", "real", "fake", "ಸುರಕ್ಷಿತ", "ಮೋಸ", "ನಕಲಿ", "ಅಸಲಿ",
            "सुरक्षित", "धोखा", "फर्जी", "फ़र्ज़ी", "नकली", "असली"]
 _AMOUNT_WORDS = ["how much", "amount", "total", "cost", "price", "pay", "ಎಷ್ಟು", "ಮೊತ್ತ", "ಹಣ", "ಪಾವತಿ",
@@ -31,9 +33,14 @@ def _is_about(question: str, words: list[str]) -> bool:
     return any(word in question for word in words)
 
 
+def _is_secret(question: str) -> bool:
+    return bool(_SECRET_WORD.search(question)) or _is_about(question, _SECRET)
+
+
 def is_warning_question(question: str) -> bool:
     """True for questions about secrets or scams: they always get Nudi's warning first."""
-    return _is_about(question.lower(), _SECRET + _SAFETY)
+    q = question.lower()
+    return _is_secret(q) or _is_about(q, _SAFETY)
 
 
 def _answer_amount(text: str, language: SpeechLanguage) -> str:
@@ -68,7 +75,7 @@ def _topic_answer(question: str, page: PageSnapshot, language: SpeechLanguage) -
     q = question.lower()
     text = f"{page.title} {page.text}"
 
-    if _is_about(q, _SECRET):
+    if _is_secret(q):
         return say(language, "otp")
     if _is_about(q, _SAFETY):
         return _answer_safety(page, language)
