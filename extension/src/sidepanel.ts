@@ -6,7 +6,7 @@
 //   2. "What would you like to do?": big numbered choices + "Show me where it is"
 //   3. "Remove it for me" cards, if Nudi found a sneaky extra
 //   4. "Ask a question", "What Nudi stopped" and "Family": folded, tap to open
-//   5. Controls: Read aloud, Talk, text size, voice on/off
+//   5. Controls: Read aloud, Talk and Settings (text size, voice on/off, language)
 //
 // The panel never touches the page itself; it sends small messages to the
 // content script (content.ts), which does the work inside the page.
@@ -16,7 +16,8 @@
 
 import { createAskBox, type AskBox } from "./lib/askBox";
 import { buildConfused } from "./lib/confused";
-import { applyTextSize, buildControls } from "./lib/controls";
+import { buildControls } from "./lib/controls";
+import { applyTextSize } from "./lib/settingsBox";
 import { clearExplain, explainSlot, startExplain } from "./lib/explainCard";
 import { buildFamilyHelp } from "./lib/familyHelp";
 import { buildFamilySection } from "./lib/familyPanel";
@@ -37,7 +38,7 @@ import { STYLES } from "./lib/styles";
 import { el } from "./lib/ui";
 import { speak, speakAlways, stopSpeaking } from "./lib/voice";
 import { parseCommand } from "./lib/voiceCommands";
-import type { Action, FamilyState, PageElement, PageReadResult, SimplifyResponse, TabRequest, TrustResult } from "./types";
+import type { Action, FamilyState, PageElement, PageReadResult, PageSnapshot, SimplifyResponse, TabRequest, TrustResult } from "./types";
 
 // ---------- Set up the page ----------
 
@@ -151,7 +152,9 @@ function spokenText(result: SimplifyResponse, trust: TrustResult | null): string
 /** After a redraw for a new language, keep the language picker open and focused. */
 function reopenLanguagePicker(): void {
   const selector = app.querySelector<HTMLSelectElement>("#nudi-answer-language");
-  selector?.closest("details")?.setAttribute("open", "");
+  const settings = selector?.closest<HTMLElement>(".settings-box");
+  if (settings) settings.hidden = false;
+  app.querySelector(".settings-btn")?.setAttribute("aria-expanded", "true");
   selector?.focus({ preventScroll: true });
 }
 
@@ -235,7 +238,8 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
   );
 
   // 3. Questions (folded)
-  const askBox: AskBox = createAskBox(read.page, (element) => showOnPage(element));
+  const askBox: AskBox = createAskBox(read.page, (element) => showOnPage(element),
+    (question, previousQuestion) => sendToPage<PageSnapshot>({ type: "nudi:search", question, previousQuestion }));
   const askFold = buildFold(t("ask.heading"), false);
   askFold.body.append(askBox.element);
   body.append(askFold.fold);

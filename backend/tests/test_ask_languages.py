@@ -131,3 +131,38 @@ def test_kannada_correction_follow_up_asks_which_region_in_amendment(client):
     history = [{"question": "ಹೊಸ ಪಡಿತರ ಚೀಟಿ ಸ್ಥಿತಿ", "answer": "ನಿಮ್ಮದು ಯಾವುದು?"}]
     body = ask(client, "ಇಲ್ಲ, ನಾನು ತಿದ್ದುಪಡಿ ಅರ್ಜಿ ಹಾಕಿದ್ದೆ", "kn", AHARA, history)
     assert [c["element_id"] for c in body["clarify"]["choices"]] == ["n43", "n44", "n45"]
+
+
+@pytest.mark.parametrize("loses_section", [False, True])
+def test_search_translation_and_localized_answer_keep_the_page_target(client, monkeypatch, loses_section):
+    question = "ಕಂಪನಿ ಪಾಲಿಸಿ ಎಲ್ಲಿ?"
+    english = "Where are the company policies?"
+    translated = "Introduction ಅಡಿಯಲ್ಲಿ Company Policies ಮೇಲೆ ಕ್ಲಿಕ್ ಮಾಡಿ."
+    if loses_section:
+        translated = translated.replace("Introduction", "ಪರಿಚಯ")
+    page = {**BILL_PAGE, "elements": [
+        {"id": "n173", "kind": "link", "label": "Company Policies", "section": "Introduction"},
+    ]}
+    replies = iter([
+        (english, "gemini"),
+        (json.dumps({"answer": 'Click "Company Policies" under "Introduction".',
+                     "element_id": "n173", "source": "Company Policies"}), "gemini"),
+        (translated, "gemini"),
+    ])
+    calls = []
+
+    def generate(system, prompt, **kwargs):
+        calls.append(prompt)
+        return next(replies)
+
+    monkeypatch.setattr(llm, "generate", generate)
+    search = client.post("/ask/search-question", json={"question": question})
+    assert search.json() == {"text": english}
+    result = client.post("/ask", json={
+        "question": question, "english_question": english, "page": page, "language": "kn",
+    }).json()
+    assert english in calls[1] and question in calls[1]
+    assert "Introduction" in result["answer"] and "Company Policies" in result["answer"]
+    assert SCRIPT["kn"].search(result["answer"])
+    assert result["element_id"] == "n173"
+    assert result["source"] == "Company Policies"

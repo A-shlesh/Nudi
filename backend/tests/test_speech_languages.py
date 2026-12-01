@@ -50,6 +50,25 @@ def test_speak_keeps_the_existing_english_voice(client, monkeypatch):
     assert client.post("/speak", json={"text": "Sample"}).status_code == 204
 
 
+def test_transcribe_uses_scribe_with_the_selected_language(client, monkeypatch):
+    def fake_post(url, *, files, data, **kwargs):
+        assert url.endswith("/v1/speech-to-text")
+        assert files["file"] == ("speech.webm", b"recording", "audio/webm")
+        assert data["model_id"] == "scribe_v2"
+        assert data["language_code"] == "kn"
+        return httpx.Response(200, json={"text": "ಕಂಪನಿ ಪಾಲಿಸಿ ಎಲ್ಲಿ?"},
+                              request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(config, "USE_REAL_ELEVENLABS", True)
+    monkeypatch.setattr(httpx, "post", fake_post)
+    result = client.post("/transcribe?language=kn", content=b"recording", headers={"content-type": "audio/webm"})
+    assert result.json() == {"text": "ಕಂಪನಿ ಪಾಲಿಸಿ ಎಲ್ಲಿ?"}
+
+
+def test_transcribe_without_elevenlabs_allows_browser_fallback(client):
+    assert client.post("/transcribe", content=b"recording", headers={"content-type": "audio/webm"}).status_code == 204
+
+
 @pytest.mark.parametrize("language,script_sample", [("kn", "ಕನ್ನಡ"), ("hi", "हिंदी")])
 def test_native_speech_and_ask_fall_back_without_cloud(client, language, script_sample):
     assert client.post("/speak", json={"text": script_sample, "language": language}).status_code == 204

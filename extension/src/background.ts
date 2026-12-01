@@ -52,10 +52,24 @@ async function handle(request: BackgroundRequest): Promise<unknown> {
     case "ask":
       return postForJson("/ask", {
         question: request.question,
+        english_question: request.englishQuestion ?? "",
         page: request.page,
         language: request.language,
         history: request.history ?? [],
       });
+    case "search-question": {
+      const response = await postJson("/ask/search-question", { question: request.question }, undefined, AbortSignal.timeout(8000));
+      return response.ok ? response.json() : null;
+    }
+    case "transcribe": {
+      const audio = await (await fetch(request.audioUrl)).blob();
+      const response = await fetch(`${BACKEND_URL}/transcribe?language=${encodeURIComponent(request.language)}`, {
+        method: "POST",
+        body: audio,
+        signal: AbortSignal.timeout(12000),
+      });
+      return response.ok && response.status !== 204 ? response.json() : null;
+    }
     case "explain":
       return postForJson("/explain", { text: request.text, page_title: request.pageTitle, language: request.language });
     case "trust":

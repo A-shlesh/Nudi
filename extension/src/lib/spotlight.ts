@@ -4,6 +4,7 @@
 
 import { t } from "./i18n";
 import { createOverlayHost, el, iconButton } from "./ui";
+import { stopAllSpeaking } from "./voice";
 
 const HOST_ID = "nudi-spotlight";
 const PADDING = 8; // space between the element and the ring
@@ -13,6 +14,11 @@ const AUTO_CLOSE_MS = 10000;
 
 export function closeSpotlight(): void {
   document.getElementById(HOST_ID)?.remove();
+}
+
+export function dismissSpotlight(): void {
+  stopAllSpeaking();
+  closeSpotlight();
 }
 
 export function isSpotlightOpen(): boolean {
@@ -39,7 +45,9 @@ function draw(target: HTMLElement, message: string): void {
 
   // Full-screen layer: catches the tap that closes the spotlight.
   const layer = el("div", "spot-layer");
-  layer.onclick = closeSpotlight;
+  layer.onclick = (event) => {
+    if (event.target === layer || event.target === ring) dismissSpotlight();
+  };
 
   const ring = el("div", "spot");
   ring.style.left = `${box.left - PADDING}px`;
@@ -51,6 +59,8 @@ function draw(target: HTMLElement, message: string): void {
   tip.setAttribute("role", "status");
   const gotIt = el("button", "btn primary", t("show.gotIt"));
   const close = iconButton("close-x", "close", "", t("common.close"));
+  gotIt.onclick = dismissSpotlight;
+  close.onclick = dismissSpotlight;
   tip.append(close, el("div", "tip-title", message), gotIt);
   // Put the note below the element if there is room, otherwise above it.
   const roomBelow = window.innerHeight - box.bottom > TIP_HEIGHT + 24;

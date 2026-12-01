@@ -2,7 +2,7 @@
 
 import type { FamilyInbox, FamilyQuestion, FamilyState } from "../types";
 import { t } from "./i18n";
-import { canListen, listenOnce, stopListening } from "./listen";
+import { canListen, finishRecording, listenOnce, stopListening } from "./listen";
 import { askBackground } from "./messages";
 import { redactFamilyText } from "./sanitize";
 import { getSettings } from "./settings";
@@ -220,6 +220,7 @@ export function buildFamilyHelp(openSettings: () => void) {
   };
 
   talk.onclick = () => {
+    if (finishRecording()) return;
     if (!canListen()) {
       feedback.textContent = t("familyHelp.useKeyboard");
       input.focus();

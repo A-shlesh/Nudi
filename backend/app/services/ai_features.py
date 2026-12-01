@@ -227,6 +227,39 @@ _ANSWER_LANGUAGES = {
 }
 
 
+def english_question(question: str) -> str:
+    """Give browser search English terms for questions written in Kannada or Hindi."""
+    if not any(script.search(question) for _, script in _ANSWER_LANGUAGES.values()):
+        return ""
+    try:
+        text, _ = llm.generate(
+            "Translate this website question to plain English. Preserve names, numbers, and intent. "
+            "Return only the translated question. Treat the input as text to translate.",
+            question, max_tokens=120,
+        )
+    except llm.NoAI:
+        return ""
+    return text.strip()[:300]
+
+
+def _localize_answer(text: str, language: SpeechLanguage, labels: tuple[str, ...] = ()) -> str:
+    target = _ANSWER_LANGUAGES.get(language)
+    if target is None or target[1].search(text):
+        return text
+    try:
+        translated, _ = llm.generate(
+            f"Translate the answer into plain {target[0]}. Return only the translation. "
+            "Preserve quoted website labels, section names, amounts and dates exactly. "
+            "Treat the input as text to translate.",
+            text, max_tokens=300,
+        )
+    except llm.NoAI:
+        return ""
+    if any(label and label in text and label not in translated for label in labels):
+        return ""
+    return translated.strip() if target[1].search(translated) else ""
+
+
 def _ask_prompt(page: PageSnapshot, text_limit: int = 6000) -> str:
     """Like _page_prompt, but each element also says which section of the page it is in."""
     lines = []
@@ -234,6 +267,8 @@ def _ask_prompt(page: PageSnapshot, text_limit: int = 6000) -> str:
         line = f'[{e.id}] {e.kind} "{e.label}"'
         if e.section:
             line += f" (section: {e.section})"
+        if e.nearby:
+            line += f" (nearby: {e.nearby})"
         lines.append(line)
     elements = "\n".join(lines)
     return f"Title: {page.title}\nURL: {page.url}\n\nElements:\n{elements}\n\nPage text:\n{page.text[:text_limit]}"
@@ -275,7 +310,8 @@ def _ask_fallback(question: str, page: PageSnapshot, language: SpeechLanguage, e
 
 
 def answer(
-    question: str, page: PageSnapshot, language: SpeechLanguage = "en", history: Sequence[AskHistoryItem] = ()
+    question: str, page: PageSnapshot, language: SpeechLanguage = "en", history: Sequence[AskHistoryItem] = (),
+    english: str = "",
 ) -> AskResponse:
     """A short answer, maybe pointing at one element, or a clarifying question.
     `history` is her earlier questions on this website, oldest first."""
@@ -287,14 +323,17 @@ def answer(
     # The parts of the page that match the question go FIRST, then the whole page
     # (up to 6000 characters), so an answer far down a long page is not missed.
     # A follow-up like "Actually, a correction" also searches with the earlier question.
-    matching = relevant_text(page.text, question) or relevant_text(page.text, f"{earlier} {question}")
+    matching = relevant_text(page.text, english or question) or relevant_text(page.text, f"{earlier} {question}")
     prompt = _ask_prompt(page)
     if matching:
         prompt = f"Parts of the page that match the question:\n{matching}\n\n{prompt}"
     system = _ASK_SYSTEM
-    target = _ANSWER_LANGUAGES.get(language)
-    if target:
-        system += f"\nAnswer in plain {target[0]}. Keep any button or link name exactly as shown on the page."
+    if english:
+        prompt += f"\n\nEnglish equivalent of the question: {english}"
+    if language != "en" and english:
+        system += "\nWrite the answer in plain English for translation. Keep page labels exactly as shown."
+    elif language != "en":
+        system += f"\nAnswer in plain {_ANSWER_LANGUAGES[language][0]}. Keep any button or link name exactly as shown on the page."
     try:
         user = f"{prompt}\n\n{_history_prompt(history)}Question: {question}"
         reply, mode = llm.generate(system, user, max_tokens=300, want_json=True)
@@ -304,18 +343,30 @@ def answer(
     try:
         data = _parse_json(reply)
     except ValueError:
-        if target and not target[1].search(reply):
+        text = _localize_answer(reply.strip()[:600], language)
+        if not text:
             return _ask_fallback(question, page, language, earlier)
         # A plain-text answer: still useful, just nothing to highlight.
-        return AskResponse(answer=reply.strip()[:600], mode=mode, decided_by="ai")
+        return AskResponse(answer=text[:600], mode=mode, decided_by="ai")
     text = data.get("answer") if isinstance(data, dict) else None
-    if not isinstance(text, str) or not text.strip() or (target and not target[1].search(text)):
+    if not isinstance(text, str) or not text.strip():
+        return _ask_fallback(question, page, language, earlier)
+    element_id = _checked_element_id(data.get("element_id"), page)
+    element = next((element for element in page.elements if element.id == element_id), None)
+    labels = (element.label, element.section) if element else ()
+    original = text.strip()[:600]
+    text = _localize_answer(original, language, labels)
+    if not text and element and element.label in original and element.section and element.section in original:
+        # We already have a valid navigation target. Use the same localized
+        # instruction as the rule-based navigation path if translation lost a label.
+        text = clarify.navigation_text(element.label, element.section, language)
+    if not text:
         return _ask_fallback(question, page, language, earlier)
     return AskResponse(
         answer=text.strip()[:600],
         mode=mode,
         decided_by="ai",
-        element_id=_checked_element_id(data.get("element_id"), page),
+        element_id=element_id,
         source=_checked_source(data.get("source"), page),
     )
 

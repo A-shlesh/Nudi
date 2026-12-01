@@ -13,7 +13,7 @@ import { findFixes } from "./lib/fixes";
 import { pageHasLogin, readDemoDomain, readPage } from "./lib/pageReader";
 import { amountToNumber, findAmount, installPageGuard, looksLikePayment, setPageTrust } from "./lib/paymentGuard";
 import { loadSettings } from "./lib/settings";
-import { closeSpotlight, isSpotlightOpen } from "./lib/spotlight";
+import { dismissSpotlight, isSpotlightOpen } from "./lib/spotlight";
 import type { PageReadResult, PageSnapshot, TabRequest } from "./types";
 
 // This file may be injected twice (for example after the extension reloads); set up once.
@@ -29,7 +29,7 @@ if (!nudiWindow.nudiReady) {
 
   // Escape closes the "Show me" spotlight. (The payment question handles its own Escape.)
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && isSpotlightOpen()) closeSpotlight();
+    if (event.key === "Escape" && isSpotlightOpen()) dismissSpotlight();
   });
 
   let fixes = findFixes();
@@ -52,6 +52,9 @@ if (!nudiWindow.nudiReady) {
           sendResponse(result);
         });
         return true; // the reply comes later (after waiting for the page)
+      case "nudi:search":
+        sendResponse(readPage(request.question, request.previousQuestion));
+        break;
       case "nudi:run":
         runAction(request.action);
         sendResponse(true);

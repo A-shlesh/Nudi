@@ -40,7 +40,6 @@ export const STYLES = `
   .panel .panel-close { width: 44px; height: 44px; inset: 6px 6px auto auto; }
   .panel details[open] > :not(summary, .panel-close) { animation: fade-up 0.18s ease both; }
   .panel :is(.notice, .voice-question, .explain-card, .answer-quote).panel-box { padding-inline-end: 60px; }
-  .speech-settings[open] > summary { min-height: 54px; }
   .shared-details[open] > summary { min-height: 54px; }
 
   /* ================= Side panel ================= */
@@ -217,19 +216,22 @@ export const STYLES = `
   .answer-who { font-size: 14px; font-weight: 700; color: var(--brand); text-transform: none; margin-bottom: 2px; }
 
   /* ================= Bottom controls ================= */
-  .controls { flex: none; padding: 14px 20px 16px; background: var(--paper); border-top: 1px solid var(--line); display: grid; gap: 12px; }
-  .controls-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .controls .btn { width: 100%; font-size: calc(17px * var(--scale)); padding: 6px 12px; overflow-wrap: anywhere; }
+  .controls { flex: none; padding: 10px 16px 12px; background: var(--paper); border-top: 1px solid var(--line); display: grid; gap: 10px; }
+  .controls-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+  .controls .btn { width: 100%; min-height: 46px; font-size: calc(16px * var(--scale)); padding: 4px 10px; overflow-wrap: anywhere; box-shadow: 0 3px 0 var(--brand-dark); }
+  .controls .btn.secondary { box-shadow: 0 3px 0 var(--ink); }
+  .controls .settings-btn { width: 50px; padding: 0; }
+  .settings-btn[aria-expanded="true"] { background: var(--canvas); }
   .btn.listening { background: var(--danger); box-shadow: 0 4px 0 #6e0f12; color: #fff; border-color: var(--danger); }
   .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .speech-settings > summary { cursor: pointer; font-weight: 700; padding: 6px 0; min-height: 44px; }
-  .speech-settings > .speech-settings-body { max-height: 34vh; overflow: auto; padding: 4px; }
-  .speech-settings-body:not([hidden]) { display: grid; gap: 6px; }
-  .speech-settings select, .speech-settings button {
+  .settings-box { position: relative; display: grid; gap: 12px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 10px; animation: fade-up 0.18s ease both; }
+  .settings-box[hidden] { display: none; }
+  .settings-title { margin: 0; padding-inline-end: 52px; font-size: calc(18px * var(--scale)); }
+  .language-field { display: grid; gap: 6px; }
+  .language-field select {
     min-height: 48px; width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px;
     background: var(--paper); color: inherit; font: inherit;
   }
-  .speech-settings button { cursor: pointer; }
   .speech-sample { margin: 0; }
   .speech-sample:empty { display: none; }
   .setting-label { font-size: 15px; font-weight: 700; color: var(--ink-2); margin-right: 8px; }

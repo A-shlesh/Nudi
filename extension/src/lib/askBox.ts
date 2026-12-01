@@ -30,7 +30,11 @@ export interface AskBox {
 /** Highlights a button or link on the page (the side panel sends it to the page). */
 export type PointAt = (element: PageElement) => void;
 
-export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
+export function createAskBox(
+  page: PageSnapshot,
+  pointAt: PointAt,
+  searchPage: (question: string, previousQuestion: string) => Promise<PageSnapshot>,
+): AskBox {
   const wrapper = el("div", "");
   const chips = el("div", "chips");
 
@@ -51,6 +55,8 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
   answer.setAttribute("role", "status");
   answer.hidden = true;
   let openQuestion: Clarify | null = null;
+  let askedElements = page.elements;
+  let askTurn = 0;
 
   // What she asked earlier on this website, newest first, with a way to forget it.
   const earlier = el("div", "site-memory");
@@ -107,7 +113,7 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
   /** Preview the chosen link on the page, then ask with its label; the backend uses the history to go on. */
   function pick(choice: ClarifyChoice): void {
     openQuestion = null;
-    const target = page.elements.find((e) => e.id === choice.element_id);
+    const target = askedElements.find((e) => e.id === choice.element_id);
     if (target) pointAt(target);
     ask(choice.label);
   }
@@ -119,25 +125,42 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
   }
 
   async function ask(question: string): Promise<void> {
-    const clean = redactText(question.trim());
+    const clean = redactText(question.trim()).slice(0, 300);
     if (!clean) return;
+    const turn = ++askTurn;
     const language = getSettings().language;
     input.value = clean;
     openQuestion = null;
     showAnswer(t("common.wait"), language);
     try {
       const history = memory ? historyOf(memory) : [];
-      const result = await askBackground<AskResponse>({ type: "ask", question: clean, page, language, history });
-      const target = page.elements.find((e) => e.id === result.element_id);
-      if (wrapper.isConnected && getSettings().language === language) {
+      let englishQuestion = "";
+      if (/[\p{Script=Kannada}\p{Script=Devanagari}]/u.test(clean)) {
+        const translation = await askBackground<{ text: string }>({ type: "search-question", question: clean }).catch(() => null);
+        englishQuestion = translation?.text ?? "";
+      }
+      if (turn !== askTurn || !wrapper.isConnected) return;
+      const matchedPage = await searchPage(`${clean} ${englishQuestion}`, history[history.length - 1]?.question ?? "")
+        .catch(() => page);
+      const currentPage = matchedPage ?? page;
+      if (turn !== askTurn || !wrapper.isConnected) return;
+      if (currentPage.url !== page.url) return showAnswer(t("ask.unavailable"));
+      const result = await askBackground<AskResponse>({
+        type: "ask", question: clean, englishQuestion, page: currentPage, language, history,
+      });
+      if (turn !== askTurn) return;
+      const target = currentPage.elements.find((e) => e.id === result.element_id);
+      if (wrapper.isConnected) {
+        askedElements = currentPage.elements;
         if (result.clarify) showClarify(result.clarify, result);
         else showAnswer(result.answer, language, result);
-        speak(result.answer, language); // the answer also reads out the choices
+        // The answer also reads out the choices; not if she switched language meanwhile.
+        if (getSettings().language === language) speak(result.answer, language);
         if (target) pointAt(target);
       }
       showMemory(await rememberQuestion(page.url, { question: clean, answer: result.answer, elementId: target?.id ?? null, language }));
     } catch {
-      showAnswer(t("ask.unavailable"));
+      if (turn === askTurn) showAnswer(t("ask.unavailable"));
     }
   }
 

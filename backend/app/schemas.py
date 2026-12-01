@@ -86,8 +86,13 @@ class AskRequest(BaseModel):
     question: str = Field(max_length=300)
     page: PageSnapshot
     language: SpeechLanguage = "en"
+    english_question: str = Field(default="", max_length=300)
     # Optional: the last 5 questions on this website, oldest first, so follow-ups make sense.
     history: list[AskHistoryItem] = Field(default_factory=list, max_length=5)
+
+
+class SearchQuestion(BaseModel):
+    question: str = Field(max_length=300)
 
 
 class ClarifyChoice(BaseModel):

@@ -67,6 +67,10 @@ class _Group:
     elements: list[PageElement]
 
 
+def navigation_text(label: str, heading: str, language: SpeechLanguage) -> str:
+    return _TEXT[language]["pick"].format(label=label, heading=heading)
+
+
 def _stem(word: str) -> str:
     for ending in ("ing", "ed", "s"):
         if word.endswith(ending) and len(word) > 4 and len(word) - len(ending) >= 3:  # "news" stays
@@ -168,7 +172,7 @@ def answer(question: str, page: PageSnapshot, earlier: Sequence[str], language: 
     group = found[0]
     element = group.elements[0] if len(group.elements) == 1 else _named(group.elements, texts)
     if element:
-        reply = text["pick"].format(label=element.label, heading=group.heading)
+        reply = navigation_text(element.label, group.heading, language)
         return AskResponse(answer=reply, mode="mock", decided_by="rules", element_id=element.id, source=group.heading)
     if len(group.elements) > MAX_CHOICES:
         return None

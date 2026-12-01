@@ -52,3 +52,24 @@ def speak(text: str, language: SpeechLanguage = "en") -> bytes | None:
     except httpx.HTTPError as error:
         _LOGGER.warning("ElevenLabs request failed (%s). Using browser voice.", type(error).__name__)
     return None
+
+
+def transcribe(audio: bytes, media_type: str, language: SpeechLanguage) -> str | None:
+    """Transcribe a short recording without persisting it in Nudi."""
+    if not config.USE_REAL_ELEVENLABS:
+        return None
+    extension = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "mp4"}[media_type]
+    try:
+        response = httpx.post(
+            "https://api.elevenlabs.io/v1/speech-to-text",
+            headers={"xi-api-key": config.ELEVENLABS_API_KEY},
+            files={"file": (f"speech.{extension}", audio, media_type)},
+            data={"model_id": "scribe_v2", "language_code": language, "tag_audio_events": "false"},
+            timeout=httpx.Timeout(10.0, connect=2.0),
+        )
+        response.raise_for_status()
+        text = response.json().get("text")
+        return text.strip() if isinstance(text, str) else None
+    except (httpx.HTTPError, ValueError, AttributeError) as error:
+        _LOGGER.warning("ElevenLabs transcription failed (%s).", type(error).__name__)
+        return None

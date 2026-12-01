@@ -9,8 +9,18 @@ import { SKIP_IN_TEXT, nearbyText, sectionOf } from "./pageContext";
 import { closedMenusAround } from "./menus";
 
 const MAX_ELEMENTS = 150;
+const MAX_ASK_MATCHES = 40;
 const MAX_LABEL_LENGTH = 200;
 const MAX_TEXT_LENGTH = 15000; // long pages (e.g. a "Contact us" at the bottom); the AI sees only the parts it needs
+const STOP_WORDS = new Set(["the", "and", "for", "where", "this", "page", "can", "find"]);
+// Common words typed in Kannada or Hindi, matched to the page's English labels when offline.
+const LOCAL_WORDS: [RegExp, string][] = [
+  [/ಕಂಪನಿ|कंपनी|कम्पनी/gu, "company"],
+  [/ಪಾಲಿಸಿ|ನೀತಿ|पॉलिसी|नीति/gu, "policy"],
+];
+
+const controlIds = new WeakMap<HTMLElement, string>();
+let nextControlId = 0;
 
 /** True if the user can actually see the element. */
 export function isVisible(element: HTMLElement): boolean {
@@ -105,6 +115,7 @@ interface Found {
 
 /** One button, link or safe form field, or null if Nudi should leave it out. */
 function readControl(node: HTMLElement): Found | null {
+  if (node.isContentEditable) return null;
   // Hidden things are skipped (also <input type="hidden">), except links and
   // buttons inside a closed folding menu: "Show me" can open the menu.
   const hidden = !isVisible(node);
@@ -121,8 +132,15 @@ function readControl(node: HTMLElement): Found | null {
   return label ? { node, kind, label, hidden } : null;
 }
 
-export function readPage(): PageSnapshot {
-  // Remove ids from an earlier run (or planted by the page) so every id is unique.
+function searchWords(text: string): Set<string> {
+  const expanded = LOCAL_WORDS.reduce((words, [pattern, english]) => words.replace(pattern, `$& ${english} `), text.toLowerCase());
+  return new Set((expanded.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [])
+    .filter((word) => word.length > 2 && !STOP_WORDS.has(word))
+    .map((word) => word.replace(/(?:policies|policy)$/u, "policy")));
+}
+
+export function readPage(question = "", previousQuestion = ""): PageSnapshot {
+  // Clear page-provided ids and restore our own stable ids for the controls we read.
   document.querySelectorAll("[data-nudi-id]").forEach((node) => node.removeAttribute("data-nudi-id"));
 
   const selector = "button, a[href], input, select, textarea, [role=button]";
@@ -130,15 +148,36 @@ export function readPage(): PageSnapshot {
     .map(readControl)
     .filter((item): item is Found => item !== null);
   // Visible ones get the places first, then links in closed menus; page order is kept.
-  const kept = new Set([...found.filter((item) => !item.hidden), ...found.filter((item) => item.hidden)].slice(0, MAX_ELEMENTS));
+  const ordered = [...found.filter((item) => !item.hidden), ...found.filter((item) => item.hidden)];
+  const words = searchWords(question);
+  const earlierWords = searchWords(previousQuestion);
+  const ranked = words.size ? ordered.map((item) => {
+    const section = sectionOf(item.node, item.label);
+    const nearby = nearbyText(item.node, item.label);
+    const labelWords = searchWords(item.label);
+    const sectionWords = searchWords(section);
+    const nearbyWords = searchWords(nearby);
+    const weight = (word: string) => Number(labelWords.has(word)) * 5
+      + Number(sectionWords.has(word)) * 3 + Number(nearbyWords.has(word));
+    const score = [...words].reduce((total, word) => total + weight(word), 0);
+    const context = [...earlierWords].reduce((total, word) => total + weight(word), 0);
+    return { item, score, context };
+  }).sort((a, b) => b.score - a.score || b.context - a.context) : [];
+  const matches = ranked.filter(({ score, context }) => score > 0 || context > 0);
+  const selected = matches.length
+    ? matches.slice(0, MAX_ASK_MATCHES).map(({ item }) => item)
+    : ordered.slice(0, MAX_ELEMENTS);
+  const kept = new Set(selected);
 
-  const elements: PageElement[] = found
-    .filter((item) => kept.has(item))
-    .map(({ node, kind, label }, index) => {
-      const id = `n${index}`;
-      node.dataset.nudiId = id;
+  for (const { node } of found) {
+    const id = controlIds.get(node) ?? `n${nextControlId++}`;
+    controlIds.set(node, id);
+    node.dataset.nudiId = id;
+  }
+  const elements: PageElement[] = (matches.length ? selected : found.filter((item) => kept.has(item)))
+    .map(({ node, kind, label }) => {
       // Where it sits and the words around it, so same-named links can be told apart.
-      return { id, kind, label, section: sectionOf(node, label), nearby: nearbyText(node, label) };
+      return { id: node.dataset.nudiId!, kind, label, section: sectionOf(node, label), nearby: nearbyText(node, label) };
     });
 
   return {
