@@ -54,8 +54,9 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 # Family Connect: invites, helpers, events, approvals, dashboard feed (see family.py).
 app.include_router(family.router)
 
-if family.demo_on():
+if family.demo_on() and not os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
     # NUDI_DEMO_FAMILY=1: Sushant is already connected, so the stage demo never waits on Wi-Fi.
+    # Local only: on Lambda every cold start would give Sushant a new token and break his link.
     _public = os.getenv("NUDI_PUBLIC_URL") or f"http://localhost:{os.getenv('NUDI_PORT', '8787')}"
     print(f"Demo family: Sushant's dashboard is {family.setup_demo(_public)}", flush=True)
 

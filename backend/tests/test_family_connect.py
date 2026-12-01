@@ -174,3 +174,76 @@ def test_demo_family_has_sushant_connected(client, monkeypatch):
     elder_token = client.post("/family/start", json={"elder_name": "Ajji"}).json()["elder_token"]
     assert [h["name"] for h in helpers(client, bearer(elder_token))] == ["Sushant"]
     assert client.get("/family/me", headers=bearer(token)).json()["status"] == "connected"
+
+
+# --- Requests that arrive at the same moment (review on PR #37) ---
+
+
+def test_an_answer_that_started_before_remove_does_not_bring_the_helper_back(client):
+    family_id, elder, helper = connect(client)
+    stale = family.helper_family(family._any_helper(helper["Authorization"]))  # read before Remove
+    helper_id = helpers(client, elder)[0]["id"]
+    client.delete(f"/family/helpers/{helper_id}", headers=elder)
+    family._touch(stale)  # what decide() / reply do when they finish
+    assert helpers(client, elder) == []
+    assert client.get(f"/family/{family_id}/feed", headers=helper).status_code == 401
+
+
+def test_saving_a_call_number_after_remove_is_refused(client):
+    _, elder, helper = connect(client)
+    stale = family.helper_family(family._any_helper(helper["Authorization"]))
+    client.delete(f"/family/helpers/{helpers(client, elder)[0]['id']}", headers=elder)
+    with pytest.raises(family.HTTPException) as error:
+        family.set_call_number(family.CallNumberIn(number="+919000000001"), stale)
+    assert error.value.status_code == 401
+    assert helpers(client, elder) == []
+
+
+def test_pause_is_not_undone_by_an_answer_in_flight(client):
+    _, elder, helper = connect(client)
+    stale = family.helper_family(family._any_helper(helper["Authorization"]))
+    client.post("/family/sharing", headers=elder, json={"on": False})
+    family._touch(stale)
+    assert client.get("/family/state", headers=elder).json()["sharing_on"] is False
+
+
+def test_people_joining_at_the_same_moment_are_all_kept(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    _, elder = start(client)
+    invites = [invite(client, elder) for _ in range(8)]
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda pair: family.join(family.JoinRequest(invite=pair[1], name=f"P{pair[0]}")), enumerate(invites)))
+    assert sorted(h["name"] for h in helpers(client, elder)) == [f"P{i}" for i in range(8)]
+
+
+def test_one_invite_used_twice_at_once_lets_only_one_in(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    _, elder = start(client)
+    secret = invite(client, elder)
+
+    def try_join(name):
+        try:
+            family.join(family.JoinRequest(invite=secret, name=name))
+            return True
+        except family.HTTPException:
+            return False
+
+    with ThreadPoolExecutor(6) as pool:
+        joined = list(pool.map(try_join, [f"P{i}" for i in range(6)]))
+    assert joined.count(True) == 1
+    assert len(helpers(client, elder)) == 1
+
+
+def test_demo_family_is_not_made_on_lambda(monkeypatch):
+    import importlib
+
+    from app import main
+
+    monkeypatch.setenv("NUDI_DEMO_FAMILY", "1")
+    monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "nudi")
+    calls = []
+    monkeypatch.setattr(family, "setup_demo", lambda url: calls.append(url) or "")
+    importlib.reload(main)
+    assert calls == []

@@ -22,12 +22,13 @@ import sqlite3
 import threading
 import time
 from pathlib import Path
-from typing import Protocol
+from typing import Callable, Protocol
 
 
 class Storage(Protocol):
     def get_family(self, family_id: str) -> dict | None: ...
     def put_family(self, family: dict) -> None: ...
+    def update_family(self, family_id: str, change: Callable[[dict], None]) -> dict | None: ...
     def add_event(self, family_id: str, event: dict) -> None: ...
     def list_events(self, family_id: str, limit: int = 100) -> list[dict]: ...
     def put_approval(self, family_id: str, approval: dict) -> None: ...
@@ -80,6 +81,19 @@ class SQLiteStorage:
 
     def put_family(self, family):
         self._write("INSERT OR REPLACE INTO families (id, data) VALUES (?, ?)", (family["family_id"], json.dumps(family)))
+
+    def update_family(self, family_id, change):
+        """Read, change and save in one step, so two requests at once cannot undo each other.
+        If change() raises, nothing is saved."""
+        with self._lock:
+            row = self._db.execute("SELECT data FROM families WHERE id = ?", (family_id,)).fetchone()
+            if not row:
+                return None
+            family = json.loads(row[0])
+            change(family)
+            self._db.execute("UPDATE families SET data = ? WHERE id = ?", (json.dumps(family), family_id))
+            self._db.commit()
+            return family
 
     def add_event(self, family_id, event):
         self._write("INSERT INTO events VALUES (?, ?, ?)", (family_id, event["id"], json.dumps(event)))
@@ -152,6 +166,30 @@ class DynamoStorage:
 
     def put_family(self, family):
         self._families.put_item(Item={"family_id": family["family_id"], "data": json.dumps(family)})
+
+    def update_family(self, family_id, change):
+        """Read, change and save only if nobody saved in between; otherwise read again and retry."""
+        from botocore.exceptions import ClientError
+
+        for attempt in range(5):
+            item = self._families.get_item(Key={"family_id": family_id}, ConsistentRead=True).get("Item")
+            if not item:
+                return None
+            family = json.loads(item["data"])
+            change(family)
+            try:
+                self._families.put_item(
+                    Item={"family_id": family_id, "data": json.dumps(family)},
+                    ConditionExpression="#data = :previous",
+                    ExpressionAttributeNames={"#data": "data"},
+                    ExpressionAttributeValues={":previous": item["data"]},
+                )
+                return family
+            except ClientError as error:
+                if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                    raise
+                time.sleep(0.01 * (attempt + 1))
+        raise RuntimeError("The family record is busy. Please try again.")
 
     def _newest(self, table, family_id, limit):
         from boto3.dynamodb.conditions import Key

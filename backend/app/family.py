@@ -122,10 +122,29 @@ def _sharing(family: dict) -> bool:
     return family["sharing_on"] and bool(_connected(family))
 
 
+def _edit(family_id: str, change) -> dict:
+    """Every change to a family record goes through here. It re-reads the record and saves it
+    in one step, so a request that started earlier can never undo a Remove or a Join."""
+    family = storage().update_family(family_id, change)
+    if family is None:
+        raise HTTPException(404, "No such family.")
+    return family
+
+
+def _my_record(family: dict, me: "Helper") -> dict:
+    """This helper in the fresh record. 401 if Ajji removed them in the meantime."""
+    if me.id not in family["helpers"]:
+        raise HTTPException(401, "Bad token")
+    return family["helpers"][me.id]
+
+
 def _touch(me: Helper) -> None:
     """Remember who answered last, so "Call family" rings them first."""
-    me.family["helpers"][me.id]["last_answer_at"] = _now()
-    storage().put_family(me.family)
+    def change(family: dict) -> None:
+        if me.id in family["helpers"]:  # removed meanwhile: do not bring them back
+            family["helpers"][me.id]["last_answer_at"] = _now()
+
+    _edit(me.family["family_id"], change)
 
 
 # ---------------------------------------------------------------------------
@@ -224,9 +243,12 @@ def invite(request: Request, family: dict = Depends(elder_family)):
     """A single-use link for 10 minutes. The secret sits after the # so it never reaches server logs."""
     _limit("invite#" + family["family_id"], MAX_INVITES)
     secret = secrets.token_urlsafe(24)
-    family["invites"] = {h: i for h, i in family.get("invites", {}).items() if i["expires_at"] > _now()}
-    family["invites"][_hash(secret)] = {"expires_at": _now() + INVITE_SECONDS}
-    storage().put_family(family)
+
+    def change(fresh: dict) -> None:
+        fresh["invites"] = {h: i for h, i in fresh.get("invites", {}).items() if i["expires_at"] > _now()}
+        fresh["invites"][_hash(secret)] = {"expires_at": _now() + INVITE_SECONDS}
+
+    _edit(family["family_id"], change)
     url = f"{_public_url(request)}/dashboard/#join={family['family_id']}.{secret}"
     return {
         "invite_url": url,
@@ -238,13 +260,22 @@ def invite(request: Request, family: dict = Depends(elder_family)):
 @router.post("/family/join")
 def join(body: JoinRequest):
     family_id, _, secret = body.invite.partition(".")
-    family = storage().get_family(family_id) if secret else None
-    found = (family or {}).get("invites", {}).pop(_hash(secret), None) if family else None
-    if not found or found["expires_at"] < _now():
-        raise HTTPException(404, "This invite has expired or was already used.")
-    token = add_helper(family, body.name, "request")  # she still has to tap Allow
-    storage().put_family(family)  # saved without the invite: it works only once
-    return {"family_id": family_id, "helper_token": token, "elder_name": family["elder_name"]}
+    expired = HTTPException(404, "This invite has expired or was already used.")
+    tokens: list[str] = []
+
+    def change(family: dict) -> None:
+        found = family.get("invites", {}).pop(_hash(secret), None)  # saved without it: works only once
+        if not found or found["expires_at"] < _now():
+            raise expired
+        tokens.append(add_helper(family, body.name, "request"))  # she still has to tap Allow
+
+    if not secret:
+        raise expired
+    try:
+        family = _edit(family_id, change)
+    except HTTPException as error:
+        raise expired if error.status_code == 404 else error
+    return {"family_id": family_id, "helper_token": tokens[0], "elder_name": family["elder_name"]}
 
 
 @router.get("/family/state")
@@ -254,28 +285,35 @@ def state(family: dict = Depends(elder_family)):
 
 @router.post("/family/helpers/{helper_id}/answer")
 def answer(helper_id: str, body: AnswerRequest, family: dict = Depends(elder_family)):
-    helper = family["helpers"].get(helper_id)
-    if not helper or helper["status"] != "request":
-        raise HTTPException(409, "Nobody is waiting to connect.")
+    def change(fresh: dict) -> None:
+        helper = fresh["helpers"].get(helper_id)
+        if not helper or helper["status"] != "request":
+            raise HTTPException(409, "Nobody is waiting to connect.")
+        if body.allow:
+            helper["status"] = "connected"
+        else:
+            del fresh["helpers"][helper_id]  # their token stops working
+
+    fresh = _edit(family["family_id"], change)
     if body.allow:
-        helper["status"] = "connected"
-        _store_event(family, {"kind": "helper_joined", "name": helper["name"]})
-    else:
-        del family["helpers"][helper_id]  # their token stops working
-    storage().put_family(family)
-    return _state(family)
+        _store_event(fresh, {"kind": "helper_joined", "name": fresh["helpers"][helper_id]["name"]})
+    return _state(fresh)
 
 
 @router.delete("/family/helpers/{helper_id}")
 def remove_helper(helper_id: str, family: dict = Depends(elder_family)):
     """Cuts off only this person, at once."""
-    helper = family["helpers"].pop(helper_id, None)
-    if not helper:
-        raise HTTPException(404, "No such person.")
-    storage().put_family(family)
-    if helper["status"] == "connected":
-        _store_event(family, {"kind": "helper_removed", "name": helper["name"]})
-    return _state(family)
+    removed: list[dict] = []
+
+    def change(fresh: dict) -> None:
+        if helper_id not in fresh["helpers"]:
+            raise HTTPException(404, "No such person.")
+        removed.append(fresh["helpers"].pop(helper_id))
+
+    fresh = _edit(family["family_id"], change)
+    if removed[0]["status"] == "connected":
+        _store_event(fresh, {"kind": "helper_removed", "name": removed[0]["name"]})
+    return _state(fresh)
 
 
 @router.get("/family/me")
@@ -293,11 +331,10 @@ def me(helper: Helper = Depends(_any_helper)):
 def set_sharing(body: SharingRequest, family: dict = Depends(elder_family)):
     if _sharing(family) and not body.on:
         _store_event(family, {"kind": "sharing_paused"})  # the last thing family sees
-    family["sharing_on"] = body.on
-    storage().put_family(family)
+    _edit(family["family_id"], lambda fresh: fresh.update(sharing_on=body.on))
     if body.on:
         _store_event(family, {"kind": "sharing_resumed"})
-    return {"sharing_on": family["sharing_on"]}
+    return {"sharing_on": body.on}
 
 
 # ---------------------------------------------------------------------------
@@ -312,7 +349,8 @@ def demo_on() -> bool:
 
 
 def setup_demo(public_url: str) -> str:
-    """Creates (or refreshes) the demo family and returns Sushant's dashboard link."""
+    """Creates (or refreshes) the demo family and returns Sushant's dashboard link.
+    Local only: each run gives Sushant a new token, so main.py never calls this on AWS Lambda."""
     family = storage().get_family(DEMO_FAMILY_ID)
     if not family:
         family, _ = new_family("Ajji")
@@ -325,10 +363,8 @@ def setup_demo(public_url: str) -> str:
 
 def _demo_elder_token(elder_name: str) -> dict:
     """In demo mode the side panel joins the demo family instead of making a new one."""
-    family = storage().get_family(DEMO_FAMILY_ID)
     secret = secrets.token_urlsafe(24)
-    family.update(elder_name=elder_name.strip(), elder_token_hash=_hash(secret))
-    storage().put_family(family)
+    _edit(DEMO_FAMILY_ID, lambda family: family.update(elder_name=elder_name.strip(), elder_token_hash=_hash(secret)))
     return {"family_id": DEMO_FAMILY_ID, "elder_token": f"{DEMO_FAMILY_ID}.elder.{secret}"}
 
 
@@ -436,8 +472,7 @@ def _calls(family: dict) -> list[dict]:
 @router.post("/family/call-number")
 def set_call_number(body: CallNumberIn, me: Helper = Depends(helper_family)):
     """Each helper saves their own number."""
-    me.family["helpers"][me.id]["call_number"] = body.number
-    storage().put_family(me.family)
+    _edit(me.family["family_id"], lambda family: _my_record(family, me).update(call_number=body.number))
     return {"call_number": body.number}
 
 
