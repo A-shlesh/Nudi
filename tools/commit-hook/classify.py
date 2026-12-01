@@ -23,7 +23,10 @@ DOC_SUFFIXES = (".md", ".txt", ".rst")
 STYLE_SUFFIXES = (".css", ".scss", ".sass", ".less", ".woff", ".woff2", ".ttf", ".svg")
 STYLE_NAMES = {"styles.ts", "styles.js", "fonts.ts", "icons.ts", "theme.ts"}
 TEST_NAME = re.compile(r"^(test_.*\.py|.*_test\.py|conftest\.py|.*\.(test|spec)\.[jt]sx?)$")
-AI_PATH = re.compile(r"(^|/)(services/ai[^/]*|services/llm\.py|services/providers/|prompts?/)")
+AI_PATH = re.compile(
+    r"(^|/)(services/ai[^/]*|services/llm\.py|services/providers/|prompts?/|ml/|training/"
+    r"|(train|predict|inference|embedding)s?[^/]*\.py$|[^/]*\.ipynb$)"
+)
 EXPERIMENT_PATH = re.compile(r"(^|/)(demo|demos|prototypes?|experiments?|playground)/")
 CONFIG_PATH = re.compile(r"(^|/)\.github/")
 CONFIG_NAMES = {
@@ -39,7 +42,7 @@ FIX_WORDS = re.compile(r"(?i)\b(fix|fixes|bug|crash|broken|wrong|regression)")
 class Classification:
     prefix: str | None
     others: dict[str, list[str]] = field(default_factory=dict)
-    unclear: list[str] = field(default_factory=list)
+    main_files: list[str] = field(default_factory=list)
 
 
 def prefix_for_path(path: str) -> str | None:
@@ -53,7 +56,7 @@ def prefix_for_path(path: str) -> str | None:
         return "polish"
     if AI_PATH.search(lower):
         return "brainwave"
-    if EXPERIMENT_PATH.search(lower) or name.endswith(".ipynb"):
+    if EXPERIMENT_PATH.search(lower):
         return "experiment"
     if CONFIG_PATH.search(lower) or name in CONFIG_NAMES:
         return "blueprint"
@@ -75,7 +78,7 @@ def classify(changes) -> Classification:
         files.setdefault(prefix, []).append(change.path)
     main = pick_main(weights)
     others = {prefix: paths for prefix, paths in files.items() if prefix and prefix != main}
-    return Classification(main, others, files.get(None, []))
+    return Classification(main, others, files.get(main, []))
 
 
 def pick_main(weights: dict[str | None, int]) -> str | None:

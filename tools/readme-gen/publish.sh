@@ -2,6 +2,7 @@
 # Saves the refreshed README: as a pull request (default) or as a commit on the current branch.
 set -euo pipefail
 
+git add --intent-to-add -- "$README_PATH"
 if git diff --quiet -- "$README_PATH"; then
   echo "README section is already up to date. Nothing to do."
   exit 0

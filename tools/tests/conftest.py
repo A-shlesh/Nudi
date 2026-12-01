@@ -11,6 +11,9 @@ for folder in (TOOLS, TOOLS / "commit-hook", TOOLS / "readme-gen"):
 
 
 @pytest.fixture(autouse=True)
-def offline(monkeypatch):
-    for key in ("BEDROCK_MODEL_ID", "AWS_ACCESS_KEY_ID", "AWS_BEARER_TOKEN_BEDROCK", "AWS_PROFILE"):
+def offline(monkeypatch, tmp_path):
+    for key in ("GEMINI_API_KEY", "GROQ_API_KEY", "TOOLS_AI", "TOOLS_AI_ORDER"):
         monkeypatch.delenv(key, raising=False)
+    # Never read a real env file (with real keys) during tests.
+    monkeypatch.setenv("TOOLS_ENV_FILE", str(tmp_path / "no-such.env"))
+    monkeypatch.setattr("shared.ai._loaded", False)

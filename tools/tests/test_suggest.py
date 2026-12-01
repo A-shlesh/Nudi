@@ -1,11 +1,12 @@
 """The prepare-commit-msg hook end to end in a throwaway git repository, with no AI key."""
 
+import os
 import subprocess
+from pathlib import Path
 
 import pytest
 
 import suggest
-from shared import ai
 from shared.safe_files import is_safe, redact
 from staged import Change
 
@@ -34,11 +35,20 @@ def run_hook(repo, source="", existing="# Please enter the commit message\n"):
 
 
 def test_docs_only_commit_gets_scribble(repo):
-    (repo / "README.md").write_text("# Hello\n")
+    (repo / "README.md").write_text("# Install\n\nRun it.\n")
     git(repo, "add", "README.md")
     text = run_hook(repo)
-    assert text.startswith("scribble: add README.md\n")
+    assert text.startswith("scribble: add install to README.md\n")
+    assert "# Suggested 'scribble' using the file rules." in text
     assert "# Please enter the commit message" in text
+
+
+def test_new_function_names_make_the_description(repo):
+    (repo / "auth.py").write_text("def google_login():\n    return True\n")
+    git(repo, "add", "auth.py")
+    text = run_hook(repo)
+    assert text.startswith("whack: add google login\n")
+    assert "a best guess; no rule covers this code" in text
 
 
 def test_mixed_commit_lists_others_in_body(repo):
@@ -49,6 +59,7 @@ def test_mixed_commit_lists_others_in_body(repo):
     text = run_hook(repo)
     assert text.startswith("whack: update app.py and test_app.py\n")
     assert "Also in this commit:\n- checkpoint: test_app.py" in text
+    assert "# Other prefixes: unbreak, polish" in text
 
 
 @pytest.mark.parametrize("source", ["merge", "squash", "commit", "message"])
@@ -73,11 +84,6 @@ def test_hook_never_raises(tmp_path, monkeypatch):
     assert suggest.main(["suggest.py", str(tmp_path / "MSG"), ""]) == 0
 
 
-def test_no_key_means_no_model():
-    assert ai.is_configured() is False
-    assert ai.ask("system", "prompt") is None
-
-
 def test_private_and_binary_files_are_never_sent():
     for path in ("backend/.env", "samconfig.toml", "backend/nudi.db", "keys/server.pem", "docs/images/a.png"):
         assert not is_safe(path)
@@ -92,3 +98,19 @@ def test_redacts_key_like_text():
 def test_offline_description_names_the_shared_folder():
     changes = [Change("tools/shared/ai.py", "A"), Change("tools/commit-hook/suggest.py", "A"), Change("tools/x.py", "A")]
     assert suggest.offline_description(changes) == "add 3 files in tools"
+
+
+def test_installs_into_another_repository(repo):
+    install = Path(suggest.__file__).with_name("install.sh")
+    subprocess.run(["bash", str(install), str(repo)], check=True, capture_output=True)
+    (repo / "style.css").write_text(".save-button {\n  color: green;\n}\n")
+    git(repo, "add", "style.css")
+    subprocess.run(["git", "commit", "-q"], cwd=repo, check=True, env={**os.environ, "GIT_EDITOR": "true"})
+    subject = subprocess.run(["git", "log", "-1", "--format=%B"], cwd=repo, capture_output=True, text=True).stdout
+    assert subject.strip() == "polish: improve save button styles"
+
+
+def test_long_subject_is_cut_at_a_word():
+    long = "checkpoint: update generation tests for missing readme and folder handling in the generator"
+    assert suggest.fit(long) == "checkpoint: update generation tests for missing readme and folder"
+    assert suggest.fit("whack: add google login") == "whack: add google login"

@@ -52,9 +52,18 @@ def test_ai_text_is_used_when_it_fits(tmp_path, monkeypatch):
     assert ".env" not in prompts[0].replace(".env.example", "")
 
 
-def test_missing_readme_is_a_clear_error(tmp_path, capsys):
-    assert generate.main(["--root", str(tmp_path)]) == 1
-    assert "README not found" in capsys.readouterr().out
+def test_missing_readme_is_created(tmp_path, capsys):
+    root = make_repo(tmp_path)
+    (root / "README.md").unlink()
+    assert generate.main(["--root", str(root)]) == 0
+    readme = (root / "README.md").read_text()
+    assert readme.startswith(f"# {root.name}\n\nShop owners lose money to fake payment screenshots.\n\n{START}")
+    assert "creating one" in capsys.readouterr().out
+
+
+def test_missing_folder_is_a_clear_error(tmp_path, capsys):
+    assert generate.main(["--root", str(tmp_path / "nowhere")]) == 1
+    assert "Repository folder not found" in capsys.readouterr().out
 
 
 def test_broken_markers_are_a_clear_error(tmp_path, capsys):
@@ -64,6 +73,7 @@ def test_broken_markers_are_a_clear_error(tmp_path, capsys):
     assert "exactly one" in capsys.readouterr().out
 
 
-def test_without_a_key_the_model_is_not_called():
-    assert ai.is_configured() is False
-    assert ai.ask_json("system", "prompt") is None
+def test_without_a_key_the_model_is_not_called(tmp_path, capsys):
+    root = make_repo(tmp_path)
+    generate.main(["--root", str(root)])
+    assert "rules only (no AI key set up)" in capsys.readouterr().out

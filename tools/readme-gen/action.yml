@@ -6,14 +6,8 @@ inputs:
     description: Path to the problem statement, relative to the repository root.
     default: docs/PROBLEM.md
   readme:
-    description: Path to the README to update.
+    description: Path to the README to update (created when missing).
     default: README.md
-  model:
-    description: AWS Bedrock model ID. Leave empty to write the section from rules only.
-    default: ""
-  aws-region:
-    description: AWS region for Bedrock.
-    default: us-east-1
   mode:
     description: "pr opens or updates a pull request; commit pushes straight to the current branch."
     default: pr
@@ -29,15 +23,9 @@ runs:
     - uses: actions/setup-python@v5.3.0
       with:
         python-version: "3.12"
-    - name: Install the AWS SDK
-      if: inputs.model != ''
-      shell: bash
-      run: pip install --quiet boto3
     - name: Refresh the README section
       shell: bash
       env:
-        BEDROCK_MODEL_ID: ${{ inputs.model }}
-        AWS_REGION: ${{ inputs.aws-region }}
         README_PATH: ${{ inputs.readme }}
         PROBLEM_PATH: ${{ inputs.problem-statement }}
       run: python "$GITHUB_ACTION_PATH/generate.py" --root . --readme "$README_PATH" --problem "$PROBLEM_PATH"
