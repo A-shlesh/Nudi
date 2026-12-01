@@ -51,7 +51,10 @@ export function buildControls(options: ControlsOptions): HTMLElement {
     talk.classList.add("listening");
     setLabel(talk, iconSpan("mic"), t("settings.listening"));
     listenOnce(
-      options.onHeard,
+      language,
+      (said) => {
+        if (talk.isConnected && getSettings().language === language) options.onHeard(said);
+      },
       () => {
         talk.classList.remove("listening");
         setLabel(talk, iconSpan("mic"), t("settings.talk"));

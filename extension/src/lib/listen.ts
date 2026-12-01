@@ -1,9 +1,9 @@
-// Listens to the user's voice ONE time and returns the words as text.
-// Uses the browser's built-in speech recognition (Chrome). The microphone
-// is only used while the "Talk" button is active.
+// Runs one browser speech-recognition session in the selected language.
 
-// Chrome's speech recognition has no TypeScript types built in, so we
-// describe the few parts we use.
+import type { SpeechLanguage } from "../types";
+
+const LOCALES = { en: "en-IN", kn: "kn-IN", hi: "hi-IN" };
+
 interface Recognition {
   lang: string;
   interimResults: boolean;
@@ -32,6 +32,7 @@ let active: Recognition | null = null;
  * listening stops (after speech, silence, an error, or stopListening()).
  */
 export function listenOnce(
+  language: SpeechLanguage,
   onText: (text: string) => void,
   onDone: () => void,
   onBlocked: () => void = () => {}, // the microphone was not allowed
@@ -43,23 +44,32 @@ export function listenOnce(
   }
   stopListening();
   const recognition = new RecognitionClass();
-  recognition.lang = "en-IN"; // English as spoken in India
+  recognition.lang = LOCALES[language];
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
-  recognition.onresult = (event) => onText(event.results[0][0].transcript);
+  recognition.onresult = (event) => {
+    if (active === recognition) onText(event.results[0][0].transcript);
+  };
   recognition.onerror = (event) => {
-    console.warn("Nudi voice:", event.error);
+    if (active !== recognition) return;
     if (event.error === "not-allowed" || event.error === "service-not-allowed") onBlocked();
   };
   recognition.onend = () => {
+    if (active !== recognition) return;
     active = null;
     onDone();
   };
   active = recognition;
-  recognition.start();
+  try {
+    recognition.start();
+  } catch {
+    active = null;
+    onDone();
+  }
 }
 
 export function stopListening(): void {
-  active?.stop();
+  const recognition = active;
   active = null;
+  recognition?.stop();
 }
