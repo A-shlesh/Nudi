@@ -389,7 +389,8 @@ async function analyze({ quiet = false, fresh = false } = {}): Promise<void> {
     // Marked fine also drops "ask family first" for this website. A clear scam
     // decision about the page ("block") still stands.
     if (trust !== rawTrust && result.decision.action === "ask_family") {
-      result.decision = { action: "watch", reasons: [], source: "rules" };
+      const byFamily = trusted[trust!.domain]?.by !== "you";
+      result.decision = { action: "watch", reasons: [], source: byFamily ? "family" : "rules" };
     }
 
     await sendToPage({ type: "nudi:set-trust", trust, decision: result.decision }).catch(() => {});
