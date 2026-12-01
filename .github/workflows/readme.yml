@@ -1,0 +1,34 @@
+# Refreshes the generated part of README.md when the code changes, as a pull request.
+# README.md itself is not in the paths below, so merging that pull request does not start another run.
+name: README
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "extension/**"
+      - "family-dashboard/**"
+      - "tools/**"
+      - "docs/PROBLEM.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: readme-gen
+  cancel-in-progress: true
+
+jobs:
+  readme:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: ./tools/readme-gen
+        with:
+          problem-statement: docs/PROBLEM.md
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}

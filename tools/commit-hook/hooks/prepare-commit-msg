@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Pre-fills a suggested commit message before the editor opens. Always exits 0 so a commit is never stopped.
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+# The scripts sit next to this hooks folder, so the hook also works when installed into another repository.
+script="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/suggest.py"
+[ -f "$script" ] || exit 0
+
+for python in "$root/backend/.venv/bin/python" "$root/backend/.venv/Scripts/python.exe" "$root/.venv/bin/python" python3 python py; do
+  if command -v "$python" >/dev/null 2>&1 && "$python" -c "import sys; sys.exit(sys.version_info < (3, 9))" >/dev/null 2>&1; then
+    "$python" "$script" "$@" || true
+    exit 0
+  fi
+done
+echo "commit-hook: Python 3.9+ not found, no suggestion this time." >&2
+exit 0

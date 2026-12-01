@@ -163,3 +163,19 @@ class TrustResponse(BaseModel):
     domain_age_days: int | None
     lookalike_of: str | None
     https: bool
+
+
+class ReadmeImproveRequest(BaseModel):
+    """The README generator dashboard's facts and draft sections, to be reworded by the AI."""
+
+    problem: str = Field(default="", max_length=4000)
+    categories: list[str] = Field(default_factory=list, max_length=6)
+    stack: list[str] = Field(default_factory=list, max_length=40)
+    features: list[str] = Field(default_factory=list, max_length=40)
+    sections: dict[str, str] = Field(max_length=12)  # section title -> the rules' draft markdown
+    guides: dict[str, str] = Field(default_factory=dict, max_length=12)  # section title -> what to write there
+
+
+class ReadmeImproveResponse(BaseModel):
+    sections: dict[str, str]  # only the sections the AI rewrote well; the rest keep the rules' draft
+    mode: AiMode

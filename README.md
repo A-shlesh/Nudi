@@ -371,6 +371,123 @@ Free for the elder and their family. The plan is to charge the organisations tha
 - Testing with older people and their families, then on real bank and bill websites
 - The AWS deployment (prepared in `template.yaml`) so families can use the dashboard from anywhere
 
+## Repository tools
+
+**Commit message hook.** Suggests a message like `scribble: update the roadmap` from what you staged, ready to edit in your editor. Rules pick the prefix (`whack`, `unbreak`, `polish`, `brainwave`, `experiment`, `blueprint`, `scribble`, `tune`, `checkpoint`) and the description comes from the diff itself (`whack: add google login`). With a Gemini or Groq key (the same ones in `backend/.env`) the AI writes it instead; with no key it still works offline. Install once per clone:
+
+```bash
+./tools/commit-hook/install.sh
+```
+
+On Windows: `.\tools\commit-hook\install.ps1`. Pass a folder to use it in any other repository. Details in [tools/commit-hook](tools/commit-hook/README.md).
+
+**README generator.** A GitHub Action ([`.github/workflows/readme.yml`](.github/workflows/readme.yml)) that keeps the **Project overview** below up to date. When code in `backend/`, `extension/`, `family-dashboard/`, `tools/` or the [problem statement](docs/PROBLEM.md) changes on main, it detects the project type, stack and features, writes the section between the `readme-gen` markers (the rest of this README is never touched) and opens a pull request. It works with no key; with a Gemini or Groq key (repository secrets) the AI explains each section in plain words. Any repo can reuse it; see [tools/readme-gen](tools/readme-gen/README.md).
+
+<!-- readme-gen:start -->
+## Project overview
+
+**Type:** Web app, Fintech, AI / ML  
+**Built with:** Python, AWS SDK (boto3), FastAPI, httpx, Mangum, Chrome extension, Node.js, esbuild, TypeScript, AWS SAM, GitHub Actions
+
+<sub>This section is refreshed automatically when the code changes. Edit the rest of the README by hand.</sub>
+
+### Features
+
+- **Payment checks before money is spent**: Always asks before any money is spent and blocks payments on scam websites, using fixed rules instead of AI for safety.
+- **Website trust check**: Checks whether a website is genuine by evaluating its age, look-alike names, and HTTPS status.
+- **Scam warnings**: Warns users about scams and dark patterns like pre-ticked paid extras or rushing timers.
+- **Privacy filter**: Ensures that sensitive data is protected and never reads or sends passwords, OTPs, card, or bank details.
+- **Voice: read aloud and talk**: Explains pages aloud so users can listen comfortably in their preferred language.
+- **Several languages**: Supports English, Kannada, and Hindi to help users who are more comfortable reading local languages.
+- **Family sharing**: Lets a family member approve a payment or answer a question from their own phone when they are not nearby.
+- **Dashboard**: Provides an overview for family members and users to look out for each other safely.
+- **Clarifying questions**: Helps make confusing website terminology and choices easy to understand.
+- **Plain-word explanations**: Turns cluttered websites and confusing jargon like "KYC" or "auto-debit" into clear, simple words.
+- **Works offline**: Ensures everything still works even with no AI key and no internet connection.
+- **History**: Keeps track of previous interactions and checks for user reference.
+- **Git hook that suggests prefixed commit messages**: Helps developers maintain consistent commit habits.
+- **GitHub Action that keeps the README overview up to date**: Automatically keeps documentation synchronized with project updates.
+- **AWS deployment**: Deploys services reliably using AWS infrastructure.
+- **Automated checks on GitHub**: Runs continuous integration and automated tests on every change.
+
+### Architecture
+
+The project integrates a browser extension, a Python backend, and dashboard interfaces to sit beside websites safely without taking over the user's phone or passwords. The architecture relies on organized modules to handle privacy, trust checks, and family sharing smoothly.
+
+| Folder | Files | Mostly |
+|---|---|---|
+| `.github/` | 3 | YAML |
+| `backend/` | 62 | Python |
+| `demo/` | 3 | HTML |
+| `docs/` | 5 | Markdown |
+| `extension/` | 55 | TypeScript, JavaScript |
+| `family-dashboard/` | 4 | JavaScript, HTML |
+| `tools/` | 36 | Python, JavaScript |
+
+### Install
+
+To get started, make sure your environment has Python and Node.js installed, then run the following commands:
+
+```bash
+pip install -r backend/requirements.txt
+(cd extension && npm install)
+./tools/commit-hook/install.sh
+```
+
+### Usage
+
+Use the following commands to start the application, build the extension, and run development tools:
+
+```bash
+./start.sh
+(cd extension && npm run build)
+(cd extension && npm run watch)
+(cd extension && npm run typecheck)
+(cd extension && npm run package)
+```
+
+### Use case
+
+Older people in India are moving online for electricity bills, banking, government services, and shopping, often alone. Websites are cluttered and written for confident users, exposing them to rushing timers, hidden fees, confusing jargon, and fake look-alike scam websites that can empty a pension account. This project acts as a calm helper sitting beside any website to explain pages in plain words, verify website trust, and allow distant family members to safely approve payments without taking away the older user's independence.
+
+### Transaction flow
+
+When a payment is attempted, it goes through safety evaluations to protect the user's funds:
+
+- `extension/src/lib/paymentGuard.ts`
+
+### Security
+
+User data and funds are carefully protected to ensure privacy and prevent unauthorized access:
+
+- `backend/app/domain_trust.py`
+- `backend/app/privacy.py`
+- `backend/app/trust/https_check.py`
+- `backend/app/trust/lookalike.py`
+- `extension/src/lib/sanitize.ts`
+- Kept out of git: `.env`, `backend/nudi.db`, `samconfig.toml`
+
+### Models
+
+The project integrates multiple AI models and service providers to handle plain-word explanations, voice features, and summaries. You can choose which provider to use by setting the appropriate environment variables.
+
+- Providers: Bedrock, Gemini, Groq, Ollama
+- Chosen with: `BEDROCK_MODEL_ID`, `ELEVENLABS_MODEL_ID`, `GEMINI_MODEL`, `GROQ_MODEL`, `OLLAMA_MODEL`
+
+### Datasets
+
+The project uses the following snapshot data for reference:
+
+- `docs/samples/ahara-snapshot.json`
+
+### Metrics
+
+Quality and reliability are verified through comprehensive automated testing and continuous integration checks.
+
+- 300 automated tests in 33 files
+- Checked on every change by: ci.yml, readme.yml, release.yml
+<!-- readme-gen:end -->
+
 ## Team
 
 Built for wHACK by **Ashlesh**, **Sushant**, **Pranav** and **Sandesh**.

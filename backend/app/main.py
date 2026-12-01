@@ -33,6 +33,8 @@ from .schemas import (
     ExplainRequest,
     ExplainResponse,
     PageSnapshot,
+    ReadmeImproveRequest,
+    ReadmeImproveResponse,
     SearchQuestion,
     SimplifyResponse,
     SpeakRequest,
@@ -40,7 +42,7 @@ from .schemas import (
     TrustRequest,
     TrustResponse,
 )
-from .services import ai_features, voice
+from .services import ai_features, llm, readme_writer, voice
 
 app = FastAPI(title="Nudi backend")
 
@@ -152,6 +154,18 @@ def explain(request: ExplainRequest):
 def trust(request: TrustRequest, http: Request):
     # Demo pages are served by this backend, so its own host may use demo tags.
     return check_trust(request, own_host=http.url.hostname or "")
+
+
+@app.post("/readme/improve", response_model=ReadmeImproveResponse)
+def readme_improve(request: ReadmeImproveRequest):
+    """For the README generator dashboard: the AI rewords the rules' draft, the key stays on this server."""
+    request.problem = redact(request.problem)
+    request.sections = {title: redact(text) for title, text in request.sections.items()}
+    try:
+        sections, mode = readme_writer.improve(request)
+    except llm.NoAI:
+        raise HTTPException(status_code=503, detail="No AI model is set up on the Nudi backend.")
+    return ReadmeImproveResponse(sections=sections, mode=mode)
 
 
 @app.post("/speak")
