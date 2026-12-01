@@ -18,6 +18,8 @@ const SHOW_BEFORE_CLICK_MS = 1500; // time to see where a hidden link was before
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 export async function runAction(action: Action): Promise<void> {
+  // Close the "this is the button" highlight first, so it does not stay on the next page.
+  closeSpotlight();
   // Choice labels are reworded ("Type your name"), so trust the id; match by label only if it is gone.
   const target = findElement(action.element_id) ?? matchByLabel(action.label);
   if (!target) {

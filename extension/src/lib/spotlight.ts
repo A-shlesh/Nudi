@@ -1,6 +1,7 @@
 // "Show me": dims the whole page except one element, draws a glowing ring
 // around it, and shows a note next to it. Tap anywhere (or press Escape)
 // to close. This teaches the user WHERE the real button is.
+// It also closes by itself when Nudi clicks the button or the page address changes.
 
 import { t } from "./i18n";
 import { createOverlayHost, el, iconButton } from "./ui";
@@ -11,8 +12,13 @@ const PADDING = 8; // space between the element and the ring
 const TIP_WIDTH = 320;
 const TIP_HEIGHT = 130; // rough height, used to decide above or below
 const AUTO_CLOSE_MS = 10000;
+const URL_CHECK_MS = 300;
+
+// Counts spotlights: a spotlight that was closed or replaced before it was drawn is never drawn.
+let current = 0;
 
 export function closeSpotlight(): void {
+  current++;
   document.getElementById(HOST_ID)?.remove();
 }
 
@@ -26,8 +32,12 @@ export function isSpotlightOpen(): boolean {
 }
 
 export function spotlight(target: HTMLElement, message: string): void {
+  const id = ++current;
+  const url = location.href;
   target.scrollIntoView({ behavior: "smooth", block: "center" });
-  whenStill(target, () => draw(target, message));
+  whenStill(target, () => {
+    if (id === current && location.href === url && target.isConnected) draw(target, message, id, url);
+  });
 }
 
 /** Wait until the element stops moving (smooth scroll, a menu unfolding), at most 2 seconds. */
@@ -39,7 +49,7 @@ function whenStill(target: HTMLElement, then: () => void, lastTop = NaN, tries =
   }, 100);
 }
 
-function draw(target: HTMLElement, message: string): void {
+function draw(target: HTMLElement, message: string, id: number, url: string): void {
   const { app } = createOverlayHost(HOST_ID);
   const box = target.getBoundingClientRect();
 
@@ -70,5 +80,16 @@ function draw(target: HTMLElement, message: string): void {
   layer.append(ring, tip);
   app.append(layer);
   gotIt.focus();
-  setTimeout(closeSpotlight, AUTO_CLOSE_MS);
+  const closeIfStillOpen = () => {
+    if (id === current) closeSpotlight();
+  };
+  setTimeout(closeIfStillOpen, AUTO_CLOSE_MS);
+  // Websites like Flipkart change the address without loading a new page: close then too.
+  const watch = window.setInterval(() => {
+    if (id !== current) window.clearInterval(watch);
+    else if (location.href !== url) {
+      window.clearInterval(watch);
+      closeSpotlight();
+    }
+  }, URL_CHECK_MS);
 }
