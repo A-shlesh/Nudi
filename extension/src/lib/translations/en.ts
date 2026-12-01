@@ -288,9 +288,8 @@ export const en = {
   "safety.overLimit": "This payment is above the {amount} limit you agreed to.",
   "safety.familyRequired": "You need family approval to pay this amount. Resume sharing or wait until you can reach your family.",
   "safety.report": "Report this website",
-  "safety.call": "Call 1930",
   "safety.portal": "Open India’s cybercrime reporting portal",
-  "safety.reportHelp": "If you lost money to online fraud, call 1930. You can also report it on India’s cybercrime portal.",
+  "safety.reportHelp": "If you lost money to online fraud, call 1930 from your phone. You can also report it on India’s cybercrime portal.",
   "safety.familyTold": "We told your family which website you reported.",
   "safety.shared": "Safety net activity, including blocked or reported website names.",
 } as const;
