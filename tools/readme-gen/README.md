@@ -114,6 +114,9 @@ repository:
 It uses the same `rules.json` and runs the rules only, in the browser. Nothing leaves the
 browser except the requests to GitHub and the Inter / JetBrains Mono fonts from Google Fonts.
 
+On Windows, double-click `tools/readme-gen/open-demo.bat`: it starts the server and opens
+the browser (close its window to stop). Anywhere else:
+
 ```bash
 cd tools/readme-gen
 python -m http.server 8799
