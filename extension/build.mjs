@@ -4,16 +4,20 @@
 //
 // Usage:  node build.mjs          (build once)
 //         node build.mjs --watch  (rebuild on every save)
+// It prints which backend it was built for.
 
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import * as esbuild from "esbuild";
 
 const watch = process.argv.includes("--watch");
 const localBackendUrl = "http://localhost:8787";
-const backendUrl = process.env.NUDI_BACKEND_URL?.trim().replace(/\/$/, "") || localBackendUrl;
+// Which backend the extension talks to: NUDI_BACKEND_URL if set, else the URL saved in
+// backend-url.txt (one line, not committed), else the laptop backend.
+const savedUrl = existsSync("backend-url.txt") ? readFileSync("backend-url.txt", "utf8").trim() : "";
+const backendUrl = (process.env.NUDI_BACKEND_URL?.trim() || savedUrl).replace(/\/$/, "") || localBackendUrl;
 const apiGatewayUrl = /^https:\/\/[a-z0-9]+\.execute-api\.(ap-south-1|ap-southeast-2)\.amazonaws\.com$/;
 if (backendUrl !== localBackendUrl && !apiGatewayUrl.test(backendUrl)) {
-  throw new Error("Set NUDI_BACKEND_URL to http://localhost:8787 or the Mumbai or Sydney API Gateway ApiUrl from SAM.");
+  throw new Error("Set NUDI_BACKEND_URL (or backend-url.txt) to http://localhost:8787 or the Mumbai or Sydney API Gateway ApiUrl from SAM.");
 }
 
 mkdirSync("dist/fonts", { recursive: true });
@@ -53,3 +57,4 @@ if (watch) {
 } else {
   await esbuild.build(options);
 }
+console.log(`Backend: ${backendUrl}`);

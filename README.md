@@ -316,7 +316,7 @@ npm ci
 npm run build
 ```
 
-Reload `extension/dist` in Chrome and open `<ApiUrl>/demo/`. Use **DashboardUrl** to pair Family Link on the cloud backend. Clear `NUDI_BACKEND_URL` and rebuild to use the local backend again.
+Reload `extension/dist` in Chrome and open `<ApiUrl>/demo/`. Use **DashboardUrl** to pair Family Link on the cloud backend. To keep using the cloud backend on every build, save the ApiUrl as one line in `extension/backend-url.txt` (not committed). Delete that file and clear `NUDI_BACKEND_URL`, then rebuild, to use the local backend again.
 
 ### Verify each deployment from main
 
