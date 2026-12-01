@@ -238,6 +238,15 @@ def test_quick_replies_use_question_language(client, quick, language, reply):
     }).json()["reply"] == reply
 
 
+def test_quick_reply_is_saved_so_nudi_can_offer_to_close_the_page(client):
+    _, elder, helper = pair(client)
+    body = question()
+    assert client.post("/family/questions", headers=elder, json=body).status_code == 200
+    client.post(f"/family/questions/{body['id']}/reply", headers=helper, json={"quick": "no_dont"})
+    saved = client.get("/family/questions", headers=elder).json()["questions"][0]
+    assert saved["quick"] == "no_dont"
+
+
 def test_payment_only_quick_replies_are_gone(client):
     _, elder, helper = pair(client)
     body = question()

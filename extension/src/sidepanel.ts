@@ -71,7 +71,6 @@ chrome.storage.local.onChanged.addListener((changes) => {
 });
 
 let currentTabId: number | null = null;
-let familySharing: boolean | null = null; // for the header badge
 let familyName: string | null = null; // "Sushant", once paired
 let lastSpokenUrl = "";
 let lastTaskSite = ""; // send "task started" once per website, not on every page
@@ -132,7 +131,7 @@ function showMessage(title: string, message: string, loading = false): void {
   box.append(heading, el("p", "muted", message));
   if (loading) box.append(el("div", "skeleton"), el("div", "skeleton"), el("div", "skeleton"));
   body.append(explainSlot(), box, buildFamilySection(onFamilyChange));
-  panel.append(buildHeader(familySharing), body);
+  panel.append(buildHeader(), body);
   preparePanelBoxes(panel);
   showPanel(panel);
 }
@@ -172,7 +171,7 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
   });
   applyTextSize(app);
   const panel = el("div", "panel docked");
-  panel.append(buildHeader(familySharing));
+  panel.append(buildHeader());
 
   // Only the verdict and the choices are open. Everything else is folded,
   // so the panel is not a wall of text.
@@ -333,12 +332,6 @@ function handleSpoken(said: string, result: SimplifyResponse, trust: TrustResult
 function onFamilyChange(state: FamilyState): void {
   familyHelp.setState(state);
   familyName = state.status === "paired" ? state.familyName : null;
-  const sharing = state.status === "paired" ? state.sharingOn : null;
-  if (sharing === familySharing) return;
-  familySharing = sharing;
-  // Redraw only the header badge.
-  const oldHeader = app.querySelector("header");
-  oldHeader?.replaceWith(buildHeader(familySharing));
 }
 
 // ---------- Reading the page ----------

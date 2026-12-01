@@ -8,16 +8,12 @@ import { el, iconButton, iconSpan, logoSpan } from "./ui";
 
 // ---------- Header ----------
 
-/** sharing: null = no family connected, true = sharing ON, false = paused. */
-export function buildHeader(sharing: boolean | null): HTMLElement {
+// Sharing on or off is shown in the Family section, not here, to keep the header short.
+export function buildHeader(): HTMLElement {
   const header = el("header", "header");
   const wordmark = el("div", "wordmark");
   wordmark.append(el("div", "wordmark-name", t("header.name")), el("div", "wordmark-sub", t("header.subtitle")));
   header.append(logoSpan(40), wordmark);
-  if (sharing !== null) {
-    const badge = el("div", sharing ? "share-badge on" : "share-badge", t(sharing ? "header.sharing" : "header.paused"));
-    header.append(badge);
-  }
   return header;
 }
 

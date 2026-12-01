@@ -316,16 +316,6 @@ export const STYLES = `
     position: static; width: 100%; max-width: none; height: 100vh;
     border-left: 0; box-shadow: none; animation: none;
   }
-  .share-badge {
-    flex: none; padding: 6px 10px; border-radius: 999px; font-size: 13px; font-weight: 700;
-    background: rgba(255, 255, 255, 0.16); border: 2px solid rgba(255, 255, 255, 0.7);
-  }
-  @media (max-width: 360px) {
-    .panel.docked .header:has(.share-badge) { flex-wrap: wrap; }
-    .panel.docked .header:has(.share-badge) .wordmark { flex-basis: calc(100% - 52px); }
-    .panel.docked .share-badge { max-width: calc(100% - 52px); margin-inline-start: 52px; overflow-wrap: anywhere; }
-  }
-  .share-badge.on { background: #fff; color: var(--brand); border-color: #fff; }
 
   /* Website trust inside the verdict */
   .trust-site { margin-top: 12px; font-size: calc(16px * var(--scale)); word-break: break-all; }
