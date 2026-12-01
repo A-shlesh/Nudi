@@ -38,20 +38,19 @@ export function buildFamilyHelp(openSettings: () => void) {
   input.className = "ask-input";
   input.rows = 3;
   input.maxLength = 500;
-  const privacy = el("p", "muted");
+  // Shows exactly what goes to the family with her question (the website and a short summary).
   const details = el("p", "family-help-context");
   input.setAttribute("aria-describedby", "nudi-family-share-details");
-  privacy.id = "nudi-family-share-details";
+  details.id = "nudi-family-share-details";
   const talk = el("button", "btn secondary") as HTMLButtonElement;
   talk.type = "button";
   const send = el("button", "btn primary") as HTMLButtonElement;
   send.type = "submit";
   const actions = el("div", "controls-row");
   actions.append(talk, send);
-  form.append(label, input, details, privacy, actions);
+  form.append(label, input, details, actions);
 
   const calls = el("div", "family-help-calls");
-  const noNumber = el("p", "muted");
   const feedback = el("p", "family-help-status");
   feedback.setAttribute("role", "status");
   const inbox = el("section", "family-help-inbox");
@@ -59,7 +58,7 @@ export function buildFamilyHelp(openSettings: () => void) {
   const updates = el("span", "family-help-announcement");
   updates.setAttribute("role", "status");
   entrance.append(notice, updates);
-  dialog.append(close, heading, connection, settings, form, calls, noNumber, feedback, inbox);
+  dialog.append(close, heading, connection, settings, form, calls, feedback, inbox);
 
   let state: FamilyState | undefined;
   let page: FamilyPage = { site: null, summary: "" };
@@ -100,7 +99,6 @@ export function buildFamilyHelp(openSettings: () => void) {
     settings.hidden = connection.hidden;
     form.hidden = !sharing;
     label.textContent = t("familyHelp.question");
-    privacy.textContent = t("familyHelp.onlyShare");
     details.textContent = [draftPage.site && (t("familyHelp.website") + " · " + draftPage.site), draftPage.summary].filter(Boolean).join("\n");
     details.hidden = !details.textContent;
     talk.textContent = t(listening ? "familyHelp.listening" : "familyHelp.talk");
@@ -114,8 +112,6 @@ export function buildFamilyHelp(openSettings: () => void) {
       link.href = "tel:" + number;
       return link;
     }));
-    noNumber.textContent = t("familyHelp.callMissing");
-    noNumber.hidden = !paired || phones.length > 0;
   }
 
   function readReply(question: FamilyQuestion): void {
