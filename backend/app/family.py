@@ -1,25 +1,8 @@
-"""
-Family Link API: lets a family member help an elder with payments.
+"""Family Link pairing, approvals, questions and dashboard feeds.
 
-How pairing works:
-  1. Extension  POST /family/pair/start   -> 6-digit code (10 minutes) + elder token
-  2. Dashboard  POST /family/pair/join    -> enters the code, gets a family token
-  3. Extension shows "Sushant wants to connect. Allow?"
-     Extension  POST /family/pair/answer  -> the ELDER decides. Nothing is shared before "Allow".
-
-Security:
-  - Every later call needs a secret token ("Authorization: Bearer ..."), one for
-    the elder's extension and one for the family dashboard. Only a hash of each
-    secret is stored.
-  - Codes work once, expire after 10 minutes, and wrong guesses are limited.
-
-Privacy (what may be shared, and nothing else):
-  - events: only the kinds in EventIn below, with a level or an amount.
-    Never page text, never what was typed, never browsing history.
-  - approvals: the website name (domain only), the amount, and the trust reasons.
-    Two kinds: "payment" (may I pay?) and "site" (I think this website is fine;
-    please check). Approving a "site" request lets the elder's Nudi trust it.
-  - The elder can pause sharing at any time; then events are not stored.
+Family can see selected activity events, approval details, and questions the
+elder explicitly sends with the website domain and a short summary. Form
+values, passwords, payment credentials, and full page URLs stay private.
 """
 
 import hashlib
@@ -35,6 +18,8 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from .privacy import redact
+from .schemas import TrustReason
 from .services import ai_features, voice
 from .storage import Storage, make_storage
 from . import domain_trust
@@ -46,6 +31,8 @@ _storage: Storage | None = None
 CODE_SECONDS = 10 * 60
 MAX_JOIN_TRIES = 10  # wrong codes allowed per client every 10 minutes
 WEEK_SECONDS = 7 * 24 * 3600
+QUESTION_LIMIT = 5
+QUESTION_WINDOW_SECONDS = 60
 
 
 def storage() -> Storage:
@@ -201,7 +188,11 @@ def pair_status(family: dict = Depends(elder_family)):
     status = family["status"]
     if status == "waiting" and family["code_expires_at"] < _now():
         status = "expired"
-    return {"status": status, "family_name": family["family_name"], "sharing_on": family["sharing_on"]}
+    return {
+        "status": status,
+        "family_name": family["family_name"],
+        "sharing_on": family["sharing_on"],
+    }
 
 
 @router.post("/family/pair/answer")
@@ -263,6 +254,165 @@ def log_event(body: EventIn, family: dict = Depends(elder_family)):
     return {"stored": True}
 
 
+
+# Keep these family-specific rules aligned with redactFamilyText in the extension.
+_FAMILY_SECRET = r"(?:\b(?:password|passcode|otp|pin|cvv|cvc)\b|ಪಾಸ್‌?ವರ್ಡ್|ಒಟಿಪಿ|ಪಿನ್|पासवर्ड|ओटीपी|पिन)"
+_FAMILY_PRIVATE = re.compile(
+    rf"{_FAMILY_SECRET}(?:\s+(?:is|ಹೀಗಿದೆ|है)\s+|\s*[:=]\s*|\s+(?=\d))[\w@!$%*+./-]+"
+    r"|(?<!\d)\d{3,8}(?=[^\d\n]{0,20}(?:\botp\b|\bpin\b|\bcvv\b|\bcvc\b|ಒಟಿಪಿ|ಪಿನ್|ओटीपी|पिन))"
+    r"|(?<!\d)\d(?:[\s-]?\d){5,}(?!\d)",
+    re.IGNORECASE,
+)
+_FAMILY_URL = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
+_AMOUNT = r"\d{1,9}(?:\.\d{1,2})?(?!\d|[,.]\d)"
+_MONEY = r"(?:\d{1,2}(?:,\d{2}){1,3},\d{3}|\d{1,3}(?:,\d{3}){1,2}|\d{1,9})(?:\.\d{1,2})?(?!\d|[,.]\d)"
+_DAY = r"(?:0[1-9]|[12][0-9]|3[01])"
+_MONTH = r"(?:0[1-9]|1[0-2])"
+_FAMILY_PUBLIC_NUMBER = re.compile(
+    rf"(?:₹|\brs\.?(?![a-z])|\binr\b)\s*{_MONEY}"
+    rf"|\b(?:pay|costs?|charges?|charged)\s+{_AMOUNT}"
+    rf"|\bwants?\s+{_AMOUNT}(?=,?\s+(?:should|do)\s+I\s+pay\b)"
+    r"|\bpin(?:\s+code)?\s+[1-9][0-9]{5}(?!\d|[ -]\d)"
+    rf"|(?<![\d/-])(?:{_DAY}([/-]){_MONTH}\1[0-9]{{4}}|[0-9]{{4}}-{_MONTH}-{_DAY})(?![\d/-])",
+    re.IGNORECASE,
+)
+_SECRET_BEFORE = re.compile(
+    rf"(?:{_FAMILY_SECRET}|\b(?:account|card|aadhaar|aadhar) (?:number|no|id)\b)[^\d.!?;,]{{0,24}}$",
+    re.IGNORECASE,
+)
+_PIN_CONTEXT = re.compile(
+    r"\b(?:atm|upi|bank|card|account|security|verification|debit|credit|payment)\b[^\d.!?;,]{0,24}$",
+    re.IGNORECASE,
+)
+_SECRET_AFTER = re.compile(
+    rf"^\s+(?:is|was)\s+(?:(?:my|your|their|the)\s+)?(?:(?:bank|card|atm|upi|credit card|debit card)\s+)?{_FAMILY_SECRET}",
+    re.IGNORECASE,
+)
+_FAMILY_MARKER = re.compile(r"[\ue010\ue011]")
+
+
+_QUICK_REPLIES = {
+    "wait_call": {
+        "en": "Wait, I'll call you.",
+        "kn": "ಸ್ವಲ್ಪ ಕಾಯಿರಿ. ನಾನು ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತೇನೆ.",
+        "hi": "थोड़ा इंतज़ार कीजिए, अभी फ़ोन आएगा।",
+    },
+    "stop_payment": {
+        "en": "Don't pay. Close this page.",
+        "kn": "ಹಣ ಪಾವತಿಸಬೇಡಿ. ಈ ಪುಟವನ್ನು ಮುಚ್ಚಿ.",
+        "hi": "भुगतान मत कीजिए। यह पेज बंद कर दीजिए।",
+    },
+}
+
+
+class QuestionIn(BaseModel):
+    id: str = Field(pattern=r"^[0-9]{13}-[a-f0-9-]{36}$")
+    question: str = Field(min_length=1, max_length=500)
+    site: str | None = Field(default=None, max_length=253)
+    summary: str = Field(default="", max_length=240)
+    language: Literal["en", "kn", "hi"] = "en"
+
+
+class ReplyIn(BaseModel):
+    text: str | None = Field(default=None, max_length=500)
+    quick: Literal["wait_call", "stop_payment"] | None = None
+
+
+class CallNumberIn(BaseModel):
+    number: str | None = Field(default=None, pattern=r"^\+[1-9][0-9]{7,14}$")
+
+
+def _call_number(family: dict) -> str | None:
+    record = storage().get_family(f"call#{family['family_id']}")
+    return record["number"] if record else None
+
+
+@router.post("/family/call-number")
+def set_call_number(body: CallNumberIn, family: dict = Depends(helper_family)):
+    if family["status"] != "paired":
+        raise HTTPException(409, "Family Link is not connected.")
+    storage().put_family({"family_id": f"call#{family['family_id']}", "number": body.number})
+    return {"call_number": body.number}
+
+
+def _shared_text(text: str) -> str:
+    text = _FAMILY_URL.sub("[hidden]", _FAMILY_MARKER.sub("", " ".join(text.split())))
+    kept: list[tuple[str, str]] = []
+
+    def protect(match: re.Match) -> str:
+        value = match.group(0)
+        before = text[max(0, match.start() - 60):match.start()]
+        if (_SECRET_BEFORE.search(before) or _SECRET_AFTER.match(text[match.end():])
+                or (value.lower().startswith("pin") and _PIN_CONTEXT.search(before))):
+            return "[hidden]"
+        marker = "\ue010" + str(len(kept)).translate("".maketrans("0123456789", "abcdefghij")) + "\ue011"
+        kept.append((marker, value))
+        return marker
+
+    result = _FAMILY_PRIVATE.sub("[hidden]", redact(_FAMILY_PUBLIC_NUMBER.sub(protect, text)))
+    for marker, original in kept:
+        result = result.replace(marker, original)
+    return result
+
+
+def _require_sharing(family: dict) -> None:
+    if family["status"] != "paired" or not family["sharing_on"]:
+        raise HTTPException(409, "Family Link is not on.")
+
+
+@router.post("/family/questions")
+def send_question(body: QuestionIn, family: dict = Depends(elder_family)):
+    _require_sharing(family)
+    question = _shared_text(body.question)
+    if not question.replace("[hidden]", "").strip():
+        raise HTTPException(422, "Enter a question without private details.")
+    item = {
+        "id": body.id,
+        "at": _now(),
+        "question": question,
+        "site": _clean_site(body.site) if body.site and body.site != "localhost" else body.site,
+        "summary": _shared_text(body.summary),
+        "language": body.language,
+        "reply": None,
+    }
+    db = storage()
+    family_id = family["family_id"]
+    if db.add_question(family_id, item, since=item["at"] - QUESTION_WINDOW_SECONDS, limit=QUESTION_LIMIT):
+        return item
+    previous = db.get_question(family_id, body.id)
+    if previous:
+        return previous
+    raise HTTPException(
+        429, "Please wait before sending another question.",
+        headers={"Retry-After": str(QUESTION_WINDOW_SECONDS)},
+    )
+
+
+@router.get("/family/questions")
+def elder_questions(family: dict = Depends(elder_family)):
+    return {
+        "questions": storage().list_questions(family["family_id"]) if family["status"] == "paired" else [],
+        "call_number": _call_number(family) if family["status"] == "paired" else None,
+    }
+
+
+@router.post("/family/questions/{question_id}/reply")
+def reply_to_question(question_id: str, body: ReplyIn, family: dict = Depends(helper_family)):
+    _require_sharing(family)
+    db = storage()
+    family_id = family["family_id"]
+    item = db.get_question(family_id, question_id)
+    if not item:
+        raise HTTPException(404, "No such question.")
+    reply = _QUICK_REPLIES[body.quick][item["language"]] if body.quick else _shared_text(body.text or "")
+    if not reply.replace("[hidden]", "").strip():
+        raise HTTPException(422, "Enter a reply without private details.")
+    item.update(reply=reply, replied_at=_now())
+    if not db.reply_to_question(family_id, item):
+        raise HTTPException(409, "This question already has a reply.")
+    return item
+
+
 # ---------------------------------------------------------------------------
 # Approvals
 # ---------------------------------------------------------------------------
@@ -282,18 +432,21 @@ class DecisionIn(BaseModel):
 
 def _clean_site(site: str) -> str:
     """Host name only, even if a full address (with path, ?query, #part or user:password@) was sent."""
-    host = (urlparse(site if "://" in site else "//" + site).hostname or "").lower().removeprefix("www.")
+    try:
+        host = (urlparse(site if "://" in site else "//" + site).hostname or "").lower().removeprefix("www.")
+    except ValueError:
+        host = ""
     if not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", host):
         raise HTTPException(422, "The website must be a plain domain name.")
     return host
 
 
-def _server_reasons(site: str, age_days: int | None) -> list[str]:
+def _server_reasons(site: str, age_days: int | None) -> list[TrustReason]:
     """The reasons are written HERE from the domain and its age, never copied from the client,
     so no page text can ever reach the family."""
     _, age_reasons = domain_trust.age_reasons(age_days)
     _, brand_reasons, _ = domain_trust.lookalike_reasons(registrable_domain(site), site)
-    return [r.message_simple for r in age_reasons + brand_reasons if r.code != "OFFICIAL_BRAND"]
+    return [reason for reason in age_reasons + brand_reasons if reason.code != "OFFICIAL_BRAND"]
 
 
 def voice_note_text(elder: str, amount: str | None, site: str, age_days: int | None, kind: str = "payment") -> str:
@@ -325,7 +478,8 @@ def create_approval(body: ApprovalIn, family: dict = Depends(elder_family)):
         "kind": body.kind,
         "site": site,
         "amount": amount,
-        "reasons": reasons,
+        "reasons": [reason.message_simple for reason in reasons],
+        "reason_codes": [reason.code for reason in reasons],
         "voice_text": text,
         "voice_b64": audio.hex() if audio else None,  # hex keeps it a plain string
     }
@@ -427,20 +581,30 @@ def feed(family_id: str, family: dict = Depends(helper_family)):
         raise HTTPException(403, "Not your family")
     elder, helper = family["elder_name"], family["family_name"] or "you"
     events = storage().list_events(family_id) if family["status"] == "paired" else []
-    approvals = storage().list_approvals(family_id) if family["status"] == "paired" else []
+    paired = family["status"] == "paired"
+    approvals = storage().list_approvals(family_id) if paired else []
+    questions = storage().list_questions(family_id) if paired else []
     return {
         "status": family["status"],
         "elder_name": elder,
         "family_name": family["family_name"],
         "sharing_on": family["sharing_on"],
+        "call_number": _call_number(family) if paired else None,
+        "questions": questions,
         "pending": [
             {k: a[k] for k in ("id", "at", "site", "amount", "reasons", "voice_text")}
-            | {"kind": a.get("kind", "payment"), "has_voice": bool(a.get("voice_b64"))}
+            | {"kind": a.get("kind", "payment"), "has_voice": bool(a.get("voice_b64")), "reason_codes": a.get("reason_codes", [])}
             for a in approvals
             if a["status"] == "pending"
         ],
+        "decisions": [
+            {k: a[k] for k in ("id", "site", "status", "decided_at")}
+            | {"kind": a.get("kind", "payment")}
+            for a in approvals if a["status"] != "pending" and "decided_at" in a
+        ],
         "events": [
-            {"id": e["id"], "at": e["at"], "icon": icon, "text": text}
+            {k: e[k] for k in ("id", "at", "kind", "amount", "amount_saved", "level", "site", "amount_text") if k in e}
+            | {"icon": icon, "text": text}
             for e in events[:50]
             for icon, text in [describe(e, elder, helper)]
         ],

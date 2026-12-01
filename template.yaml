@@ -1,7 +1,7 @@
 # AWS SAM template: runs the Nudi backend in the cloud.
 #
 #   API Gateway (HTTP API)  ->  one Lambda function (FastAPI via Mangum)
-#                               -> 3 DynamoDB tables (Family Link)
+#                               -> 4 DynamoDB tables (Family Link)
 #                               -> Amazon Bedrock (optional AI)
 #
 # Choose an AWS region that supports CloudFormation and your Bedrock model.
@@ -72,19 +72,22 @@ Resources:
           FAMILIES_TABLE: !Ref FamiliesTable
           EVENTS_TABLE: !Ref EventsTable
           APPROVALS_TABLE: !Ref ApprovalsTable
+          QUESTIONS_TABLE: !Ref QuestionsTable
           GEMINI_API_KEY: !Ref GeminiApiKey
           GROQ_API_KEY: !Ref GroqApiKey
           BEDROCK_MODEL_ID: !Ref BedrockModelId
           ELEVENLABS_API_KEY: !Ref ElevenLabsApiKey
           ELEVENLABS_VOICE_ID: !Ref ElevenLabsVoiceId
       Policies:
-        # Read/write ONLY these three tables.
+        # Read and write Family Link tables.
         - DynamoDBCrudPolicy:
             TableName: !Ref FamiliesTable
         - DynamoDBCrudPolicy:
             TableName: !Ref EventsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref ApprovalsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref QuestionsTable
         # Call models on Bedrock (through inference profiles) and nothing else.
         - Statement:
             - Effect: Allow
@@ -127,6 +130,17 @@ Resources:
         - { AttributeName: id, KeyType: RANGE }
 
   ApprovalsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: family_id, AttributeType: S }
+        - { AttributeName: id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: family_id, KeyType: HASH }
+        - { AttributeName: id, KeyType: RANGE }
+
+  QuestionsTable:
     Type: AWS::DynamoDB::Table
     Properties:
       BillingMode: PAY_PER_REQUEST

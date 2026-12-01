@@ -1,15 +1,11 @@
-// Family Link, extension side (runs in the background worker).
-// Keeps the pairing state in Chrome's storage and talks to the backend.
-//
-// Privacy: the ONLY things ever sent are the small events in FamilyEvent
-// (types.ts) and requests to family: "may I pay?" (site name, amount) and
-// "is this website fine?" (site name). The backend writes the reasons itself.
-// Never page text, never what was typed, never browsing history.
-// If sharing is paused, events are not sent at all.
+// Family Link pairing, events, approvals and questions in the background worker.
+// Sharing covers selected events, approval details, and questions the elder sends with a domain and summary.
+// Form values, credentials and full page URLs are kept out of these messages.
 
 import { BACKEND_URL } from "../config";
-import type { ApprovalStatus, BackgroundRequest, FamilyEvent, FamilyState } from "../types";
+import type { ApprovalStatus, BackgroundRequest, FamilyEvent, FamilyInbox, FamilyQuestion, FamilyState } from "../types";
 import { getJson, postForJson } from "./api";
+import { redactFamilyText } from "./sanitize";
 
 // Keep the existing local pairing and give each cloud backend its own pairing.
 const STORAGE_KEY = BACKEND_URL === "http://localhost:8787" ? "nudiFamily" : `nudiFamily:${BACKEND_URL}`;
@@ -117,6 +113,21 @@ export async function handleFamily(request: BackgroundRequest): Promise<unknown>
         state.elderToken!,
       );
     }
+
+    case "family:questions":
+      return state.status === "paired" && state.elderToken
+        ? getJson<FamilyInbox>("/family/questions", state.elderToken)
+        : { questions: [], call_number: null };
+
+    case "family:send-question":
+      if (!canShare(state)) throw new Error("Family Link is not on.");
+      return postForJson<FamilyQuestion>("/family/questions", {
+        id: request.id,
+        question: redactFamilyText(request.question),
+        site: request.site,
+        summary: redactFamilyText(request.summary),
+        language: request.language,
+      }, state.elderToken!);
 
     case "family:approval-status": {
       const reply = await getJson<{ status: ApprovalStatus }>(`/approvals/${request.approvalId}`, state.elderToken ?? "");

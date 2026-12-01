@@ -1,261 +1,396 @@
-// Nudi family dashboard logic.
-// 1. Pair: send the 6-digit code -> get a family token (kept in this phone's browser).
-// 2. Wait until the elder taps "Allow" in Nudi.
-// 3. Every 3 seconds, read the feed: payment requests on top, then activity.
-// The backend address is this same website, so nothing needs configuring.
+// Pair a family member, show pending requests, and send their decisions and replies.
+
+import { language, locale, setLanguage, t } from "./i18n.js";
 
 const POLL_MS = 3000;
-const SAVE_KEY = "nudiFamilyDashboard";
-
-// ---------- Small helpers ----------
-
+const SESSION_KEY = "nudiFamilyDashboard";
+const LANGUAGE_KEY = "nudiFamilyDashboardLanguage";
 const $ = (id) => document.getElementById(id);
 
-function show(screenId) {
-  for (const id of ["pair-screen", "wait-screen", "feed-screen"]) $(id).hidden = id !== screenId;
-}
-
-/** Make an element with plain text (never HTML, so nothing from the server can inject code). */
-function el(tag, className, text) {
+function element(tag, className = "", text = "") {
   const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
+  node.className = className;
+  node.textContent = text;
   return node;
 }
 
-function loadSaved() {
+function save(key, value) {
   try {
-    return JSON.parse(localStorage.getItem(SAVE_KEY)) || null;
-  } catch {
-    return null; // storage blocked: the user just pairs again
+    if (value) localStorage.setItem(key, JSON.stringify(value));
+    else localStorage.removeItem(key);
+  } catch { /* Keep the current session in memory. */ }
+}
+
+function load(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+}
+
+let session = load(SESSION_KEY);
+let feed = null;
+let refreshing = false;
+let lastFeed = "";
+let lastPhone = "";
+let digestKey = "";
+let activeScreen = "";
+const complete = new Set();
+const cards = new Map();
+const announced = new Set();
+
+function show(screen, moveFocus = false) {
+  if (activeScreen === screen) return;
+  const hadFocus = !!document.activeElement?.closest("main");
+  activeScreen = screen;
+  for (const id of ["pair-screen", "wait-screen", "feed-screen"]) $(id).hidden = id !== screen;
+  if (moveFocus || hadFocus) {
+    const heading = $(screen).querySelector("h1");
+    heading.tabIndex = -1;
+    heading.focus();
   }
 }
 
-function save(value) {
-  try {
-    if (value) localStorage.setItem(SAVE_KEY, JSON.stringify(value));
-    else localStorage.removeItem(SAVE_KEY);
-  } catch {
-    /* fine: kept in memory only */
-  }
+function disconnect(message) {
+  session = null;
+  feed = null;
+  lastFeed = "";
+  lastPhone = "";
+  digestKey = "";
+  cards.clear();
+  complete.clear();
+  announced.clear();
+  $("requests").replaceChildren();
+  for (const id of ["action-feedback", "phone-feedback", "digest-text"]) $(id).textContent = "";
+  $("phone").value = "";
+  $("code").value = "";
+  $("pair-error").textContent = message ? t(message) : "";
+  save(SESSION_KEY, null);
+  show("pair-screen", true);
 }
 
-let session = loadSaved(); // { familyId, token, myName }
-
-async function api(path, options = {}) {
+async function api(path, body, current = session) {
   const headers = { "Content-Type": "application/json" };
-  if (session?.token) headers.Authorization = `Bearer ${session.token}`;
-  const response = await fetch(path, { ...options, headers });
-  if (response.status === 401) {
-    save(null);
-    session = null;
-    show("pair-screen");
-    throw new Error("Not connected");
+  if (current?.token) headers.Authorization = "Bearer " + current.token;
+  const options = body === undefined ? { headers } : { headers, method: "POST", body: JSON.stringify(body) };
+  const result = await fetch(path, options);
+  if (result.status === 401 && current && current === session) disconnect("disconnected");
+  return result;
+}
+
+function button(label, className, type = "button") {
+  const item = element("button", "btn " + className, t(label));
+  item.type = type;
+  return item;
+}
+
+function currency(amount) {
+  return new Intl.NumberFormat(locale, { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 })
+    .format(amount ?? 0);
+}
+
+function timeNode(seconds) {
+  const date = new Date(seconds * 1000);
+  const formatted = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);
+  const node = element("time", "", formatted);
+  node.dateTime = date.toISOString();
+  return node;
+}
+
+async function submitRequest(card, request, path, body, success) {
+  const controls = [...card.querySelectorAll("button, textarea")];
+  controls.forEach((control) => { control.disabled = true; });
+  const feedback = $("action-feedback");
+  feedback.classList.remove("error");
+  feedback.textContent = t("checking");
+  const current = session;
+  try {
+    const response = await api(path, body, current);
+    if (current !== session) return;
+    if (!response.ok) {
+      feedback.classList.add("error");
+      feedback.textContent = t(response.status === 409 || response.status === 404 ? "alreadyAnswered" : "updateError");
+      void refresh();
+      return;
+    }
+    complete.add(request.id);
+    feedback.textContent = t(success);
+    $("needs-title").focus();
+    drawRequests();
+    void refresh();
+  } catch {
+    if (current !== session) return;
+    feedback.classList.add("error");
+    feedback.textContent = t("updateError");
+  } finally {
+    controls.forEach((control) => { control.disabled = false; });
   }
-  return response;
 }
 
-function timeAgo(seconds) {
-  const diff = Math.max(0, Date.now() / 1000 - seconds);
-  if (diff < 60) return "just now";
-  if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} h ago`;
-  return new Date(seconds * 1000).toLocaleDateString();
-}
+function questionCard(item, draft) {
+  const card = element("article", "card request stack");
+  card.append(element("h3", "", t("questionFrom", { name: feed.elder_name })));
+  const question = element("p", "question", item.question);
+  question.lang = item.language;
+  card.append(question);
+  if (item.site) card.append(element("p", "detail", item.site));
+  if (item.summary) card.append(element("p", "detail", item.summary));
 
-const rupees = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+  const path = "/family/questions/" + encodeURIComponent(item.id) + "/reply";
+  const reply = (body) => submitRequest(card, item, path, body, "replySent");
+  const opts = element("div", "buttons");
+  const call = button("waitCall", "secondary");
+  const stop = button("stopPayment", "danger");
+  call.onclick = () => reply({ quick: "wait_call" });
+  stop.onclick = () => reply({ quick: "stop_payment" });
+  opts.append(call, stop);
 
-// Small line icons for the activity list (fixed strings, safe to use as HTML).
-const ICONS = {
-  task: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
-  danger: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
-  caution: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
-  saved: '<path d="M20 6 9 17l-5-5"/>',
-  paid: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
-  blocked: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
-  ask: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
-  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
-  pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
-};
-
-function iconEl(name) {
-  const box = el("div", `event-icon i-${name}`);
-  box.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.task}</svg>`;
-  return box;
-}
-
-// ---------- Approvals ----------
-
-// Two kinds of request: "payment" (may I pay?) and "site" (I think this website is fine).
-const decided = new Map(); // approval id -> { decision, kind } (shown for a while)
-const announced = new Set(); // approvals we already buzzed for (the dashboard never speaks: family members read it)
-
-const DECIDED_TEXT = {
-  payment: {
-    approved: "You approved the payment. Nudi will still ask them to confirm.",
-    blocked: "You blocked the payment. Nudi has stopped it.",
-  },
-  site: {
-    approved: "You said the website is fine. Nudi will stop warning them about it.",
-    blocked: "You said the website is not safe. Nudi will keep warning them.",
-  },
-};
-
-async function decide(approval, decision) {
-  const response = await api(`/approvals/${approval.id}/decision`, {
-    method: "POST",
-    body: JSON.stringify({ decision }),
-  });
-  if (response.ok) decided.set(approval.id, { decision, kind: approval.kind || "payment" });
-  refresh();
-}
-
-function approvalCard(approval, elderName) {
-  const isSite = approval.kind === "site";
-  const card = el("article", "approval");
-  card.setAttribute("aria-label", isSite ? "Website check request" : "Payment request");
-  if (isSite) {
-    card.append(
-      el("h3", "", `${elderName} thinks this website is fine`),
-      el("div", "site big", approval.site),
-      el("p", "muted", "Nudi warned them about it. Only say yes if you know this is the real website."),
-    );
-  } else {
-    card.append(
-      el("h3", "", `${elderName} wants to pay`),
-      el("div", "amount", approval.amount || "an amount"),
-      el("div", "site", `to ${approval.site}`),
-    );
-  }
-  if (approval.reasons.length) {
-    card.append(el("p", "muted", "Nudi is worried because:"));
-    const list = el("ul");
-    approval.reasons.forEach((reason) => list.append(el("li", "", reason)));
-    card.append(list);
-  }
-  const approve = el("button", "btn approve", isSite ? "Yes, it is fine" : "Approve");
-  const block = el("button", "btn block", isSite ? "No, keep warning" : "Block");
-  approve.onclick = () => decide(approval, "approved");
-  block.onclick = () => decide(approval, "blocked");
-  const buttons = el("div", "buttons");
-  buttons.append(approve, block);
-  card.append(buttons);
+  const form = element("form", "reply-form stack");
+  const label = element("label", "", t("reply"));
+  const textarea = element("textarea");
+  textarea.id = "reply-" + item.id;
+  textarea.rows = 2;
+  textarea.required = true;
+  textarea.maxLength = 500;
+  textarea.value = draft ?? "";
+  label.htmlFor = textarea.id;
+  form.append(label, textarea, button("sendReply", "primary", "submit"));
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    if (textarea.value.trim()) void reply({ text: textarea.value.trim() });
+    else textarea.focus();
+  };
+  if (feed.sharing_on) card.append(opts, form);
   return card;
 }
 
-// ---------- Drawing the feed ----------
-
-function drawFeed(feed) {
-  $("subtitle").textContent = `Helping ${feed.elder_name}`;
-  const sharing = $("sharing");
-  sharing.className = feed.sharing_on ? "pill on" : "pill off";
-  sharing.textContent = feed.sharing_on ? `${feed.elder_name} is sharing with you` : `${feed.elder_name} paused sharing`;
-
-  $("sum-tasks").textContent = feed.summary.tasks_done;
-  $("sum-blocked").textContent = feed.summary.scams_blocked;
-  $("sum-saved").textContent = rupees(feed.summary.money_saved);
-
-  const approvals = $("approvals");
-  approvals.replaceChildren();
-  for (const [id, { decision, kind }] of decided) {
-    approvals.append(el("div", `decided ${decision}`, DECIDED_TEXT[kind][decision]));
-    setTimeout(() => decided.delete(id), 8000);
-  }
-  for (const approval of feed.pending) {
-    approvals.append(approvalCard(approval, feed.elder_name));
-    if (!announced.has(approval.id)) {
-      announced.add(approval.id);
-      navigator.vibrate?.([200, 100, 200]); // a silent buzz so a new request is noticed
-    }
+function approvalCard(item) {
+  const card = element("article", "card request approval stack");
+  const siteCheck = item.kind === "site";
+  card.append(element("h3", "", t(siteCheck ? "siteRequest" : "paymentRequest", { name: feed.elder_name })));
+  if (!siteCheck) card.append(element("p", "amount", item.amount || t("pendingAmount")));
+  card.append(element("p", "detail", item.site));
+  if (siteCheck) card.append(element("p", "detail", t("websiteAdvice")));
+  if (item.reasons.length) {
+    card.append(element("p", "detail", t("reasons")));
+    const list = element("ul", "detail");
+    item.reasons.forEach((reason, index) => {
+      const localized = t(item.reason_codes?.[index]) || t("reasonUnknown");
+      list.append(element("li", "", language === "en" ? reason : localized));
+    });
+    card.append(list);
   }
 
-  const list = $("events");
-  list.replaceChildren();
-  for (const event of feed.events) {
-    const item = el("li", "event");
-    const words = el("div");
-    words.append(el("div", "", event.text), el("div", "event-time", timeAgo(event.at)));
-    item.append(iconEl(event.icon), words);
-    list.append(item);
-  }
-  $("empty").hidden = feed.events.length > 0;
+  const path = "/approvals/" + encodeURIComponent(item.id) + "/decision";
+  const decide = (decision) => submitRequest(card, item, path, { decision }, "decisionSaved");
+  const approve = button(siteCheck ? "trust" : "approve", "secondary");
+  const block = button(siteCheck ? "keepWarning" : "block", "danger");
+  approve.onclick = () => decide("approved");
+  block.onclick = () => decide("blocked");
+  const actions = element("div", "buttons");
+  actions.append(approve, block);
+  card.append(actions);
+  return card;
 }
 
-// ---------- Weekly note (AI-written, or from the numbers when offline) ----------
-
-const DIGEST_EVERY_MS = 60_000; // the note changes slowly; this also saves the free AI limit
-let lastDigestAt = 0;
-let lastEventCount = -1;
-
-const AI_NAMES = { ollama: "an AI on their own computer (Ollama)", gemini: "Gemini AI", groq: "Groq AI", bedrock: "AWS Bedrock AI" };
-
-async function refreshDigest(eventCount) {
-  const due = Date.now() - lastDigestAt > DIGEST_EVERY_MS || eventCount !== lastEventCount;
-  if (!due) return;
-  lastDigestAt = Date.now();
-  lastEventCount = eventCount;
-  try {
-    const response = await api(`/family/${session.familyId}/digest`);
-    if (!response.ok) return;
-    const { digest, mode } = await response.json();
-    $("digest-text").textContent = digest;
-    $("digest-by").textContent = AI_NAMES[mode] ? `Written by Nudi with ${AI_NAMES[mode]}` : "Written by Nudi from this week's numbers";
-  } catch {
-    /* keep the last note */
+function drawRequests() {
+  const list = $("requests");
+  const approvals = (feed.pending ?? []).map((item) => ({ item, isApproval: true }));
+  const questions = (feed.questions ?? []).filter((item) => !item.reply).map((item) => ({ item, isApproval: false }));
+  const pending = [...approvals, ...questions].filter(({ item }) => !complete.has(item.id));
+  pending.sort((a, b) => b.item.at - a.item.at);
+  const open = new Set(pending.map(({ item }) => item.id));
+  for (const [id, entry] of cards) {
+    if (open.has(id)) continue;
+    if (entry.node.contains(document.activeElement)) $("needs-title").focus();
+    entry.node.remove();
+    cards.delete(id);
+    announced.delete(id);
   }
+  pending.forEach(({ item, isApproval }, index) => {
+    const old = cards.get(item.id);
+    const key = JSON.stringify([language, feed.elder_name, isApproval || feed.sharing_on, item]);
+    let node = old?.node;
+    if (old?.key !== key) {
+      node = isApproval ? approvalCard(item) : questionCard(item, old?.node.querySelector("textarea")?.value);
+      old?.node.replaceWith(node);
+      cards.set(item.id, { key, node });
+    }
+    if (list.children[index] !== node) list.insertBefore(node, list.children[index] ?? null);
+    if (!announced.has(item.id)) {
+      announced.add(item.id);
+      navigator.vibrate?.([200, 100, 200]);
+    }
+  });
+  const count = t("requestCount", { count: pending.length.toLocaleString(locale) });
+  if ($("request-count").textContent !== count) $("request-count").textContent = count;
+  $("no-requests").hidden = pending.length > 0;
+}
+
+function drawHistory() {
+  const summary = feed.summary;
+  $("sum-blocked").textContent = summary.scams_blocked.toLocaleString(locale);
+  $("sum-saved").textContent = currency(summary.money_saved);
+  const history = [];
+  for (const event of feed.events) {
+    if (event.kind === "payment_blocked" || event.icon === "blocked") {
+      history.push({ at: event.at, text: event.amount
+        ? t("paymentStoppedAmount", { amount: currency(event.amount) }) : t("paymentStopped") });
+    }
+    if (event.kind === "addon_removed" || event.icon === "saved") {
+      history.push({ at: event.at, text: t("extraRemoved", { amount: currency(event.amount_saved) }) });
+    }
+  }
+  for (const item of feed.decisions ?? []) {
+    const key = (item.kind === "site" ? "site" : "payment") + (item.status === "approved" ? "Approved" : "Blocked");
+    history.push({ at: item.decided_at, text: t(key, { site: item.site }) });
+  }
+  history.sort((a, b) => b.at - a.at);
+  $("events").replaceChildren(...history.slice(0, 8).map(({ at, text }) => {
+    const row = element("li", "event");
+    row.append(element("span", "", text), timeNode(at));
+    return row;
+  }));
+  $("empty").hidden = history.length > 0;
+}
+
+async function drawDigest() {
+  if (!feed || !$("digest").open) return;
+  const summary = feed.summary;
+  const key = JSON.stringify([language, session?.familyId, summary, feed.events[0]?.id]);
+  if (key === digestKey) return;
+  digestKey = key;
+  const count = (n) => n.toLocaleString(locale);
+  $("digest-text").textContent = t("digest", {
+    tasks: count(summary.tasks_done), stopped: count(summary.scams_blocked), amount: currency(summary.money_saved),
+  });
+  if (language !== "en") return;
+  const current = session;
+  try {
+    const result = await api("/family/" + current.familyId + "/digest", undefined, current);
+    if (!result.ok) return;
+    const { digest } = await result.json();
+    if (session === current && digestKey === key) $("digest-text").textContent = digest;
+  } catch { /* Keep the note built from the numbers. */ }
+}
+
+function drawFeed() {
+  const sharing = $("sharing");
+  sharing.classList.toggle("paused", !feed.sharing_on);
+  sharing.textContent = t(feed.sharing_on ? "sharing" : "paused", { name: feed.elder_name });
+  if ($("phone").value === lastPhone && document.activeElement !== $("phone")) {
+    $("phone").value = feed.call_number ?? "";
+  }
+  lastPhone = feed.call_number ?? "";
+  drawRequests();
+  drawHistory();
+  void drawDigest();
 }
 
 async function refresh() {
-  if (!session) return show("pair-screen");
+  const current = session;
+  if (!current || refreshing) return;
+  refreshing = true;
   try {
-    const response = await api(`/family/${session.familyId}/feed`);
-    if (!response.ok) return;
-    const feed = await response.json();
-    if (feed.status === "rejected") {
-      save(null);
-      session = null;
-      $("pair-error").textContent = "They chose not to connect.";
-      return show("pair-screen");
+    const response = await api("/family/" + current.familyId + "/feed", undefined, current);
+    if (!response.ok) throw new Error();
+    const result = await response.json();
+    if (current !== session) return;
+    if (result.status === "rejected" || result.status === "unpaired") {
+      disconnect("disconnected");
+      return;
     }
-    if (feed.status !== "paired") {
-      $("wait-name").textContent = session.myName;
-      $("wait-title").textContent = `Waiting for ${feed.elder_name} to allow…`;
-      return show("wait-screen");
+    if (result.status !== "paired") {
+      $("wait-title").textContent = t("waiting", { name: result.elder_name });
+      show("wait-screen");
+      return;
     }
-    drawFeed(feed);
+    feed = result;
+    const signature = JSON.stringify(result);
+    if (signature !== lastFeed) {
+      lastFeed = signature;
+      drawFeed();
+    }
+    if ($("action-feedback").textContent === t("updateError") && !$("action-feedback").classList.contains("error")) {
+      $("action-feedback").textContent = "";
+    }
     show("feed-screen");
-    refreshDigest(feed.events.length);
   } catch {
-    /* offline for a moment: try again on the next tick */
+    if (current !== session) return;
+    const status = activeScreen === "feed-screen" ? $("action-feedback") : $("wait-title");
+    if (!status.textContent || activeScreen === "wait-screen") status.textContent = t("updateError");
+  } finally {
+    refreshing = false;
   }
 }
 
-// ---------- Pairing ----------
-
 $("pair-form").onsubmit = async (event) => {
   event.preventDefault();
+  const submit = event.submitter;
+  if (submit) submit.disabled = true;
   $("pair-error").textContent = "";
-  const response = await fetch("/family/pair/join", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code: $("code").value.trim(), family_name: $("name").value.trim() || "Sushant" }),
-  });
-  if (!response.ok) {
-    const problem = await response.json().catch(() => ({}));
-    $("pair-error").textContent = typeof problem.detail === "string" ? problem.detail : "Please check the 6 digits.";
+  try {
+    const result = await api("/family/pair/join", { code: $("code").value, family_name: $("name").value.trim() || "Sushant" }, null);
+    if (!result.ok) {
+      $("pair-error").textContent = t(result.status === 429 ? "tooMany" : result.status < 500 ? "badCode" : "updateError");
+      return;
+    }
+    const joined = await result.json();
+    session = { familyId: joined.family_id, token: joined.family_token };
+    save(SESSION_KEY, session);
+    $("wait-title").textContent = t("waiting", { name: joined.elder_name });
+    show("wait-screen", true);
+    void refresh();
+  } catch {
+    $("pair-error").textContent = t("updateError");
+  } finally {
+    if (submit) submit.disabled = false;
+  }
+};
+
+$("phone-form").onsubmit = async (event) => {
+  event.preventDefault();
+  const field = $("phone");
+  const feedback = $("phone-feedback");
+  const number = field.value.trim().replace(/[\s()-]/g, "");
+  if (number && !/^\+[1-9][0-9]{7,14}$/.test(number)) {
+    feedback.textContent = t("phoneInvalid");
+    field.focus();
     return;
   }
-  const reply = await response.json();
-  session = { familyId: reply.family_id, token: reply.family_token, myName: $("name").value.trim() || "Sushant" };
-  save(session);
-  refresh();
+  const submit = event.submitter;
+  if (submit) submit.disabled = true;
+  feedback.textContent = t("checking");
+  const current = session;
+  try {
+    const result = await api("/family/call-number", { number: number || null }, current);
+    if (current !== session) return;
+    if (!result.ok) throw new Error();
+    lastPhone = number;
+    field.value = number;
+    feedback.textContent = t("phoneSaved");
+    void refresh();
+  } catch {
+    if (current === session) feedback.textContent = t("updateError");
+  } finally {
+    if (submit) submit.disabled = false;
+  }
 };
 
-$("unlink").onclick = () => {
-  save(null);
-  session = null;
+$("language").value = load(LANGUAGE_KEY) || "en";
+setLanguage($("language").value);
+$("language").onchange = (event) => {
+  setLanguage(event.target.value);
+  save(LANGUAGE_KEY, language);
+  if (feed) drawFeed();
+  else if (session) void refresh();
+};
+$("digest").ontoggle = drawDigest;
+$("unlink").onclick = () => disconnect();
+$("cancel-pair").onclick = () => disconnect();
+
+if (session) {
+  $("wait-title").textContent = t("checking");
+  show("wait-screen");
+  void refresh();
+} else {
   show("pair-screen");
-};
-
-refresh();
+}
 setInterval(refresh, POLL_MS);

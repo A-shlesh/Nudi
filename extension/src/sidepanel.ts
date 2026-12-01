@@ -18,6 +18,7 @@ import { createAskBox, type AskBox } from "./lib/askBox";
 import { buildConfused } from "./lib/confused";
 import { applyTextSize, buildControls } from "./lib/controls";
 import { clearExplain, explainSlot, startExplain } from "./lib/explainCard";
+import { buildFamilyHelp } from "./lib/familyHelp";
 import { buildFamilySection } from "./lib/familyPanel";
 import { addHistory, applyTrusted, getTrusted } from "./lib/history";
 import { buildHistorySection } from "./lib/historyPanel";
@@ -29,6 +30,7 @@ import { cachePage, getCachedPage, pageKey } from "./lib/pageCache";
 import { buildFix, buildFold, buildHeader, buildVerdict, buildVoiceQuestion } from "./lib/panelParts";
 import { focusPanelControls, preparePanelBoxes } from "./lib/panelBoxes";
 import { buildChoices, MAX_VISIBLE_CHOICES } from "./lib/panelChoices";
+import { redactFamilyText } from "./lib/sanitize";
 import { getSettings, loadSettings, saveSettings } from "./lib/settings";
 import { buildSiteCheck } from "./lib/siteCheck";
 import { STYLES } from "./lib/styles";
@@ -45,6 +47,28 @@ document.head.append(style);
 
 const app = el("div", "app");
 document.body.append(app);
+const familyHelp = buildFamilyHelp(() => {
+  const family = app.querySelector<HTMLDetailsElement>(".family");
+  if (family) {
+    family.open = true;
+    family.querySelector("summary")?.focus();
+  }
+});
+app.append(familyHelp.dialog);
+
+function showPanel(panel: HTMLElement): void {
+  const hadFocus = familyHelp.entrance.contains(document.activeElement);
+  panel.querySelector(".header")?.after(familyHelp.entrance);
+  const previous = app.querySelector(".panel");
+  if (previous) previous.replaceWith(panel);
+  else app.prepend(panel);
+  if (hadFocus) familyHelp.entrance.querySelector("button")?.focus();
+  familyHelp.render();
+}
+
+chrome.storage.local.onChanged.addListener((changes) => {
+  if (changes.nudiSettings) void loadSettings().then(() => familyHelp.render());
+});
 
 let currentTabId: number | null = null;
 let familySharing: boolean | null = null; // for the header badge
@@ -61,9 +85,9 @@ const PROVIDER_NAMES: Record<string, string> = {
 
 // ---------- Talking to the page ----------
 
-async function activeTabId(): Promise<number | null> {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  return tab?.id ?? null;
+function familyWebsite(url = ""): string | null {
+  const host = URL.canParse(url) ? new URL(url).hostname : "";
+  return host === "localhost" || host.includes(".") ? host : null;
 }
 
 async function sendToPage<T>(message: TabRequest): Promise<T> {
@@ -105,7 +129,7 @@ function showMessage(title: string, message: string, loading = false): void {
   body.append(explainSlot(), box, buildFamilySection(onFamilyChange));
   panel.append(buildHeader(familySharing), body);
   preparePanelBoxes(panel);
-  app.replaceChildren(panel);
+  showPanel(panel);
 }
 
 /** What Nudi says when a page opens: short. The verdict, then the choices. */
@@ -135,6 +159,10 @@ function reopenLanguagePicker(): void {
 function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResult | null, basicMode = false): void {
   document.documentElement.lang = getSettings().language;
   document.title = t("header.name");
+  familyHelp.setPage({
+    site: familyWebsite(read.page.url),
+    summary: redactFamilyText(result.summary).slice(0, 240),
+  });
   applyTextSize(app);
   const panel = el("div", "panel docked");
   panel.append(buildHeader(familySharing));
@@ -257,7 +285,7 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
 
   panel.append(body, controls);
   preparePanelBoxes(panel);
-  app.replaceChildren(panel);
+  showPanel(panel);
 }
 
 // ---------- "Explain this with Nudi" (right-click menu) ----------
@@ -309,6 +337,7 @@ function handleSpoken(said: string, result: SimplifyResponse, trust: TrustResult
 }
 
 function onFamilyChange(state: FamilyState): void {
+  familyHelp.setState(state);
   familyName = state.status === "paired" ? state.familyName : null;
   const sharing = state.status === "paired" ? state.sharingOn : null;
   if (sharing === familySharing) return;
@@ -350,8 +379,12 @@ async function askBackend(read: PageReadResult): Promise<{ result: SimplifyRespo
  */
 async function analyze({ quiet = false, fresh = false } = {}): Promise<void> {
   const myRun = ++analyzing;
+  familyHelp.setPage({ site: null, summary: "" });
   await loadSettings();
-  currentTabId = await activeTabId();
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (myRun !== analyzing) return;
+  currentTabId = tab?.id ?? null;
+  familyHelp.setPage({ site: familyWebsite(tab?.url), summary: "" });
   // Show "Reading…" only if it takes a moment, so a cached page does not flash.
   const loading = quiet
     ? undefined
@@ -364,6 +397,7 @@ async function analyze({ quiet = false, fresh = false } = {}): Promise<void> {
     read = await readCurrentPage();
   } catch {
     window.clearTimeout(loading);
+    if (myRun !== analyzing) return;
     showMessage(t("panel.unsupported"), t("panel.unsupportedHelp"));
     return;
   }
@@ -393,6 +427,7 @@ async function analyze({ quiet = false, fresh = false } = {}): Promise<void> {
     }
 
     await sendToPage({ type: "nudi:set-trust", trust, decision: result.decision }).catch(() => {});
+    if (myRun !== analyzing) return;
     render(read, result, trust);
 
     // Family Link events: only that a task started and the warning level. No page details.
@@ -421,6 +456,7 @@ async function analyze({ quiet = false, fresh = false } = {}): Promise<void> {
     if (myRun !== analyzing) return;
     const result = basicModeAnswer(read.page);
     await sendToPage({ type: "nudi:set-trust", trust: null, decision: result.decision }).catch(() => {});
+    if (myRun !== analyzing) return;
     render(read, result, null, true);
     if (!quiet && read.page.url !== lastSpokenUrl) {
       lastSpokenUrl = read.page.url;

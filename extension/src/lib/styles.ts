@@ -87,6 +87,40 @@ export const STYLES = `
   .summary { margin: 18px 0 0; }
   .muted { color: var(--ink-2); }
 
+
+  .family-help-bar {
+    flex: none; padding: 8px 16px 10px; background: var(--canvas);
+    border-bottom: 1px solid var(--line);
+  }
+  .family-help-bar .family-help-button { width: 100%; }
+
+  .family-help-notice {
+    margin: 6px 0 0; color: var(--ink-2); overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  }
+  .family-help-notice[hidden] { display: none; }
+  .family-help-announcement {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .family-help {
+    width: min(410px, calc(100vw - 20px)); max-height: calc(100vh - 20px);
+    padding: 16px; border: 2px solid var(--brand); border-radius: 16px;
+    color: var(--ink); background: var(--paper); overflow-wrap: anywhere;
+  }
+  .family-help [hidden] { display: none !important; }
+  .family-help::backdrop { background: rgb(0 0 0 / 45%); }
+  .family-help[open] { animation: fade-up 0.18s ease both; }
+  .family-help h2 { margin: 6px 58px 16px 0; font-size: 1.25em; }
+  .family-help p { margin: 8px 0; }
+  .family-help-context { white-space: pre-line; background: var(--brand-tint); padding: 8px; border-radius: 8px; }
+  .family-help .ask-input { width: 100%; min-height: 92px; resize: vertical; }
+  .family-help textarea:focus-visible, .family-help a:focus-visible {
+    outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--focus);
+  }
+  .family-help-status { min-height: 1.5em; }
+  .family-help-message { border-top: 1px solid var(--line); padding: 8px 0; }
+  @media (prefers-reduced-motion: reduce) { .family-help[open] { animation: none; } }
+
   /* ================= Verdict (is this page safe?) ================= */
   .verdict {
     padding: 16px 18px; border-radius: 10px; border-left: 8px solid; background: var(--paper);

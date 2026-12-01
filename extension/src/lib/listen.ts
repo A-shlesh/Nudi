@@ -31,7 +31,7 @@ let active: Recognition | null = null;
 export function listenOnce(
   onText: (text: string) => void,
   onDone: () => void,
-  onBlocked: () => void = () => {},
+  onBlocked: () => void = () => {}, // the microphone was not allowed
   language = "en-IN",
 ): void {
   const RecognitionClass = getRecognitionClass();
