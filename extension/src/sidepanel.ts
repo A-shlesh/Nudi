@@ -104,6 +104,27 @@ async function readCurrentPage(): Promise<PageReadResult> {
   }
 }
 
+// A page that is still loading cannot answer yet: try again every second for a few seconds
+// before saying "Nudi cannot help". Chrome's own pages (new tab, settings) never work, so no retry there.
+const READ_TRIES = 6;
+const READ_RETRY_MS = 1000;
+const BROWSER_PAGE = /^(chrome|chrome-extension|edge|about|devtools|view-source|chrome-search):/;
+
+/** Read the page, retrying while it loads. null if it cannot be read (or the user moved on). */
+async function readWithRetries(run: number, url: string | undefined): Promise<PageReadResult | null> {
+  const tries = url && BROWSER_PAGE.test(url) ? 1 : READ_TRIES;
+  for (let attempt = 1; attempt <= tries; attempt++) {
+    try {
+      return await readCurrentPage();
+    } catch {
+      if (attempt === tries || run !== analyzing) return null;
+      await new Promise((done) => setTimeout(done, READ_RETRY_MS));
+      if (run !== analyzing) return null;
+    }
+  }
+  return null;
+}
+
 /** "Yes, open it" after an answer: run it like one of Nudi's choices (payments still ask first). */
 function openOnPage(element: PageElement): void {
   sendToPage({ type: "nudi:run", action: { element_id: element.id, label: element.label, is_payment: false } });
@@ -379,10 +400,8 @@ async function analyze({ quiet = false, fresh = false } = {}): Promise<void> {
         if (myRun === analyzing) showMessage(t("panel.reading"), t("panel.readingHelp"), true);
       }, 250);
 
-  let read: PageReadResult;
-  try {
-    read = await readCurrentPage();
-  } catch {
+  const read = await readWithRetries(myRun, tab?.url);
+  if (!read) {
     window.clearTimeout(loading);
     if (myRun !== analyzing) return;
     showMessage(t("panel.unsupported"), t("panel.unsupportedHelp"));
