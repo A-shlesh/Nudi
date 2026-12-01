@@ -121,3 +121,7 @@ Each person says in one line: done, working, or stuck. If someone is stuck on a 
 C2 finished in the side panel (Show source, highlight from the answer), C3 clarifying questions starting, and Kannada voice for the demo questions.
 
 - S1 English voice is Talia (`OZ0L6eISlOejga3XjDFt`). On Hassan, Read aloud reached playback in 2.90 seconds in an isolated Chromium extension run. Recheck first and repeat playback against the two-second target on the demo laptop.
+
+Carried over from the PR #3 review:
+
+- **Big choices for links in closed menus.** Links inside closed menus can now appear as big choice buttons. Tapping one clicks the hidden link straight away (`runAction` in `extension/src/lib/pageActions.ts`). It should first open the menu and spotlight the link, the same way Show me does, so the person sees where they are going. Owner: Chrome extraction.

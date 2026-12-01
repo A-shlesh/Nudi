@@ -5,14 +5,15 @@
 import type { PageElement, PageSnapshot } from "../types";
 import { BACKEND_URL } from "../config";
 import { isPrivateField, redactText } from "./sanitize";
-import { SKIP_IN_TEXT, nearbyText, pageHeadings, sectionOf } from "./pageContext";
+import { SKIP_IN_TEXT, nearbyText, sectionOf } from "./pageContext";
+import { closedMenusAround } from "./menus";
 
 const MAX_ELEMENTS = 150;
 const MAX_LABEL_LENGTH = 200;
 const MAX_TEXT_LENGTH = 15000; // long pages (e.g. a "Contact us" at the bottom); the AI sees only the parts it needs
 
 /** True if the user can actually see the element. */
-function isVisible(element: HTMLElement): boolean {
+export function isVisible(element: HTMLElement): boolean {
   const box = element.getBoundingClientRect();
   return box.width > 0 && box.height > 0 && getComputedStyle(element).visibility !== "hidden";
 }
@@ -95,37 +96,50 @@ function safePageText(): string {
   return redactText(text).slice(0, MAX_TEXT_LENGTH);
 }
 
+interface Found {
+  node: HTMLElement;
+  kind: PageElement["kind"];
+  label: string;
+  hidden: boolean; // inside a closed folding menu
+}
+
+/** One button, link or safe form field, or null if Nudi should leave it out. */
+function readControl(node: HTMLElement): Found | null {
+  // Hidden things are skipped (also <input type="hidden">), except links and
+  // buttons inside a closed folding menu: "Show me" can open the menu.
+  const hidden = !isVisible(node);
+  if (hidden && !(node.matches("a, button") && closedMenusAround(node).length > 0)) return null;
+
+  const kind = kindOf(node);
+  // Private fields are skipped completely: not even their label leaves the browser.
+  if ((kind === "input" || kind === "select") && isPrivateField(node)) return null;
+
+  // For form fields we only send the hint text, never what the user typed.
+  const rawLabel = kind === "input" || kind === "select" ? fieldHint(node) : visibleLabel(node);
+  // Redact FIRST, then cut to length, so the label always fits the backend's limit.
+  const label = redactText(rawLabel).slice(0, MAX_LABEL_LENGTH);
+  return label ? { node, kind, label, hidden } : null;
+}
+
 export function readPage(): PageSnapshot {
   // Remove ids from an earlier run (or planted by the page) so every id is unique.
   document.querySelectorAll("[data-nudi-id]").forEach((node) => node.removeAttribute("data-nudi-id"));
 
   const selector = "button, a[href], input, select, textarea, [role=button]";
-  const elements: PageElement[] = [];
-  const headings = pageHeadings(); // read once, used to find each element's section
-  let counter = 0;
+  const found = Array.from(document.querySelectorAll<HTMLElement>(selector))
+    .map(readControl)
+    .filter((item): item is Found => item !== null);
+  // Visible ones get the places first, then links in closed menus; page order is kept.
+  const kept = new Set([...found.filter((item) => !item.hidden), ...found.filter((item) => item.hidden)].slice(0, MAX_ELEMENTS));
 
-  for (const node of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
-    if (elements.length >= MAX_ELEMENTS) break;
-    if (!isVisible(node)) continue; // also skips <input type="hidden">
-
-    const kind = kindOf(node);
-    // Private fields are skipped completely: not even their label leaves the browser.
-    if ((kind === "input" || kind === "select") && isPrivateField(node)) continue;
-
-    // For form fields we only send the hint text, never what the user typed.
-    const rawLabel = kind === "input" || kind === "select" ? fieldHint(node) : visibleLabel(node);
-    // Redact FIRST, then cut to length, so the label always fits the backend's limit.
-    const label = redactText(rawLabel).slice(0, MAX_LABEL_LENGTH);
-    if (!label) continue;
-
-    const id = `n${counter++}`;
-    node.dataset.nudiId = id;
-    // Where it sits (heading or menu title) and the words around it, so links
-    // with the same words in different sections can be told apart.
-    const section = sectionOf(node, label, headings);
-    const nearby = nearbyText(node, label);
-    elements.push({ id, kind, label, section, nearby });
-  }
+  const elements: PageElement[] = found
+    .filter((item) => kept.has(item))
+    .map(({ node, kind, label }, index) => {
+      const id = `n${index}`;
+      node.dataset.nudiId = id;
+      // Where it sits and the words around it, so same-named links can be told apart.
+      return { id, kind, label, section: sectionOf(node, label), nearby: nearbyText(node, label) };
+    });
 
   return {
     // Only origin + path: query strings and #fragments can hold login tokens.

@@ -4,10 +4,14 @@
 //   - anything else -> click it
 
 import type { Action } from "../types";
-import { findElement, isFormField, visibleLabel } from "./pageReader";
+import { closedMenusAround, toggleFor } from "./menus";
+import { sectionOf } from "./pageContext";
+import { findElement, isFormField, isVisible, visibleLabel } from "./pageReader";
 import { clickApproved, confirmPayment, looksLikePayment } from "./paymentGuard";
 import { spotlight } from "./spotlight";
 import { speak } from "./voice";
+
+const MENU_OPEN_MS = 500; // folding menus take about this long to open
 
 export async function runAction(action: Action): Promise<void> {
   const target = findElement(action.element_id);
@@ -45,6 +49,22 @@ export async function runAction(action: Action): Promise<void> {
 export function showMe(elementId: string, label: string): void {
   const target = findElement(elementId);
   if (!target) return;
-  spotlight(target, `This is "${label}"`);
-  speak(`Here it is: ${label}`);
+  const toggles = closedMenusAround(target).map(toggleFor);
+  if (toggles.length === 0) return pointAt(target, label);
+  // Open the menus by clicking their titles, like a person would, but only when
+  // every title is clear, and never one that looks like a payment.
+  const safe = toggles.every((toggle) => toggle && !looksLikePayment(visibleLabel(toggle)));
+  if (safe) toggles.forEach((toggle) => toggle?.click());
+  setTimeout(() => pointAt(target, label), safe ? MENU_OPEN_MS : 0);
+}
+
+/** Spotlight the element if it is on screen; otherwise say where to find it. */
+function pointAt(target: HTMLElement, label: string): void {
+  if (isVisible(target)) {
+    spotlight(target, `This is "${label}"`);
+    speak(`Here it is: ${label}`);
+    return;
+  }
+  const where = sectionOf(target, label).split(" › ").join(", then ");
+  speak(where ? `"${label}" is in a closed menu. Tap ${where}, then ${label}.` : `Sorry, I cannot show "${label}" right now.`);
 }

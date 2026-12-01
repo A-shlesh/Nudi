@@ -20,8 +20,16 @@ export function isSpotlightOpen(): boolean {
 
 export function spotlight(target: HTMLElement, message: string): void {
   target.scrollIntoView({ behavior: "smooth", block: "center" });
-  // Wait for the smooth scroll to finish before measuring where the element is.
-  setTimeout(() => draw(target, message), 450);
+  whenStill(target, () => draw(target, message));
+}
+
+/** Wait until the element stops moving (smooth scroll, a menu unfolding), at most 2 seconds. */
+function whenStill(target: HTMLElement, then: () => void, lastTop = NaN, tries = 0): void {
+  setTimeout(() => {
+    const top = target.getBoundingClientRect().top;
+    if (top === lastTop || tries >= 20) then();
+    else whenStill(target, then, top, tries + 1);
+  }, 100);
 }
 
 function draw(target: HTMLElement, message: string): void {
