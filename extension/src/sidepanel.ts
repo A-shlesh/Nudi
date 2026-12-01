@@ -15,6 +15,7 @@
 // small cache (pageCache.ts). "Read this page again" always reads it fresh.
 
 import { createAskBox, type AskBox } from "./lib/askBox";
+import { buildConfused } from "./lib/confused";
 import { applyTextSize, buildControls } from "./lib/controls";
 import { clearExplain, explainSlot, startExplain } from "./lib/explainCard";
 import { buildFamilySection } from "./lib/familyPanel";
@@ -217,7 +218,27 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
   body.append(buildHistorySection(() => analyze({ quiet: true })));
 
   // 5. Family (folded; it opens by itself when someone asks to connect)
-  body.append(buildFamilySection(onFamilyChange));
+  const family = buildFamilySection(onFamilyChange);
+  body.append(family);
+  const tabId = currentTabId;
+  body.prepend(buildConfused({
+    page: read.page,
+    actions: result.actions,
+    risky: trust?.level === "danger" || result.decision.action === "block" || result.warnings.some((w) => w.level === "danger"),
+    goBack: async () => {
+      if (tabId === null) throw new Error();
+      await chrome.tabs.goBack(tabId);
+    },
+    askFamily: () => {
+      const help = app.querySelector<HTMLButtonElement>(".family-help-button");
+      if (help) {
+        help.click();
+        return;
+      }
+      if (family instanceof HTMLDetailsElement) family.open = true;
+      family.querySelector<HTMLElement>("summary")?.focus();
+    },
+  }));
 
   const controls = buildControls({
     app,

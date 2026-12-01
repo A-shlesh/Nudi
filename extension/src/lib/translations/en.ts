@@ -1,6 +1,18 @@
 // English side-panel copy and the message keys shared by all three languages.
 
 export const en = {
+  "confused.title": "I’m confused",
+  "confused.goal": "You wanted to: {goal}",
+  "confused.noGoal": "You haven’t told me what you want to do here yet.",
+  "confused.page": "You’re on: {page}",
+  "confused.noPage": "This page has no title.",
+  "confused.next": "Next, look for “{label}” on this page.",
+  "confused.askNext": "Next, open Ask a question and tell me what you want to find.",
+  "confused.stop": "Stop here for now. Ask someone you trust to check this page with you.",
+  "confused.hear": "Hear it again",
+  "confused.back": "Go back",
+  "confused.family": "Ask family",
+  "confused.noBack": "There’s no previous page to go back to.",
   "common.cancel": "Cancel",
   "common.close": "Close",
   "common.family": "Family",

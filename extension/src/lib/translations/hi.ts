@@ -3,6 +3,18 @@
 import type { MessageKey } from "./en";
 
 export const hi = {
+  "confused.title": "मुझे समझ नहीं आ रहा",
+  "confused.goal": "आप यह करना चाहते थे: {goal}",
+  "confused.noGoal": "आपने अभी तक नहीं बताया कि आप यहाँ क्या करना चाहते हैं।",
+  "confused.page": "आप इस पेज पर हैं: {page}",
+  "confused.noPage": "इस पेज का कोई शीर्षक नहीं है।",
+  "confused.next": "अब इस पेज पर “{label}” ढूँढिए।",
+  "confused.askNext": "अब सवाल पूछें खोलिए और बताइए कि आप क्या ढूँढ रहे हैं।",
+  "confused.stop": "अभी यहीं रुकिए। किसी भरोसेमंद व्यक्ति से कहिए कि वह आपके साथ यह पेज जाँच ले।",
+  "confused.hear": "फिर से सुनें",
+  "confused.back": "पीछे जाएँ",
+  "confused.family": "परिवार से पूछें",
+  "confused.noBack": "पीछे जाने के लिए कोई पिछला पेज नहीं है।",
   "common.cancel": "रद्द करें",
   "common.close": "बंद करें",
   "common.family": "परिवार",
