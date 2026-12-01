@@ -1,8 +1,7 @@
 // Join from a QR / WhatsApp invite, wait for Allow, then show requests and send decisions and replies.
 
-import { language, locale, setLanguage, t } from "./i18n.js";
-
 import { dashboardSafety } from "./safety.js";
+import { language, locale, setLanguage, t } from "./i18n.js";
 
 const POLL_MS = 3000;
 const SESSION_KEY = "nudiFamilyDashboard";
@@ -309,6 +308,7 @@ async function refresh() {
     const result = await response.json();
     if (current !== session) return;
     feed = result;
+    void safety.refresh(current);
     const signature = JSON.stringify(result);
     if (signature !== lastFeed) {
       lastFeed = signature;
@@ -318,7 +318,6 @@ async function refresh() {
       $("action-feedback").textContent = "";
     }
     show("feed-screen");
-    void safety.refresh(current);
   } catch {
     if (current !== session) return;
     const status = activeScreen === "feed-screen" ? $("action-feedback") : $("wait-title");
@@ -386,10 +385,10 @@ $("language").value = load(LANGUAGE_KEY) || "en";
 setLanguage($("language").value);
 $("language").onchange = (event) => {
   setLanguage(event.target.value);
-  safety.draw();
   save(LANGUAGE_KEY, language);
   if (feed) drawFeed();
   else if (session) void refresh();
+  safety.draw();
 };
 $("digest").ontoggle = drawDigest;
 $("unlink").onclick = () => disconnect();
