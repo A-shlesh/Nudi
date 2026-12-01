@@ -414,6 +414,18 @@ function submitLabel(button: HTMLElement | null): string {
   return button ? visibleLabel(button) : "";
 }
 
+/**
+ * True for a link that just opens a web page, such as a search result titled
+ * "Quick Payment". Opening a page spends nothing. Links that open a payment
+ * app (upi://) or run code (#, javascript:) are still checked.
+ */
+function opensWebPage(element: HTMLElement): boolean {
+  if (!(element instanceof HTMLAnchorElement) || !element.getAttribute("href")?.trim()) return false;
+  const url = new URL(element.href, location.href);
+  const samePage = url.origin === location.origin && url.pathname === location.pathname && url.search === location.search;
+  return (url.protocol === "https:" || url.protocol === "http:") && !samePage;
+}
+
 /** Watch every click and every form sent on the page, and stop payments until the user says yes. */
 export function installPageGuard(): void {
   // Forms sent with the Enter key never "click" the Pay button, so watch the send itself.
@@ -451,6 +463,7 @@ export function installPageGuard(): void {
         "button, a, input[type=submit], input[type=button], input[type=image], [role=button]",
       );
       if (!target || target.dataset.nudiApproved === "yes") return;
+      if (opensWebPage(target)) return; // only moves to another page; its Pay button is checked there
 
       const label = visibleLabel(target);
       if (!looksLikePayment(label)) return;
