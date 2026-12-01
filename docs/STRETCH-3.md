@@ -154,7 +154,7 @@ cd extension; npm run typecheck; npm run build
 
 1. **Suggestions in the side panel:** when the family suggests something, the Family section opens and Nudi says it aloud: "Sushant suggests: ask him before any payment above ₹5,000." Buttons **Accept** (main) and **No, thanks**. Accepted settings are listed under "Your family safety net", read-only.
 2. **Report this website:** a button in the warning dialogs, the blocked-website cover and the side panel's More menu. It shows:
-   - the helpline **1930** in very large text, with a `tel:1930` link
+   - the helpline **1930** in the text, to call from her phone (no call button: a laptop cannot make calls)
    - a link to `https://cybercrime.gov.in`
    - "We told Sushant" (sends `site_reported`)
 3. All new text in English, Kannada and Hindi, checked by a native reader for the safety messages.

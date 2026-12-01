@@ -1,4 +1,5 @@
 // Open reporting options and share only the website name with the paired family.
+// No "Call 1930" button: a laptop cannot make phone calls, so the text tells her to call from her phone.
 
 import { t } from "./i18n";
 import { askBackground } from "./messages";
@@ -16,12 +17,8 @@ export function showReport(container: HTMLElement, site: string, onClose: () => 
   const dialog = document.createElement("dialog");
   dialog.className = "dialog report-dialog";
   const title = el("h2", "", t("safety.report"));
-  const call = document.createElement("a");
-  call.className = "btn primary";
-  call.textContent = t("safety.call");
-  call.href = "tel:1930";
   const portal = document.createElement("a");
-  portal.className = "btn secondary";
+  portal.className = "btn primary";
   portal.textContent = t("safety.portal");
   portal.href = "https://cybercrime.gov.in/";
   portal.target = "_blank";
@@ -36,7 +33,7 @@ export function showReport(container: HTMLElement, site: string, onClose: () => 
   };
   dialog.setAttribute("aria-label", title.textContent ?? "");
   const links = el("div", "dialog-buttons");
-  links.append(call, portal);
+  links.append(portal);
   dialog.append(title, close, el("p", "", t("safety.reportHelp")), links, feedback);
   container.append(dialog);
   dialog.showModal();
