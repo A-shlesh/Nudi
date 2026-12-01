@@ -48,7 +48,7 @@ async function handle(request: BackgroundRequest): Promise<unknown> {
     case "health":
       return (await fetch(`${BACKEND_URL}/health`)).json();
     case "simplify":
-      return postForJson("/simplify", request.page);
+      return postForJson(`/simplify?language=${request.language ?? "en"}`, request.page);
     case "ask":
       return postForJson("/ask", {
         question: request.question,
@@ -57,7 +57,7 @@ async function handle(request: BackgroundRequest): Promise<unknown> {
         history: request.history ?? [],
       });
     case "explain":
-      return postForJson("/explain", { text: request.text, page_title: request.pageTitle });
+      return postForJson("/explain", { text: request.text, page_title: request.pageTitle, language: request.language });
     case "trust":
       return postForJson("/trust", request.request);
     case "speak": {

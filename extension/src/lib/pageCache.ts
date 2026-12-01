@@ -9,7 +9,7 @@
 // point at the right buttons. Page TEXT is not in the key, because ticking
 // timers ("offer ends in 04:59") would make every visit look new.
 
-import type { PageSnapshot, SimplifyResponse, TrustResult } from "../types";
+import type { PageSnapshot, SimplifyResponse, SpeechLanguage, TrustResult } from "../types";
 
 const KEY = "nudiPageCache";
 const KEEP_MS = 10 * 60 * 1000;
@@ -23,8 +23,9 @@ interface Entry {
 
 type Cache = Record<string, Entry>;
 
-export function pageKey(page: PageSnapshot): string {
-  return `${page.url}|${page.title}|${page.elements.map((e) => `${e.id}:${e.kind}:${e.label}`).join("|")}`;
+/** The same page in another language is a different answer, so the language is part of the key. */
+export function pageKey(page: PageSnapshot, language: SpeechLanguage): string {
+  return `${language}|${page.url}|${page.title}|${page.elements.map((e) => `${e.id}:${e.kind}:${e.label}`).join("|")}`;
 }
 
 async function load(): Promise<Cache> {

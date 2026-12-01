@@ -119,6 +119,13 @@ function spokenText(result: SimplifyResponse, trust: TrustResult | null): string
   return parts.join(" ");
 }
 
+/** After a redraw for a new language, keep the language picker open and focused. */
+function reopenLanguagePicker(): void {
+  const selector = app.querySelector<HTMLSelectElement>("#nudi-answer-language");
+  selector?.closest("details")?.setAttribute("open", "");
+  selector?.focus({ preventScroll: true });
+}
+
 /** basicMode = true when the helper server is off and the answer was made in the browser. */
 function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResult | null, basicMode = false): void {
   document.documentElement.lang = getSettings().language;
@@ -215,11 +222,14 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
   const controls = buildControls({
     app,
     readText: () => spokenText(result, trust),
-    onLanguageChange: () => {
+    onLanguageChange: async () => {
       render(read, basicMode ? basicModeAnswer(read.page) : result, trust, basicMode);
-      const selector = app.querySelector<HTMLSelectElement>("#nudi-answer-language");
-      selector?.closest("details")?.setAttribute("open", "");
-      selector?.focus({ preventScroll: true });
+      reopenLanguagePicker();
+      // The helper's own words (warnings, reasons, choices) come back in the new language.
+      if (!basicMode) {
+        await analyze({ quiet: true, fresh: true });
+        reopenLanguagePicker();
+      }
     },
     onHeard: (said) => {
       askFold.fold.open = true; // so a spoken question's answer is visible
@@ -293,8 +303,9 @@ let analyzing = 0; // a newer analysis cancels an older one
 
 /** Ask the backend about the page: the simple version, and how much to trust the website. */
 async function askBackend(read: PageReadResult): Promise<{ result: SimplifyResponse; trust: TrustResult | null }> {
+  const { language } = getSettings();
   const [result, trust] = await Promise.all([
-    askBackground<SimplifyResponse>({ type: "simplify", page: read.page }),
+    askBackground<SimplifyResponse>({ type: "simplify", page: read.page, language }),
     askBackground<TrustResult>({
       type: "trust",
       request: {
@@ -303,6 +314,7 @@ async function askBackend(read: PageReadResult): Promise<{ result: SimplifyRespo
         has_login: read.hasLogin,
         demo_domain: read.demoDomain,
         demo_age_days: read.demoAgeDays,
+        language,
       },
     }).catch(() => null), // the trust check is a bonus: never block the panel on it
   ]);
@@ -336,7 +348,7 @@ async function analyze({ quiet = false, fresh = false } = {}): Promise<void> {
   }
 
   try {
-    const key = pageKey(read.page);
+    const key = pageKey(read.page, getSettings().language);
     const cached = fresh ? null : await getCachedPage(key);
     const answer = cached ?? (await askBackend(read));
     const trusted = await getTrusted();

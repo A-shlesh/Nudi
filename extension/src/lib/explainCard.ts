@@ -69,7 +69,7 @@ export async function startExplain(text: string, pageTitle: string): Promise<voi
   draw();
   slot?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-  const result = await askBackground<ExplainResponse>({ type: "explain", text: clean, pageTitle }).catch(() => null);
+  const result = await askBackground<ExplainResponse>({ type: "explain", text: clean, pageTitle, language: getSettings().language }).catch(() => null);
   if (myRun !== run) return; // closed, or a newer request came in
   state = { ...state!, answer: result?.explanation ?? null, loading: false };
   draw();

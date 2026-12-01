@@ -17,6 +17,7 @@
 
 import type { ApprovalStatus, Decision, FamilyState, TrustResult } from "../types";
 import { addHistory, type HistoryItem } from "./history";
+import { t } from "./i18n";
 import { askBackground } from "./messages";
 import { visibleLabel } from "./pageReader";
 import { createOverlayHost, el, iconButton, iconSpan } from "./ui";
@@ -75,11 +76,7 @@ const WAIT_SECONDS = 15; // "pay anyway": time to think before the button works
 const HOLD_MS = 3000; // ...and then it must be held down this long
 
 // Three quick questions to make the user pause and think before paying.
-const CHECKLIST = [
-  "This is the website I meant to use",
-  "I know who I am paying, and why",
-  "Nobody on the phone is telling me to do this",
-];
+const CHECKLIST = ["pay.checkSite", "pay.checkWho", "pay.checkPhone"] as const;
 
 const POLL_EVERY_MS = 2000;
 
@@ -93,7 +90,7 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
 
   const family = await askBackground<FamilyState>({ type: "family:state" }).catch(() => null);
   const familyReady = family?.status === "paired" && family.sharingOn;
-  const familyName = family?.familyName ?? "my family";
+  const familyName = family?.familyName ?? t("family.yours");
   const amount = findAmount(actionLabel);
   const site = pageTrust?.domain ?? location.hostname;
 
@@ -103,7 +100,7 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
   dialog.setAttribute("aria-modal", "true");
   // A close (X) button sits outside the screens below, so every screen has one.
   // Closing means "do not pay", the same as the No button and Escape.
-  const close = iconButton("close-x", "close", "", "Close. Do not pay.");
+  const close = iconButton("close-x", "close", "", t("pay.close"));
   const frame = el("div", "dialog-frame");
   frame.append(dialog, close);
   const backdrop = el("div", "backdrop");
@@ -147,36 +144,36 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
 
     const amountBox = () => {
       const box = el("div", "amount");
-      box.append(el("div", "amount-label", "You are about to pay"), el("div", "amount-value", amount ?? "an amount"));
+      box.append(el("div", "amount-label", t("pay.aboutTo")), el("div", "amount-value", amount ?? t("pay.anAmount")));
       return box;
     };
 
     const privacyLine = () => {
       const note = el("div", "privacy-line");
-      note.append(iconSpan("shield", 18), el("span", "", "Nudi never sees your card, OTP or password."));
+      note.append(iconSpan("shield", 18), el("span", "", t("pay.privacy")));
       return note;
     };
 
     const askFamilyButton = (primary: boolean) => {
-      const button = el("button", primary ? "btn primary" : "btn secondary", `Ask ${familyName} first`);
+      const button = el("button", primary ? "btn primary" : "btn secondary", t("pay.askFirst", { person: familyName }));
       button.onclick = askFamily;
       return button;
     };
 
     /** Normal check: No (big, default) / Yes / Ask family. */
     function showCheck(approvedByFamily = false): void {
-      const title = el("h2", "", "Check before you pay");
+      const title = el("h2", "", t("pay.checkTitle"));
       const lead = approvedByFamily
-        ? `${familyName} said it is OK. You can still say no.`
-        : `You pressed "${actionLabel}". This will spend money.`;
+        ? t("pay.familyOk", { person: familyName })
+        : t("pay.pressed", { label: actionLabel });
       const list = el("ul", "checklist");
       for (const item of CHECKLIST) {
         const li = el("li", "");
-        li.append(iconSpan("check", 20), el("span", "", item));
+        li.append(iconSpan("check", 20), el("span", "", t(item)));
         list.append(li);
       }
-      const no = el("button", "btn primary", "No, do not pay");
-      const yes = el("button", "btn secondary", amount ? `Yes, pay ${amount}` : "Yes, continue");
+      const no = el("button", "btn primary", t("pay.no"));
+      const yes = el("button", "btn secondary", amount ? t("pay.yesAmount", { amount }) : t("pay.yes"));
       // isTrusted is only true for a real tap or key press by the person,
       // never for a fake click made by the website's own code.
       yes.onclick = (event) => {
@@ -188,13 +185,9 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       if (familyReady && !approvedByFamily) buttons.append(askFamilyButton(false));
 
       dialog.className = "dialog";
-      dialog.replaceChildren(title, el("p", "muted", lead), amountBox(), el("p", "", "Pay only if all of these are true:"), list, buttons, privacyLine());
+      dialog.replaceChildren(title, el("p", "muted", lead), amountBox(), el("p", "", t("pay.onlyIf")), list, buttons, privacyLine());
       no.focus(); // the safe choice is the default
-      speak(
-        approvedByFamily
-          ? `${familyName} said it is OK. Do you want to pay ${amount ?? ""}?`
-          : `Before you pay ${amount ?? ""}. Is this the right website, and do you know who you are paying?`,
-      );
+      speak(t(approvedByFamily ? "pay.sayFamilyOk" : "pay.sayCheck", { person: familyName, amount: amount ?? "" }));
     }
 
     const reasonList = () => {
@@ -209,7 +202,7 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
 
     /** The small "pay anyway" link: the person's own choice, but it leads to the slow screen. */
     const payAnywayLink = () => {
-      const link = el("button", "link-btn pay-anyway", "I understand the risk. Let me pay anyway.");
+      const link = el("button", "link-btn pay-anyway", t("pay.anyway"));
       link.onclick = (event) => {
         if (event.isTrusted) showOverride();
       };
@@ -218,36 +211,33 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
 
     /** Scam site (or a clear scam page): payment is blocked. Family can unlock it, or the slow "pay anyway". */
     function showBlocked(): void {
-      const title = el("h2", "", "Nudi stopped this payment");
-      const close = el("button", "btn primary", "OK, do not pay");
+      const title = el("h2", "", t("pay.stoppedTitle"));
+      const close = el("button", "btn primary", t("pay.okNo"));
       close.onclick = () => finish(false);
       const buttons = el("div", "dialog-buttons");
       buttons.append(close);
-      const what = pageTrust?.level === "danger" ? "This website looks like a scam" : "This page looks like a scam";
-      const lead = familyReady
-        ? `${what}. The safest way is to ask ${familyName} to check it first.`
-        : `${what}, so I stopped the payment.`;
+      const what = t(pageTrust?.level === "danger" ? "pay.scamSite" : "pay.scamPage");
+      const lead = t(familyReady ? "pay.blockedFamily" : "pay.blocked", { what, person: familyName });
       if (familyReady) buttons.append(askFamilyButton(false));
       buttons.append(payAnywayLink());
 
       dialog.className = "dialog blocked";
       dialog.replaceChildren(title, el("p", "", lead), amountBox(), reasonList(), buttons, privacyLine());
       close.focus();
-      speak(`I have stopped this payment. ${what}. ${familyReady ? `You can ask ${familyName} to check it.` : ""}`);
+      const canAsk = familyReady ? ` ${t("pay.sayCanAsk", { person: familyName })}` : "";
+      speak(`${t("pay.sayBlocked", { what })}${canAsk}`);
     }
 
     /** Risky page: Nudi suggests asking family first. Paying alone is still possible, slowly. */
     function showAskFirst(): void {
-      const title = el("h2", "", familyReady ? `Ask ${familyName} first` : "Please stop and check");
-      const no = el("button", "btn primary", "No, do not pay");
+      const title = el("h2", "", familyReady ? t("pay.askFirst", { person: familyName }) : t("pay.stopTitle"));
+      const no = el("button", "btn primary", t("pay.no"));
       no.onclick = () => finish(false);
       const buttons = el("div", "dialog-buttons");
       buttons.append(no);
       if (familyReady) buttons.append(askFamilyButton(false));
       buttons.append(payAnywayLink());
-      const lead = familyReady
-        ? `Something on this page worries me. Please let ${familyName} check before you pay.`
-        : "Something on this page worries me. Please talk to someone you trust before you pay.";
+      const lead = t(familyReady ? "pay.worryFamily" : "pay.worry", { person: familyName });
 
       dialog.className = "dialog";
       dialog.replaceChildren(title, el("p", "", lead), amountBox(), reasonList(), buttons, privacyLine());
@@ -260,14 +250,10 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
      * waiting 15 seconds, and then holding the button down for 3 seconds.
      */
     function showOverride(): void {
-      const title = el("h2", "", "Are you sure?");
-      const lead = el("p", "", "Nudi thinks this payment is not safe because:");
-      const phone = el(
-        "p",
-        "override-phone",
-        "If someone on the phone is telling you to pay, hang up now. Banks and companies never rush you.",
-      );
-      const no = el("button", "btn primary", "No, do not pay");
+      const title = el("h2", "", t("pay.sureTitle"));
+      const lead = el("p", "", t("pay.unsafeBecause"));
+      const phone = el("p", "override-phone", t("pay.phone"));
+      const no = el("button", "btn primary", t("pay.no"));
       no.onclick = () => finish(false);
       const hold = holdButton(() => finish(true, "anyway"));
       const buttons = el("div", "dialog-buttons");
@@ -276,7 +262,7 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       dialog.className = "dialog blocked";
       dialog.replaceChildren(title, lead, reasonList(), phone, amountBox(), buttons);
       no.focus();
-      speak(`Are you sure? ${reasons.join(" ")} If someone on the phone is telling you to pay, hang up now.`);
+      speak([t("pay.sureTitle"), ...reasons, t("pay.sayPhone")].join(" "));
 
       // Count down, then let the person hold the button.
       let left = WAIT_SECONDS;
@@ -297,7 +283,7 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       button.append(fill, label);
       let ready = false;
       let ticker: number | undefined;
-      const readyText = amount ? `Hold to pay ${amount}` : "Hold to pay anyway";
+      const readyText = amount ? t("pay.holdAmount", { amount }) : t("pay.hold");
 
       const reset = () => {
         window.clearInterval(ticker);
@@ -309,7 +295,7 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       const start = (event: Event) => {
         if (!ready || !event.isTrusted || ticker !== undefined) return;
         const started = Date.now();
-        label.textContent = "Keep holding…";
+        label.textContent = t("pay.keepHolding");
         ticker = window.setInterval(() => {
           const done = Math.min(1, (Date.now() - started) / HOLD_MS);
           fill.style.width = `${done * 100}%`;
@@ -336,7 +322,7 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       const wait = (seconds: number) => {
         ready = seconds <= 0;
         button.disabled = !ready;
-        label.textContent = ready ? readyText : `Please wait ${seconds} seconds and think`;
+        label.textContent = ready ? readyText : t("pay.wait", { count: seconds });
       };
       return { button, wait };
     }
@@ -346,15 +332,15 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       dialog.className = "dialog";
       const waiting = el("div", "waiting");
       waiting.setAttribute("role", "status");
-      waiting.append(el("div", "spinner"), el("h2", "", `Waiting for ${familyName}…`));
-      const cancel = el("button", "btn secondary", "Stop waiting, do not pay");
+      waiting.append(el("div", "spinner"), el("h2", "", t("pay.waiting", { person: familyName })));
+      const cancel = el("button", "btn secondary", t("pay.stopWaiting"));
       cancel.onclick = () => finish(false);
       dialog.replaceChildren(
         waiting,
-        el("p", "muted", `I sent ${familyName} the website name and the amount. Nothing else.`),
+        el("p", "muted", t("pay.sent", { person: familyName })),
         cancel,
       );
-      speak(`Waiting for ${familyName}.`);
+      speak(t("pay.sayWaiting", { person: familyName }));
 
       try {
         const { approval_id } = await askBackground<{ approval_id: string }>({
@@ -377,23 +363,23 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
           }
         }, POLL_EVERY_MS);
       } catch {
-        dialog.replaceChildren(el("h2", "", "I could not reach your family"), el("p", "", "To be safe, do not pay now."), cancel);
-        speak("I could not reach your family. To be safe, do not pay now.");
+        dialog.replaceChildren(el("h2", "", t("pay.unreachable")), el("p", "", t("pay.unreachableHelp")), cancel);
+        speak(`${t("pay.unreachable")}. ${t("pay.unreachableHelp")}`);
       }
     }
 
     function showFamilySaidNo(): void {
       familySaidNo = true;
-      const ok = el("button", "btn primary", "OK");
+      const ok = el("button", "btn primary", t("pay.ok"));
       ok.onclick = () => finish(false);
       dialog.className = "dialog blocked";
       dialog.replaceChildren(
-        el("h2", "", `${familyName} said no`),
-        el("p", "", `${familyName} thinks this is not safe, so I stopped the payment. No money was spent. You did the right thing by asking.`),
+        el("h2", "", t("pay.saidNo", { person: familyName })),
+        el("p", "", t("pay.saidNoHelp", { person: familyName })),
         ok,
       );
       ok.focus();
-      speak(`${familyName} said no, so I stopped the payment. No money was spent. You did the right thing by asking.`);
+      speak(t("pay.saySaidNo", { person: familyName }));
     }
 
     if (mode === "block") showBlocked();

@@ -137,13 +137,17 @@ function speakWithBrowser(text: string, language: SpeechLanguage, turn: number, 
 }
 
 /** Speak only if the user has the voice turned on. */
-export async function speak(text: string, language: SpeechLanguage = "en"): Promise<void> {
+// The language defaults to the chosen one: everything Nudi says is in that language.
+export async function speak(text: string, language: SpeechLanguage = getSettings().language): Promise<void> {
   if (getSettings().readAloud !== true) return; // off, or not asked yet
   await speakAlways(text, language);
 }
 
 /** Speak even if automatic voice is off. Returns false when no voice is available, or undefined when cancelled. */
-export async function speakAlways(text: string, language: SpeechLanguage = "en"): Promise<boolean | undefined> {
+export async function speakAlways(
+  text: string,
+  language: SpeechLanguage = getSettings().language,
+): Promise<boolean | undefined> {
   const requestedAt = performance.now();
   stopSpeaking();
   claimTheVoice();
