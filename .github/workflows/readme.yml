@@ -1,0 +1,37 @@
+# Refreshes the generated part of README.md when the code changes, as a pull request.
+# README.md itself is not in the paths below, so merging that pull request does not start another run.
+name: README
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "extension/**"
+      - "family-dashboard/**"
+      - "tools/**"
+      - "docs/PROBLEM.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: readme-gen
+  cancel-in-progress: true
+
+jobs:
+  readme:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - uses: ./tools/readme-gen
+        with:
+          problem-statement: docs/PROBLEM.md
+          model: ${{ vars.BEDROCK_MODEL_ID }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_BEARER_TOKEN_BEDROCK: ${{ secrets.AWS_BEARER_TOKEN_BEDROCK }}
