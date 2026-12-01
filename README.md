@@ -420,7 +420,7 @@ On Windows: `.\tools\commit-hook\install.ps1`. Details in [tools/commit-hook](to
 | `docs/` | 5 | Markdown |
 | `extension/` | 55 | TypeScript, JavaScript |
 | `family-dashboard/` | 4 | JavaScript, HTML |
-| `tools/` | 26 | Python, Markdown |
+| `tools/` | 30 | Python, Markdown |
 
 ### Install
 
