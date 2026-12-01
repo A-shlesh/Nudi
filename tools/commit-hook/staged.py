@@ -21,6 +21,7 @@ class Change:
     status: str
     added: int = 0
     removed: int = 0
+    old_path: str = ""  # where a renamed or copied file came from
 
     @property
     def lines(self) -> int:
@@ -34,18 +35,19 @@ def git(*args: str) -> str:
     return result.stdout
 
 
-def parse_name_status(output: str) -> dict[str, str]:
+def parse_name_status(output: str) -> dict[str, tuple[str, str]]:
+    """Each new path with its status and, for renames and copies, the old path."""
     tokens = [token for token in output.split("\0") if token]
-    statuses: dict[str, str] = {}
+    statuses: dict[str, tuple[str, str]] = {}
     index = 0
     while index < len(tokens):
         status = tokens[index]
         # Renames and copies list the old path and then the new one.
         if status[0] in "RC":
-            statuses[tokens[index + 2]] = status
+            statuses[tokens[index + 2]] = (status, tokens[index + 1])
             index += 3
         else:
-            statuses[tokens[index + 1]] = status
+            statuses[tokens[index + 1]] = (status, "")
             index += 2
     return statuses
 
@@ -71,13 +73,18 @@ def to_int(value: str) -> int:
 def staged_changes() -> list[Change]:
     statuses = parse_name_status(git("diff", "--cached", "-M", "--name-status", "-z"))
     counts = parse_numstat(git("diff", "--cached", "-M", "--numstat", "-z"))
-    return [Change(path, status, *counts.get(path, (0, 0))) for path, status in statuses.items()]
+    return [
+        Change(path, status, *counts.get(path, (0, 0)), old_path=old_path)
+        for path, (status, old_path) in statuses.items()
+    ]
 
 
 def safe_diff(changes: list[Change], limit: int = DIFF_LIMIT) -> str:
     parts = []
     for change in changes:
-        if not is_safe(change.path) or change.status.startswith("D"):
+        # A file renamed from a private one (.env -> notes.txt) still holds private content.
+        private_source = change.old_path and not is_safe(change.old_path)
+        if not is_safe(change.path) or private_source or change.status.startswith("D"):
             continue
         text = git("diff", "--cached", "-M", "--", change.path)
         parts.append(cap(redact(text), FILE_LIMIT))
