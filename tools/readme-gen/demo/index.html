@@ -1,0 +1,123 @@
+<!doctype html>
+<!-- Demo page for the README generator: detects a public GitHub repo's type, stack and features, and previews the README section. -->
+<html lang="en" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>README Generator · wHACKiest</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">R</span>
+        <span class="brand-name">README Generator</span>
+        <span class="brand-tag">wHACKiest</span>
+      </div>
+      <button id="theme" class="icon-button" type="button" aria-label="Switch colour theme" title="Switch colour theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="intro">
+      <h1>A README that knows what your project is</h1>
+      <p>Paste a public GitHub repository and its problem statement. The rules detect the project type, tech stack and features, then build the overview section the GitHub Action keeps up to date.</p>
+    </section>
+
+    <form id="form" class="card form" novalidate>
+      <div class="field">
+        <label for="repo">Repository</label>
+        <div class="input-group">
+          <span class="input-prefix" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7 3.6 3.6 0 0 1 .1-2.7s.8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7a3.9 3.9 0 0 1 1 2.7c0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>
+          </span>
+          <input id="repo" name="repo" type="url" inputmode="url" autocomplete="off" spellcheck="false" required
+                 placeholder="https://github.com/owner/name" value="https://github.com/A-shlesh/wHack-Nudi">
+        </div>
+        <div class="examples" aria-label="Example repositories">
+          <span>Try:</span>
+          <button type="button" class="example" data-repo="https://github.com/A-shlesh/wHack-Nudi">A-shlesh/wHack-Nudi</button>
+          <button type="button" class="example" data-repo="https://github.com/karpathy/nanoGPT">karpathy/nanoGPT</button>
+          <button type="button" class="example" data-repo="https://github.com/pallets/click">pallets/click</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="problem">Problem statement <span class="optional">Optional. If empty, docs/PROBLEM.md is read from the repository.</span></label>
+        <textarea id="problem" name="problem" rows="4" placeholder="Who has the problem, and what does the project do about it?"></textarea>
+      </div>
+      <div class="actions">
+        <button id="go" class="primary" type="submit"><span class="spinner" aria-hidden="true"></span><span class="label">Generate README</span></button>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </div>
+    </form>
+
+    <div id="error" class="alert" role="alert" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 1 21h22L12 2zm0 6 .01 6M12 17.5v.01"/></svg>
+      <div><strong id="error-title">Something went wrong</strong><p id="error-text"></p></div>
+    </div>
+
+    <section id="skeleton" class="results" hidden aria-hidden="true">
+      <div class="stats"><div class="card skeleton"></div><div class="card skeleton"></div><div class="card skeleton"></div><div class="card skeleton"></div></div>
+      <div class="card skeleton tall"></div>
+    </section>
+
+    <section id="result" class="results" hidden>
+      <div class="stats">
+        <div class="card stat"><span class="stat-label">Project type</span><span id="stat-type" class="stat-value"></span><span id="stat-type-more" class="stat-note"></span></div>
+        <div class="card stat"><span class="stat-label">Files analysed</span><span id="stat-files" class="stat-value"></span><span id="stat-branch" class="stat-note"></span></div>
+        <div class="card stat"><span class="stat-label">Technologies</span><span id="stat-stack" class="stat-value"></span><span class="stat-note">from manifests and configs</span></div>
+        <div class="card stat"><span class="stat-label">Features</span><span id="stat-features" class="stat-value"></span><span class="stat-note">from file and folder names</span></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Detected</h2>
+          <h3>Tech stack</h3>
+          <div id="stack" class="chips"></div>
+          <h3>Key features</h3>
+          <div id="features" class="chips"></div>
+        </div>
+        <div class="card">
+          <h2>How the type was decided</h2>
+          <p class="muted">Points from libraries (2 each), file and folder names (1 each) and words in the problem statement (1 each). Every type at or above the line is kept.</p>
+          <div id="scores" class="scores"></div>
+        </div>
+      </div>
+
+      <div class="card preview">
+        <div class="preview-head">
+          <h2>README section</h2>
+          <div class="toolbar">
+            <div class="segmented" role="tablist" aria-label="Preview mode">
+              <button type="button" role="tab" data-view="split" aria-selected="true">Side by side</button>
+              <button type="button" role="tab" data-view="rendered" aria-selected="false">Preview</button>
+              <button type="button" role="tab" data-view="raw" aria-selected="false">Markdown</button>
+            </div>
+            <button id="copy" type="button" class="secondary">Copy</button>
+            <button id="download" type="button" class="secondary">Download</button>
+          </div>
+        </div>
+        <div id="panes" class="panes" data-view="split">
+          <div id="rendered" class="markdown pane-rendered"></div>
+          <pre id="raw" class="raw pane-raw" tabindex="0"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    A browser preview using the same rules file as the GitHub Action. Nothing is sent anywhere except requests to GitHub; the Action can add AI wording with a Gemini or Groq key.
+  </footer>
+
+  <script src="markdown.js"></script>
+  <script src="detect.js"></script>
+  <script src="demo.js"></script>
+</body>
+</html>
