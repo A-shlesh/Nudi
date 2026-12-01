@@ -13,15 +13,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from detect import RULES, Project, detect  # noqa: E402
 from merge import END, START, MarkerError, merge  # noqa: E402
-from sections import rules_sections  # noqa: E402
+from sections import GUIDES, rules_sections, use_case  # noqa: E402
 from shared import ai  # noqa: E402
 
 PROBLEM_LIMIT = 4000
-SECTION_LIMIT = 1500
+SECTION_LIMIT = 2500
 SYSTEM = (
-    "You write sections of a project README for other developers and hackathon judges. "
-    "Use only the facts given; never invent numbers, files or features. Plain, friendly words, short "
-    "paragraphs or bullet lists, GitHub markdown, no headings. Reply with JSON only: "
+    "You write sections of a project README for developers and hackathon judges who are new to the project. "
+    "Explain, do not just list: say what each thing does for the people the project is for. "
+    "Use only the facts and the problem statement given; never invent features, numbers, files or commands. "
+    "Keep every code block and table from the facts exactly as given. Plain, friendly words, short "
+    "paragraphs or lists, GitHub markdown, no headings. Reply with JSON only: "
     '{"<section title>": "<markdown>", ...} with exactly the section titles you are given.'
 )
 
@@ -32,7 +34,7 @@ def ai_prompt(project: Project, drafts: dict[str, str]) -> str:
         "categories": [RULES["categories"][name]["label"] for name in project.categories],
         "stack": project.stack,
         "features": project.features,
-        "facts_per_section": drafts,
+        "sections": {title: {"guide": GUIDES[title], "facts": text} for title, text in drafts.items()},
     }
     problem = project.problem[:PROBLEM_LIMIT]
     return f"Problem statement:\n{problem}\n\nFacts (JSON):\n{json.dumps(facts, indent=1)}"
@@ -49,7 +51,7 @@ def clean_section(value) -> str | None:
 
 def write_sections(project: Project) -> dict[str, str]:
     drafts = rules_sections(project)
-    reply = ai.ask_json(SYSTEM, ai_prompt(project, drafts), max_tokens=2500, timeout=60) or {}
+    reply = ai.ask_json(SYSTEM, ai_prompt(project, drafts), max_tokens=5000, timeout=90) or {}
     return {title: clean_section(reply.get(title)) or draft for title, draft in drafts.items()}
 
 
@@ -69,13 +71,17 @@ def render(project: Project, sections: dict[str, str]) -> str:
     return "\n".join(lines)
 
 
+def starter(project: Project) -> str:
+    return f"# {project.name}\n\n{use_case(project)}\n"
+
+
 def refresh(root: Path, readme_path: Path, problem_path: Path) -> bool:
     problem = problem_path.read_text(encoding="utf-8") if problem_path.is_file() else ""
     if not problem:
         print(f"No problem statement at {problem_path}; using the files only.")
     project = detect(root, problem)
-    old = readme_path.read_text(encoding="utf-8")
-    new = merge(old, render(project, write_sections(project)))
+    old = readme_path.read_text(encoding="utf-8") if readme_path.is_file() else ""
+    new = merge(old or starter(project), render(project, write_sections(project)))
     if new == old:
         return False
     readme_path.write_text(new, encoding="utf-8")
@@ -90,10 +96,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root = Path(args.root)
     readme = root / args.readme
-    if not readme.is_file():
-        print(f"README not found: {readme}")
+    if not root.is_dir():
+        print(f"Repository folder not found: {root}")
         return 1
-    print(f"Writing with {'the AI model' if ai.is_configured() else 'rules only (no model set up)'}.")
+    if not readme.is_file():
+        print(f"No README at {readme}; creating one.")
+    print(f"Writing with {ai.describe()}.")
     try:
         changed = refresh(root, readme, root / args.problem)
     except MarkerError as error:

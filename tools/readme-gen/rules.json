@@ -61,8 +61,8 @@
     "login": "Sign-in",
     "search": "Search",
     "upload": "File upload",
-    "commit-hook": "Commit message hook",
-    "readme-gen": "README generator",
+    "commit-hook": "Git hook that suggests prefixed commit messages",
+    "readme-gen": "GitHub Action that keeps the README overview up to date",
     "template.yaml": "AWS deployment",
     ".github/workflows/": "Automated checks on GitHub"
   },
