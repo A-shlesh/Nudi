@@ -14,6 +14,7 @@ password takes away their independence and is itself unsafe.
 
 A calm helper that sits beside any website in the browser and does the following things:
 
+
 - explains the page in plain words, in English, Kannada or Hindi, on screen and aloud
 - turns a busy page into a few big choices and points at the real button
 - checks whether a website is genuine (age, look-alike names, https) and warns about scams and
@@ -28,3 +29,5 @@ is stopped. Everything must still work with no AI key and no internet.
 ## Who it is for
 
 Elderly people using websites on their own, and the family members who look out for them.
+
+For the developers on the team, the repository also ships a git hook that suggests commit messages and a GitHub Action that keeps this README up to date, both usable from the command line.
