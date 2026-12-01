@@ -119,6 +119,9 @@ Nudi backend (`POST /readme/improve`, default `http://127.0.0.1:8787`, or `?back
 page address). The backend's AI rewords the sections; the type, stack and features stay as the
 rules found them, and the AI key never reaches the browser. Tap again to see the rules' version.
 
+On Windows, double-click `tools/readme-gen/open-demo.bat`: it starts the server and opens
+the browser (close its window to stop). Anywhere else:
+
 ```bash
 cd tools/readme-gen
 python -m http.server 8799
