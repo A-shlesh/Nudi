@@ -119,3 +119,5 @@ Each person says in one line: done, working, or stuck. If someone is stuck on a 
 ## Next: Stretch 2 (hours 2–6)
 
 C2 finished in the side panel (Show source, highlight from the answer), C3 clarifying questions starting, and Kannada voice for the demo questions.
+
+- S1 English voice is Talia (`OZ0L6eISlOejga3XjDFt`). On Hassan, Read aloud reached playback in 2.90 seconds in an isolated Chromium extension run. Recheck first and repeat playback against the two-second target on the demo laptop.

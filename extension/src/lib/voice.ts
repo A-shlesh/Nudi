@@ -150,6 +150,7 @@ export async function speakAlways(text: string, language: SpeechLanguage = "en")
   startedAt = Date.now();
   const myTurn = speechTurn;
   onSpeakingChange(true);
+  if (navigator.onLine === false) return speakWithBrowser(text, language, myTurn, requestedAt);
   try {
     const voice = language === "en" ? undefined : (getSettings().nativeVoices[language] ?? "female");
     const audioUrl = await askBackground<string | null>({ type: "speak", text, language, voice });
