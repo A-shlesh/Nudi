@@ -124,7 +124,19 @@ async function copy() {
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   $("theme").title = `Theme: ${theme}`;
-  localStorage.setItem("readme-demo-theme", theme);
+  try {
+    localStorage.setItem("readme-demo-theme", theme);
+  } catch {
+    // Private windows can block storage; the theme then lasts for this visit only.
+  }
+}
+
+function savedTheme() {
+  try {
+    return localStorage.getItem("readme-demo-theme") || "auto";
+  } catch {
+    return "auto";
+  }
 }
 
 function wireUp(rulesReady) {
@@ -147,7 +159,7 @@ function wireUp(rulesReady) {
 }
 
 async function start() {
-  applyTheme(localStorage.getItem("readme-demo-theme") || "auto");
+  applyTheme(savedTheme());
   $("theme").addEventListener("click", () => {
     const next = THEMES[(THEMES.indexOf(document.documentElement.dataset.theme) + 1) % THEMES.length];
     applyTheme(next);

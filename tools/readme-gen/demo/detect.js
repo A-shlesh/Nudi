@@ -25,7 +25,11 @@ async function getJson(url) {
   if (response.status === 404) {
     throw new FriendlyError("Repository not found", "Check the address, and make sure the repository is public.");
   }
-  if (response.status === 403 || response.status === 429) {
+  const limitReached = response.status === 429 || response.headers.get("x-ratelimit-remaining") === "0";
+  if (response.status === 403 && !limitReached) {
+    throw new FriendlyError("GitHub refused the request", "The repository may be private or blocked. Try another public repository.");
+  }
+  if (limitReached) {
     throw new FriendlyError("GitHub's hourly limit is used up", "GitHub allows about 60 requests an hour per network without signing in. Try again later.");
   }
   if (!response.ok) throw new FriendlyError("GitHub answered with an error", `Status ${response.status}. Try again in a moment.`);
