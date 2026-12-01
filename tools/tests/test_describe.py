@@ -49,3 +49,18 @@ def test_many_names_are_shortened():
 def test_nothing_recognisable_returns_none():
     assert describe("whack", ["a.py"], diff("a.py", "@@ -1 +1 @@", "-x = 1", "+x = 2")) is None
     assert describe("whack", ["other.py"], diff("a.py", "+def new():")) is None
+
+
+def test_a_name_starting_with_the_verb_is_not_repeated():
+    text = diff("src/auth.py", "@@ -0,0 +1,2 @@", "+def add_login():", "+    return True")
+    assert describe("whack", ["src/auth.py"], text) == "add login"
+
+
+def test_a_name_that_is_only_the_verb_falls_back():
+    text = diff("src/auth.py", "@@ -1,2 +1,4 @@", "+def fix():", "+    return 1")
+    assert describe("unbreak", ["src/auth.py"], text) is None
+
+
+def test_a_heading_that_repeats_the_file_name_names_the_file():
+    text = diff("docs/guide.md", "@@ -0,0 +1,2 @@", "+# Guide", "+Install steps.")
+    assert describe("scribble", ["docs/guide.md"], text) == "add guide.md"

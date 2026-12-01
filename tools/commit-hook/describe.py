@@ -53,8 +53,11 @@ def doc_description(path: str, text: str) -> str | None:
     added = unique([m.group(1) for line in text.splitlines() if line.startswith("+") and (m := HEADING.match(line))])
     seen = unique([m.group(1) for line in text.splitlines() if (m := HEADING.match(line))])
     name = PurePosixPath(path).name
+    headings = [h.lower() for h in added]
+    if headings == [words(PurePosixPath(path).stem)]:
+        return f"add {name}"  # a heading that only repeats the file name says nothing new
     if added:
-        return f"add {join([h.lower() for h in added])} to {name}"
+        return f"add {join(headings)} to {name}"
     if seen:
         return f"update {join([h.lower() for h in seen], 1)} in {name}"
     return None
@@ -82,9 +85,18 @@ def describe(prefix: str, paths: list[str], diff: str) -> str | None:
     return description if description and len(description) <= LIMIT else None
 
 
+def lead(verb: str, names: list[str]) -> str | None:
+    """Put the verb in front, unless the name already starts with it (add_login -> "add login", not "add add login")."""
+    phrase = join(names)
+    if phrase.split()[0] != verb:
+        return f"{verb} {phrase}"
+    # A name that is only the verb ("fix") says nothing; let the caller fall back to file names.
+    return phrase if " " in phrase else None
+
+
 def code_description(prefix: str, text: str) -> str | None:
     added = added_names(text)
     if added and prefix in ("whack", "brainwave", "experiment", "blueprint"):
-        return f"add {join(added)}"
+        return lead("add", added)
     changed = changed_names(text) or added
-    return f"{CHANGE_VERBS.get(prefix, 'update')} {join(changed)}" if changed else None
+    return lead(CHANGE_VERBS.get(prefix, "update"), changed) if changed else None
