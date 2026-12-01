@@ -10,11 +10,14 @@
 
 import type { ApprovalStatus, FamilyState } from "../types";
 import { getPendingSiteRequest, setPendingSiteRequest, trustSite } from "./history";
+import { t } from "./i18n";
 import { askBackground } from "./messages";
+import { getSettings } from "./settings";
 import { el } from "./ui";
 import { speak } from "./voice";
 
 const POLL_EVERY_MS = 3000;
+const resolving = new Set<string>();
 
 /**
  * site: the domain. level: how worried Nudi is. ageDays: helps the family decide.
@@ -28,11 +31,10 @@ export function buildSiteCheck(
 ): HTMLElement {
   const box = el("div", "site-check");
   let polling: number | undefined;
-
-  const stopPolling = () => window.clearInterval(polling);
+  let pollTurn = 0;
 
   function showStart(): void {
-    const button = el("button", "link-btn", "I think this website is fine");
+    const button = el("button", "link-btn", t("site.fine"));
     button.onclick = showConfirm;
     box.replaceChildren(button);
   }
@@ -40,28 +42,28 @@ export function buildSiteCheck(
   async function showConfirm(): Promise<void> {
     const family = await askBackground<FamilyState>({ type: "family:state" }).catch(() => null);
     const familyReady = family?.status === "paired" && family.sharingOn;
-    const familyName = family?.familyName ?? "your family";
-    const cancel = el("button", "btn secondary", "Cancel");
+    const familyName = family?.familyName ?? t("family.yours");
+    const cancel = el("button", "btn secondary", t("common.cancel"));
     cancel.onclick = showStart;
     const buttons = el("div", "controls-row");
 
     if (familyReady) {
-      const ask = el("button", "btn primary", `Ask ${familyName}`);
+      const ask = el("button", "btn primary", t("site.ask", { person: familyName }));
       ask.onclick = () => askFamily(familyName);
       buttons.append(ask, cancel);
-      box.replaceChildren(el("p", "", `I will ask ${familyName} to check ${site}. I only send the website name.`), buttons);
+      box.replaceChildren(el("p", "", t("site.askHelp", { person: familyName, site })), buttons);
     } else if (level === "caution") {
-      const yes = el("button", "btn primary", "Yes, I trust it");
+      const yes = el("button", "btn primary", t("site.trust"));
       yes.onclick = async () => {
         await trustSite(site, "you");
-        speak("OK. I will not warn you about this website again.");
+        speak(t("site.trusted"), getSettings().language);
         onTrusted();
       };
       buttons.append(yes, cancel);
-      box.replaceChildren(el("p", "", "Only do this if you have used this website before and you know it is real."), buttons);
+      box.replaceChildren(el("p", "", t("site.trustHelp")), buttons);
     } else {
       box.replaceChildren(
-        el("p", "", "This website looks like a scam, so only a family member can mark it as fine. Connect your family in the Family section below."),
+        el("p", "", t("site.needsFamily")),
         cancel,
       );
     }
@@ -77,44 +79,70 @@ export function buildSiteCheck(
         ageDays,
       });
       await setPendingSiteRequest(site, approval_id);
-      speak(`I asked ${familyName} to check this website.`);
+      if (!box.isConnected) return;
+      speak(t("site.asked", { person: familyName }), getSettings().language);
       waitFor(approval_id, familyName);
     } catch {
-      box.replaceChildren(el("p", "", "I could not reach your family. Please try again later."));
+      box.replaceChildren(el("p", "", t("site.unreachable")));
     }
   }
 
   function waitFor(requestId: string, familyName: string): void {
+    if (!box.isConnected) return;
     const waiting = el("div", "waiting small");
     waiting.setAttribute("role", "status");
-    waiting.append(el("div", "spinner"), el("span", "", `Waiting for ${familyName} to check this website…`));
+    waiting.append(el("div", "spinner"), el("span", "", t("site.wait", { person: familyName })));
     box.replaceChildren(waiting);
 
-    stopPolling();
-    polling = window.setInterval(async () => {
-      if (!box.isConnected) return stopPolling(); // the panel moved on to another page
+    window.clearTimeout(polling);
+    const turn = ++pollTurn;
+    const isCurrent = () => box.isConnected && turn === pollTurn;
+    const schedule = () => { polling = window.setTimeout(poll, POLL_EVERY_MS); };
+
+    async function poll(): Promise<void> {
+      if (!isCurrent()) return;
       const status = await askBackground<ApprovalStatus>({ type: "family:approval-status", approvalId: requestId }).catch(
         () => "pending" as ApprovalStatus,
       );
-      if (status === "pending") return;
-      stopPolling();
-      await setPendingSiteRequest(site, null);
+      if (!isCurrent()) return;
+      if (status === "pending" || resolving.has(requestId)) return schedule();
+
+      // The verdict and history can both show the same request.
+      resolving.add(requestId);
+      let handled = false;
+      try {
+        const pending = await getPendingSiteRequest(site);
+        if (!isCurrent() || (pending && pending !== requestId)) return;
+        if (pending === requestId) {
+          if (status === "approved") await trustSite(site, familyName);
+          await setPendingSiteRequest(site, null);
+          handled = true;
+        }
+      } catch {
+        if (isCurrent()) schedule();
+        return;
+      } finally {
+        resolving.delete(requestId);
+      }
+
+      if (!isCurrent()) return;
       if (status === "approved") {
-        await trustSite(site, familyName);
-        speak(`${familyName} said this website is fine.`);
+        if (handled) speak(t("site.approved", { person: familyName }), getSettings().language);
         onTrusted();
       } else {
-        box.replaceChildren(el("p", "site-check-no", `${familyName} thinks this website is not safe. I will keep warning you.`));
-        speak(`${familyName} thinks this website is not safe.`);
+        box.replaceChildren(el("p", "site-check-no", t("site.keepWarning", { person: familyName })));
+        if (handled) speak(t("site.rejected", { person: familyName }), getSettings().language);
       }
-    }, POLL_EVERY_MS);
+    }
+
+    schedule();
   }
 
   // A request sent earlier may still be waiting (the panel was redrawn).
   showStart();
   Promise.all([getPendingSiteRequest(site), askBackground<FamilyState>({ type: "family:state" }).catch(() => null)]).then(
     ([pending, family]) => {
-      if (pending && family?.status === "paired") waitFor(pending, family.familyName ?? "your family");
+      if (pending && family?.status === "paired") waitFor(pending, family.familyName ?? t("family.yours"));
     },
   );
   return box;

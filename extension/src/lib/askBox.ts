@@ -4,6 +4,7 @@
 // it talks about is highlighted on the page straight away.
 
 import type { AskResponse, PageElement, PageSnapshot, SpeechLanguage } from "../types";
+import { t } from "./i18n";
 import { askBackground } from "./messages";
 import { redactText } from "./sanitize";
 import { getSettings } from "./settings";
@@ -11,7 +12,7 @@ import { forgetSite, historyOf, loadSite, rememberQuestion, type SiteMemory } fr
 import { el } from "./ui";
 import { speak } from "./voice";
 
-const SUGGESTIONS = ["How much do I pay?", "When is it due?", "Is this page safe?"];
+const SUGGESTIONS = ["ask.cost", "ask.due", "ask.safe"] as const;
 
 export interface AskBox {
   element: HTMLElement;
@@ -26,13 +27,13 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
   const chips = el("div", "chips");
 
   const form = el("form", "") as HTMLFormElement;
-  const label = el("label", "ask-label", "Or type your own question");
+  const label = el("label", "ask-label", t("ask.label"));
   const row = el("div", "ask-form");
   const input = el("input", "ask-input") as HTMLInputElement;
-  input.placeholder = "For example: what is this page for?";
+  input.placeholder = t("ask.placeholder");
   input.id = "nudi-question";
   label.setAttribute("for", input.id);
-  const send = el("button", "btn primary", "Ask") as HTMLButtonElement;
+  const send = el("button", "btn primary", t("ask.send")) as HTMLButtonElement;
   send.type = "submit";
   row.append(input, send);
   form.append(label, row);
@@ -51,29 +52,29 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
     memory = next;
     earlier.replaceChildren();
     if (!next.goal && next.questions.length === 0) return;
-    earlier.append(el("div", "answer-who", "On this website"));
-    if (next.goal) earlier.append(el("p", "site-goal", `Your goal here: ${next.goal}`));
+    earlier.append(el("div", "answer-who", t("ask.site")));
+    if (next.goal) earlier.append(el("p", "site-goal", t("ask.goal", { goal: next.goal })));
     const list = el("ul", "site-questions");
     for (const item of [...next.questions].reverse()) {
       const entry = el("li", "");
       entry.append(el("strong", "", item.question), el("span", "", ` ${item.answer}`));
       list.append(entry);
     }
-    const forget = el("button", "link-btn", "Forget this website");
+    const forget = el("button", "link-btn", t("ask.forget"));
     forget.onclick = async () => {
       await forgetSite(page.url);
       showMemory(await loadSite(page.url));
-      speak("Done. I forgot your questions on this website.");
+      speak(t("ask.forgot"), getSettings().language);
     };
     if (next.questions.length > 0) earlier.append(list);
     earlier.append(forget);
   }
 
-  function showAnswer(text: string, language: SpeechLanguage = "en", source?: string | null): void {
+  function showAnswer(text: string, language: SpeechLanguage = getSettings().language, source?: string | null): void {
     answer.hidden = false;
     const content = el("div", "", text);
     content.lang = language;
-    answer.replaceChildren(el("div", "answer-who", "Nudi says"), content);
+    answer.replaceChildren(el("div", "answer-who", t("common.says")), content);
     if (source) answer.append(sourceLink(source));
     answer.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
@@ -81,23 +82,26 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
   async function ask(question: string): Promise<void> {
     const clean = redactText(question.trim());
     if (!clean) return;
+    const language = getSettings().language;
     input.value = clean;
-    showAnswer("Let me check…");
+    showAnswer(t("common.wait"), language);
     try {
-      const language = getSettings().answerLanguage;
       const history = memory ? historyOf(memory) : [];
       const result = await askBackground<AskResponse>({ type: "ask", question: clean, page, language, history });
-      showAnswer(result.answer, language, result.source);
-      if (getSettings().answerLanguage === language) speak(result.answer, language);
       const target = page.elements.find((e) => e.id === result.element_id);
-      if (target) pointAt(target);
+      if (wrapper.isConnected && getSettings().language === language) {
+        showAnswer(result.answer, language, result.source);
+        speak(result.answer, language);
+        if (target) pointAt(target);
+      }
       showMemory(await rememberQuestion(page.url, { question: clean, answer: result.answer, elementId: target?.id ?? null, language }));
     } catch {
-      showAnswer("Sorry, I cannot answer right now. Is the Nudi helper server running?");
+      showAnswer(t("ask.unavailable"));
     }
   }
 
-  for (const suggestion of SUGGESTIONS) {
+  for (const key of SUGGESTIONS) {
+    const suggestion = t(key);
     const chip = el("button", "chip", suggestion);
     chip.onclick = () => ask(suggestion);
     chips.append(chip);
@@ -107,7 +111,7 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
     ask(input.value);
   };
 
-  const tip = el("p", "ask-tip", "Tip: select confusing words on the page, right-click, and choose \"Explain this with Nudi\".");
+  const tip = el("p", "ask-tip", t("ask.tip"));
   wrapper.append(chips, form, answer, earlier, tip);
   return { element: wrapper, ask };
 }
@@ -115,13 +119,13 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
 /** "Show source": the words on the page the answer came from, hidden until tapped. */
 function sourceLink(source: string): HTMLElement {
   const box = el("div", "");
-  const toggle = el("button", "link-btn", "Show source");
+  const toggle = el("button", "link-btn", t("ask.showSource"));
   const quote = el("blockquote", "answer-quote", source);
   quote.hidden = true;
   toggle.setAttribute("aria-expanded", "false");
   toggle.onclick = () => {
     quote.hidden = !quote.hidden;
-    toggle.textContent = quote.hidden ? "Show source" : "Hide source";
+    toggle.textContent = t(quote.hidden ? "ask.showSource" : "ask.hideSource");
     toggle.setAttribute("aria-expanded", String(!quote.hidden));
   };
   box.append(toggle, quote);

@@ -8,15 +8,14 @@ import type { NativeSpeechLanguage, SpeechLanguage, VoiceChoice } from "../types
 export interface Settings {
   textSize: 0 | 1 | 2;
   readAloud: boolean | null;
-  answerLanguage: SpeechLanguage;
+  language: SpeechLanguage;
   nativeVoices: Partial<Record<NativeSpeechLanguage, VoiceChoice>>;
 }
 
-const DEFAULTS: Settings = { textSize: 0, readAloud: null, answerLanguage: "en", nativeVoices: {} };
+const DEFAULTS: Settings = { textSize: 0, readAloud: null, language: "en", nativeVoices: {} };
 
 // How much bigger each text size makes everything.
 export const TEXT_SCALES = [1, 1.15, 1.3];
-export const TEXT_SIZE_NAMES = ["Large", "Larger", "Largest"];
 
 // A copy kept in memory so other files can read it instantly.
 let current: Settings = { ...DEFAULTS };
@@ -28,7 +27,12 @@ export function getSettings(): Settings {
 export async function loadSettings(): Promise<Settings> {
   try {
     const stored = await chrome.storage.local.get("nudiSettings");
-    current = { ...DEFAULTS, ...(stored.nudiSettings as Partial<Settings> | undefined) };
+    const { answerLanguage, ...preferences } = (stored.nudiSettings ?? {}) as Partial<Settings> & {
+      answerLanguage?: SpeechLanguage;
+    };
+    const requested = preferences.language ?? answerLanguage;
+    const language = requested === "kn" || requested === "hi" ? requested : "en";
+    current = { ...DEFAULTS, ...preferences, language };
   } catch {
     current = { ...DEFAULTS }; // storage not available: use defaults
   }

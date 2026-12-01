@@ -1,8 +1,9 @@
 // The bottom of the Nudi panel: "Read aloud" and "Talk" buttons, the
 // text-size switch, the voice on/off switch, and the privacy promise.
 
+import { t } from "./i18n";
 import { listenOnce, canListen } from "./listen";
-import { getSettings, saveSettings, TEXT_SCALES, TEXT_SIZE_NAMES } from "./settings";
+import { getSettings, saveSettings, TEXT_SCALES } from "./settings";
 import { buildSpeechSettings } from "./speechSettings";
 import { el, iconButton, iconSpan } from "./ui";
 import { speakAlways, stopSpeaking, watchSpeaking } from "./voice";
@@ -11,6 +12,7 @@ export interface ControlsOptions {
   app: HTMLElement; // the panel's root box, where the text size is applied
   readText: () => string; // what "Read aloud" should say
   onHeard: (said: string) => void; // what to do with words the user spoke
+  onLanguageChange: () => void;
 }
 
 /** Make all text in Nudi bigger or smaller. */
@@ -28,35 +30,36 @@ export function buildControls(options: ControlsOptions): HTMLElement {
   const controls = el("footer", "controls");
 
   // --- Read aloud / Stop reading ---
-  const read = iconButton("btn primary", "speaker", "Read aloud");
+  const read = iconButton("btn primary", "speaker", t("settings.read"));
   read.dataset.voiceControl = "yes"; // handles its own on/off; a click here is not "stop everything"
   let speaking = false;
   watchSpeaking((isSpeaking) => {
     speaking = isSpeaking;
-    setLabel(read, iconSpan(isSpeaking ? "stop" : "speaker"), isSpeaking ? "Stop reading" : "Read aloud");
+    setLabel(read, iconSpan(isSpeaking ? "stop" : "speaker"), t(isSpeaking ? "settings.stop" : "settings.read"));
   });
-  read.onclick = () => (speaking ? stopSpeaking() : speakAlways(options.readText()));
+  read.onclick = () => (speaking ? stopSpeaking() : speakAlways(options.readText(), getSettings().language));
 
   // --- Talk (voice commands and questions) ---
-  const talk = iconButton("btn secondary", "mic", "Talk to Nudi");
+  const talk = iconButton("btn secondary", "mic", t("settings.talk"));
   talk.onclick = () => {
+    const { language } = getSettings();
     if (!canListen()) {
-      speakAlways("Sorry, talking to me does not work in this browser.");
+      speakAlways(t("settings.noTalk"), language);
       return;
     }
     stopSpeaking();
     talk.classList.add("listening");
-    setLabel(talk, iconSpan("mic"), "Listening…");
+    setLabel(talk, iconSpan("mic"), t("settings.listening"));
     listenOnce(
       options.onHeard,
       () => {
         talk.classList.remove("listening");
-        setLabel(talk, iconSpan("mic"), "Talk to Nudi");
+        setLabel(talk, iconSpan("mic"), t("settings.talk"));
       },
       () => {
         // Chrome cannot ask for the microphone inside the side panel, so we open
         // a small Nudi page in a tab that asks once. After that, Talk works here.
-        speakAlways("Please allow the microphone in the new tab, then come back and tap Talk again.");
+        speakAlways(t("settings.microphone", {}, language), language);
         chrome.tabs.create({ url: chrome.runtime.getURL("mic-permission.html") });
       },
     );
@@ -67,12 +70,15 @@ export function buildControls(options: ControlsOptions): HTMLElement {
 
   // --- Text size: three buttons, the chosen one is dark ---
   const sizeGroup = el("div", "");
-  sizeGroup.append(el("span", "setting-label", "Text size"));
+  sizeGroup.append(el("span", "setting-label", t("settings.textSize")));
   const segmented = el("div", "segmented");
   segmented.setAttribute("role", "group");
-  segmented.setAttribute("aria-label", "Text size");
-  TEXT_SIZE_NAMES.forEach((name, size) => {
-    const button = el("button", "", "A");
+  segmented.setAttribute("aria-label", t("settings.textSize"));
+  const sizeKeys = ["settings.large", "settings.larger", "settings.largest"] as const;
+  const sampleLetter = t("settings.sampleLetter");
+  sizeKeys.forEach((key, size) => {
+    const name = t(key);
+    const button = el("button", "", sampleLetter);
     button.style.fontSize = `${15 + size * 4}px`;
     button.setAttribute("aria-label", name);
     button.title = name;
@@ -88,9 +94,9 @@ export function buildControls(options: ControlsOptions): HTMLElement {
 
   // --- Voice on/off switch ---
   const voiceToggle = el("button", "toggle");
-  voiceToggle.append(el("span", "track"), el("span", "", "Voice"));
+  voiceToggle.append(el("span", "track"), el("span", "", t("common.voice")));
   voiceToggle.setAttribute("aria-pressed", String(getSettings().readAloud === true));
-  voiceToggle.title = "Read things aloud automatically";
+  voiceToggle.title = t("settings.autoRead");
   voiceToggle.onclick = async () => {
     const settings = await saveSettings({ readAloud: getSettings().readAloud !== true });
     voiceToggle.setAttribute("aria-pressed", String(settings.readAloud));
@@ -101,8 +107,8 @@ export function buildControls(options: ControlsOptions): HTMLElement {
   settingsRow.append(sizeGroup, voiceToggle);
 
   const privacy = el("div", "privacy-line");
-  privacy.append(iconSpan("shield", 18), el("span", "", "Nudi never reads passwords, OTPs or card numbers."));
+  privacy.append(iconSpan("shield", 18), el("span", "", t("settings.privacy")));
 
-  controls.append(mainRow, settingsRow, buildSpeechSettings(), privacy);
+  controls.append(mainRow, settingsRow, buildSpeechSettings(options.onLanguageChange), privacy);
   return controls;
 }
