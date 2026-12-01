@@ -1,6 +1,6 @@
 # Stretch 3: family safety net and a dashboard that reaches you
 
-The third stretch. Two features (F1 and the dashboard upgrades from `docs/ROADMAP.md`), split among 4 people, each working in their own files. See `docs/STRETCH-2.md` for what came before and `docs/FAMILY-CONNECT.md` for the new way family members connect (built at the same time, see "Working next to Family Connect" below).
+The third stretch. Work is organized around two goals from `docs/ROADMAP.md`: the family safety net and a dashboard that reaches you. See `docs/STRETCH-2.md` for what came before and `docs/FAMILY-CONNECT.md` for the new way family members connect (built at the same time, see "Working next to Family Connect" below).
 
 ---
 
@@ -11,13 +11,13 @@ At the end of this stretch:
 1. **Family safety net.** Sushant can protect Ajji from his phone, and she stays in charge:
    - a **blocklist** of websites Nudi stops before she can pay or log in
    - a **spending limit**: any payment above it goes to the family first
+   - a **Safety settings** section on the dashboard to manage the blocklist and spending limit
    - an extra check the **first time** she pays on a website
    - **Report this website** with one tap, showing India's cyber-fraud helpline **1930**
 2. **A dashboard that reaches you.** Sushant does not have to keep the page open:
    - **phone notifications** for approvals and Ajji's questions
    - **quick replies** on every card, one tap each
    - **Needs you now** stays at the top, with the count in the browser tab title
-   - a **Safety settings** section to manage the blocklist and spending limit
 
 ---
 
@@ -74,24 +74,25 @@ cd extension; npm run typecheck; npm run build
 
 ## Working next to Family Connect
 
-`docs/FAMILY-CONNECT.md` is being built at the same time and changes `backend/app/family.py`. To avoid fighting over that file:
+`docs/FAMILY-CONNECT.md` describes the QR and WhatsApp invite flow that landed in PR #37. The safety net uses that flow:
 
 - Put all new backend logic in a **new file**, `backend/app/safety_net.py`, with its own router. In `family.py`, only add the new event kinds.
-- Use the helper's **name** from the logged-in token for `suggested_by` / `decided_by`. Today there is one name (`family_name`); after Family Connect there is one per helper. Write a small `helper_name(family)` function so only that one line changes later.
+- Use the authenticated helper's **name** for `added_by` and `set_by`. The existing approval flow identifies the person who answered.
 - Settings belong to the **family**, not to one helper: any connected helper can change them.
 
 ---
 
 ## Shared contracts (agree these first, together)
 
-### 1. Safety settings (stored on the family record)
+### 1. Safety settings (stored alongside the family record)
 
 ```python
 "safety": {
   "blocked_sites": [
-    {"site": "bescom-bill-pay.in", "added_by": "Sushant", "at": 1764600000.0, "status": "active"},
+    {"id": "<setting ID>", "site": "bescom-bill-pay-offer.co", "added_by": "Sushant", "status": "active"},
   ],
-  "spending_limit": {"amount": 5000, "set_by": "Sushant", "status": "suggested"},   # or None
+  "spending_limit": {"id": "<setting ID>", "amount": 5000, "set_by": "Sushant", "status": "active"},
+  "suggested_limit": None,  # A lower limit can wait for approval while the active limit still applies.
   "first_time_check": True,
 }
 ```
@@ -108,8 +109,8 @@ cd extension; npm run typecheck; npm run build
 | `POST /family/safety/block` | helper | `{site}`: add as `suggested` |
 | `DELETE /family/safety/block/{site}` | helper | Remove a block (loosening: family only) |
 | `POST /family/safety/limit` | helper | `{amount}` or `{amount: null}` to remove. Lowering is `suggested`; raising or removing applies at once |
-| `POST /family/safety/accept` | elder | `{kind: "block" \| "limit", site?}`: make a suggestion `active` |
-| `POST /family/safety/decline` | elder | Same body: drop a suggestion |
+| `POST /family/safety/accept` | elder | `{kind: "block" \| "limit", id}`: make this suggestion `active` |
+| `POST /family/safety/decline` | elder | Same body: drop this suggestion |
 | `POST /family/push/subscribe` | helper | Save this phone's notification subscription |
 | `GET /family/push/key` | anyone | The public notification key (empty if not set up) |
 
@@ -119,24 +120,24 @@ cd extension; npm run typecheck; npm run build
 
 ### 4. Extension messages (`background.ts` → `familyClient.ts`)
 
-`family:safety` (get settings, cached in `chrome.storage.local`), `family:safety-answer` (`{kind, site?, accept}`), `family:report` (`{site}`).
+`family:safety` (get settings, cached in `chrome.storage.local`), `family:safety-answer` (`{kind, id, accept}`). Website reports use the existing `family:event` message.
 
 ---
 
-## Person 1, Ashlesh: backend safety settings and notifications
+## Work by goal
 
-**Files:** new `backend/app/safety_net.py`, new `backend/app/push.py`, `backend/app/main.py` (include the router), `backend/app/family.py` (event kinds only), `backend/requirements.txt`, `backend/.env.example`, new `backend/tests/test_safety_net.py`, new `backend/tests/test_push.py`
+### 1. Family safety net
 
-1. **Safety settings:** the routes in contract 2, with the stricter/looser rule enforced **on the server**, not only in the interface.
-2. **Notifications:** Web Push with the `pywebpush` library.
-   - Two keys in `backend/.env` (`NUDI_PUSH_PUBLIC_KEY`, `NUDI_PUSH_PRIVATE_KEY`), with a one-line command in `.env.example` to make them. No keys = no notifications, everything else works.
-   - Send a push when an approval is created and when Ajji sends a question. Text: "Ajji needs your help", nothing else. Opening it opens the dashboard.
-   - Store at most 5 subscriptions per family; drop one when the push service says it is gone.
-3. **Tests:** a suggestion is not active until accepted; the elder cannot remove a block or raise the limit; a helper can; bad site names are refused; a push failure never breaks creating an approval.
+#### Backend safety settings
 
-**Done when:** all the routes work with tests, and a phone gets "Ajji needs your help" within seconds of an approval.
+**Files:** new `backend/app/safety_net.py`, `backend/app/main.py` (include the router), `backend/app/family.py` (event kinds only), new `backend/tests/test_safety_net.py`
 
-## Person 2, Pranav: the safety net in the browser
+1. **Safety settings:** the safety routes in contract 2, with the stricter/looser rule enforced **on the server**, not only in the interface.
+2. **Tests:** a suggestion is not active until accepted; the elder cannot remove a block or raise the limit; a helper can; bad site names are refused.
+
+**Done when:** all safety routes pass their tests.
+
+#### Browser safety checks
 
 **Files:** new `extension/src/lib/safetyNet.ts`, `extension/src/lib/paymentGuard.ts` (small hooks only), `extension/src/content.ts` (one call), `extension/src/lib/history.ts` (read only)
 
@@ -147,7 +148,7 @@ cd extension; npm run typecheck; npm run build
 
 **Done when:** a blocked demo website is covered on load; a ₹6,000 payment with a ₹5,000 limit goes to family; a ₹500 one doesn't; it all still works with the backend off.
 
-## Person 3, Sushant: side panel and Report this website
+#### Side panel suggestions and Report this website
 
 **Files:** `extension/src/lib/familyPanel.ts`, new `extension/src/lib/safetySuggestions.ts`, new `extension/src/lib/reportSite.ts`, `extension/src/lib/familyClient.ts`, `extension/src/types.ts`, `extension/src/background.ts` (only the `family:` handler), translations in `en.ts`, `kn.ts`, `hi.ts`
 
@@ -160,7 +161,25 @@ cd extension; npm run typecheck; npm run build
 
 **Done when:** Ajji accepts a suggestion with one tap and hears it read aloud; Report shows 1930 on every warning screen.
 
-## Person 4, Sandesh: the family dashboard
+#### Dashboard safety settings
+
+Add a folded section below activity where a helper can add or remove a block, set or remove a spending limit, and see which settings are active or waiting for approval.
+
+### 2. A dashboard that reaches you
+
+#### Backend notifications
+
+**Files:** new `backend/app/push.py`, `backend/app/safety_net.py` (push routes), `backend/requirements.txt`, `backend/.env.example`, new `backend/tests/test_push.py`
+
+1. **Notifications:** Web Push with the `pywebpush` library.
+   - Two keys in `backend/.env` (`NUDI_PUSH_PUBLIC_KEY`, `NUDI_PUSH_PRIVATE_KEY`), with a one-line command in `.env.example` to make them. No keys = no notifications, everything else works.
+   - Send a push when an approval is created and when Ajji sends a question. Text: "Ajji needs your help", nothing else. Opening it opens the dashboard.
+   - Store at most 5 subscriptions per family; drop one when the push service says it is gone.
+2. **Tests:** a push failure never breaks creating an approval.
+
+**Done when:** a phone receives "Ajji needs your help" within seconds of an approval.
+
+#### Family dashboard
 
 **Files:** `family-dashboard/index.html`, `app.js`, `i18n.js`, `style.css`, new `family-dashboard/safety.js`, new `family-dashboard/notifications.js`, new `family-dashboard/sw.js`, new `family-dashboard/manifest.webmanifest`
 
@@ -172,11 +191,10 @@ cd extension; npm run typecheck; npm run build
 2. **Quick replies:**
    - Approvals: **Yes, it's fine**, **No, don't pay**, and **Don't pay, I'll call you** (blocks and sends a wait-call reply).
    - Questions: keep **Wait, I'll call you** and **Don't pay**, add **Close this page**.
-   - Add the new reply to `_QUICK_REPLIES` in `family.py` in all three languages (coordinate with Person 1).
+   - Add the new reply to `_QUICK_REPLIES` in `family.py` in all three languages.
 3. **Needs you now:** always first on the page, with the count in the tab title ("(2) Nudi"). When nothing is waiting, a short "All clear" line.
-4. **Safety settings section** (folded, below the activity): add a website to block, set or remove the spending limit, see each setting as "Waiting for Ajji" or "On", remove a block.
 
-**Done when:** on a phone with the AWS address, the dashboard is on the home screen, a notification arrives for a new approval, one tap answers it, and the blocklist and limit can be managed from the Safety settings section.
+**Done when:** on a phone with the AWS address, the dashboard is on the home screen, a notification arrives for a new approval, and one tap answers it.
 
 ---
 
@@ -192,7 +210,7 @@ Cut from the bottom if needed. Never break `main`: the demo must always run.
 
 ## Demo script (1 minute)
 
-1. On his phone, Sushant blocks `bescom-bill-pay.in` and suggests a ₹5,000 limit.
+1. On his phone, Sushant suggests blocking `bescom-bill-pay-offer.co` and setting a ₹5,000 limit.
 2. Ajji's side panel says "Sushant suggests…". She taps **Accept**.
 3. She opens the fake BESCOM page: Nudi covers it. She taps **Report this website** and sees **1930**.
 4. On a real shop she tries to pay ₹6,000. Nudi says it's above the limit and asks Sushant.

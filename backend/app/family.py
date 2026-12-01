@@ -378,10 +378,12 @@ class EventIn(BaseModel):
     kind: Literal[
         "task_started", "warning_shown", "addon_removed", "payment_confirmed", "payment_blocked",
         "payment_overridden",  # the elder chose "pay anyway" after Nudi's warning and wait
+        "blocked_site_opened", "limit_reached", "site_reported", "safety_accepted",
     ]
     level: Literal["caution", "danger"] | None = None
     amount: float | None = Field(default=None, ge=0, le=10_000_000)
     amount_saved: float | None = Field(default=None, ge=0, le=10_000_000)
+    site: str | None = Field(default=None, max_length=253)
 
 
 def _store_event(family: dict, fields: dict) -> None:
@@ -392,7 +394,10 @@ def _store_event(family: dict, fields: dict) -> None:
 def log_event(body: EventIn, family: dict = Depends(elder_family)):
     if not _sharing(family):
         return {"stored": False}  # sharing paused or nobody connected: store nothing
-    _store_event(family, body.model_dump(exclude_none=True))
+    fields = body.model_dump(exclude_none=True, exclude={"site"})
+    if body.site and body.kind in ("blocked_site_opened", "site_reported", "limit_reached"):
+        fields["site"] = body.site if body.site == "localhost" else _clean_site(body.site)
+    _store_event(family, fields)
     return {"stored": True}
 
 

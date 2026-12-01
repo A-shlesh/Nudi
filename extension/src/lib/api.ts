@@ -21,8 +21,8 @@ export async function postForJson<T>(path: string, body: unknown, token?: string
 }
 
 /** GET and read the JSON reply. Throws if the backend says no. */
-export async function getJson<T>(path: string, token?: string): Promise<T> {
-  const response = await fetch(`${BACKEND_URL}${path}`, { headers: headers(token) });
+export async function getJson<T>(path: string, token?: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`${BACKEND_URL}${path}`, { headers: headers(token), signal });
   if (!response.ok) throw new Error(`Backend error ${response.status}`);
   return response.json() as Promise<T>;
 }

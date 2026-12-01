@@ -23,7 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import config, family
+from . import config, family, safety_net
 from .privacy import redact, safe_url
 from .risk_rules import check_page, is_payment_label, rules_decision, stricter
 from .domain_trust import check_trust
@@ -53,6 +53,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 # Family Connect: invites, helpers, events, approvals, dashboard feed (see family.py).
 app.include_router(family.router)
+app.include_router(safety_net.router)
 
 if family.demo_on() and not os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
     # NUDI_DEMO_FAMILY=1: Sushant is already connected, so the stage demo never waits on Wi-Fi.

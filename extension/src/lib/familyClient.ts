@@ -3,9 +3,10 @@
 // Form values, credentials and full page URLs are kept out of these messages.
 
 import { BACKEND_URL } from "../config";
-import type { ApprovalReply, ApprovalStatus, BackgroundRequest, FamilyEvent, FamilyHelper, FamilyInbox, FamilyInvite, FamilyQuestion, FamilyState } from "../types";
+import type { ApprovalReply, ApprovalStatus, BackgroundRequest, FamilyEvent, FamilyHelper, FamilyInbox, FamilyInvite, FamilyQuestion, FamilyState, SafetySettings } from "../types";
 import { getJson, postForJson } from "./api";
 import { redactFamilyText } from "./sanitize";
+import { cachedSafety, DEFAULT_SAFETY, SAFETY_KEY } from "./safetySettings";
 
 // Each backend gets its own family.
 const STORAGE_KEY = BACKEND_URL === "http://localhost:8787" ? "nudiFamilyConnect" : `nudiFamilyConnect:${BACKEND_URL}`;
@@ -27,6 +28,10 @@ async function load(): Promise<FamilyState> {
 }
 
 async function save(state: FamilyState): Promise<FamilyState> {
+  const cache = await cachedSafety();
+  if (cache && (state.status !== "paired" || cache.familyId !== state.familyId)) {
+    await chrome.storage.local.remove(SAFETY_KEY);
+  }
   await chrome.storage.local.set({ [STORAGE_KEY]: state });
   return state;
 }
@@ -48,7 +53,7 @@ function withServer(state: FamilyState, server: ServerState): Promise<FamilyStat
 async function refresh(state: FamilyState): Promise<FamilyState> {
   if (!state.elderToken) return state;
   try {
-    return await withServer(state, await getJson<ServerState>("/family/state", state.elderToken));
+    return await withServer(state, await getJson<ServerState>("/family/state", state.elderToken, AbortSignal.timeout(2500)));
   } catch (error) {
     // 401: this family no longer exists on the backend, so start fresh next time.
     if (String(error).includes("401")) return save({ ...DEFAULT_STATE, elderName: state.elderName });
@@ -66,6 +71,7 @@ function eventBody(event: FamilyEvent): Record<string, unknown> {
   if ("level" in event) body.level = event.level;
   if ("amount" in event) body.amount = event.amount;
   if ("amount_saved" in event) body.amount_saved = event.amount_saved;
+  if ("site" in event) body.site = event.site;
   return body;
 }
 
@@ -79,7 +85,44 @@ async function elderCall(state: FamilyState, method: string, path: string, body?
   return withServer(state, (await response.json()) as ServerState);
 }
 
+let safetyQueue: Promise<unknown> = Promise.resolve();
+
+async function safetyRequest(request: Extract<BackgroundRequest, { type: "family:safety" | "family:safety-answer" }>) {
+  const state = await load();
+  if (state.status !== "paired" || !state.familyId || !state.elderToken) return DEFAULT_SAFETY;
+  const cache = await cachedSafety();
+  const current = cache?.familyId === state.familyId ? cache : undefined;
+  let settings: SafetySettings;
+  if (request.type === "family:safety-answer") {
+    settings = await postForJson<SafetySettings>(
+      request.accept ? "/family/safety/accept" : "/family/safety/decline",
+      { kind: request.kind, id: request.id },
+      state.elderToken,
+    );
+  } else {
+    if (!request.fresh && current && Date.now() - current.checkedAt < 3000) return current.settings;
+    try {
+      settings = await getJson<SafetySettings>("/family/safety", state.elderToken, AbortSignal.timeout(2500));
+    } catch (error) {
+      if (error instanceof Error && ["Backend error 401", "Backend error 409"].includes(error.message)) {
+        await refresh(state);
+        return DEFAULT_SAFETY;
+      }
+      return current?.settings ?? DEFAULT_SAFETY;
+    }
+  }
+  const latest = await load();
+  if (latest.status !== "paired" || latest.elderToken !== state.elderToken) return DEFAULT_SAFETY;
+  await chrome.storage.local.set({ [SAFETY_KEY]: { familyId: state.familyId, checkedAt: Date.now(), settings } });
+  return settings;
+}
+
 export async function handleFamily(request: BackgroundRequest): Promise<unknown> {
+  if (request.type === "family:safety" || request.type === "family:safety-answer") {
+    const result = safetyQueue.then(() => safetyRequest(request));
+    safetyQueue = result.catch(() => {});
+    return result;
+  }
   let state = await load();
 
   switch (request.type) {

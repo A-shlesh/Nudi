@@ -27,7 +27,7 @@ from typing import Callable, Protocol
 
 class Storage(Protocol):
     def get_family(self, family_id: str) -> dict | None: ...
-    def put_family(self, family: dict) -> None: ...
+    def put_family(self, family: dict, *, if_missing: bool = False) -> None: ...
     def update_family(self, family_id: str, change: Callable[[dict], None]) -> dict | None: ...
     def add_event(self, family_id: str, event: dict) -> None: ...
     def list_events(self, family_id: str, limit: int = 100) -> list[dict]: ...
@@ -79,8 +79,9 @@ class SQLiteStorage:
         row = self._one("SELECT data FROM families WHERE id = ?", (family_id,))
         return json.loads(row[0]) if row else None
 
-    def put_family(self, family):
-        self._write("INSERT OR REPLACE INTO families (id, data) VALUES (?, ?)", (family["family_id"], json.dumps(family)))
+    def put_family(self, family, *, if_missing=False):
+        conflict = "IGNORE" if if_missing else "REPLACE"
+        self._write(f"INSERT OR {conflict} INTO families (id, data) VALUES (?, ?)", (family["family_id"], json.dumps(family)))
 
     def update_family(self, family_id, change):
         """Read, change and save in one step, so two requests at once cannot undo each other.
@@ -164,8 +165,18 @@ class DynamoStorage:
         item = self._families.get_item(Key={"family_id": family_id}, ConsistentRead=True).get("Item")
         return json.loads(item["data"]) if item else None
 
-    def put_family(self, family):
-        self._families.put_item(Item={"family_id": family["family_id"], "data": json.dumps(family)})
+    def put_family(self, family, *, if_missing=False):
+        from botocore.exceptions import ClientError
+
+        item = {"family_id": family["family_id"], "data": json.dumps(family)}
+        if not if_missing:
+            self._families.put_item(Item=item)
+            return
+        try:
+            self._families.put_item(Item=item, ConditionExpression="attribute_not_exists(family_id)")
+        except ClientError as error:
+            if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
 
     def update_family(self, family_id, change):
         """Read, change and save only if nobody saved in between; otherwise read again and retry."""

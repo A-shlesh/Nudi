@@ -1,6 +1,7 @@
 // Join from a QR / WhatsApp invite, wait for Allow, then show requests and send decisions and replies.
 
 import { language, locale, setLanguage, t } from "./i18n.js";
+import { setupSafetyPanel } from "./safety.js";
 
 const POLL_MS = 3000;
 const SESSION_KEY = "nudiFamilyDashboard";
@@ -26,6 +27,7 @@ function load(key) {
 }
 
 let session = load(SESSION_KEY);
+const safetyPanel = setupSafetyPanel(api, () => session);
 let pendingInvite = null; // the <family_id>.<secret> from a #join= link, until they tap Join
 let feed = null;
 let refreshing = false;
@@ -51,6 +53,7 @@ function show(screen, moveFocus = false) {
 
 function disconnect(message) {
   session = null;
+  safetyPanel.reset();
   feed = null;
   lastFeed = "";
   lastPhone = "";
@@ -66,10 +69,10 @@ function disconnect(message) {
   show("start-screen", true);
 }
 
-async function api(path, body, current = session) {
+async function api(path, body, current = session, method = body === undefined ? "GET" : "POST") {
   const headers = { "Content-Type": "application/json" };
   if (current?.token) headers.Authorization = "Bearer " + current.token;
-  const options = body === undefined ? { headers } : { headers, method: "POST", body: JSON.stringify(body) };
+  const options = { headers, method, body: JSON.stringify(body) };
   const result = await fetch(path, options);
   if (result.status === 401 && current && current === session) disconnect("disconnected");
   return result;
@@ -237,6 +240,15 @@ function drawHistory() {
     if (event.kind === "addon_removed" || event.icon === "saved") {
       history.push({ at: event.at, text: t("extraRemoved", { amount: currency(event.amount_saved) }) });
     }
+    const safetyLabel = {
+      blocked_site_opened: "safetyBlocked",
+      site_reported: "safetyReported",
+      limit_reached: "safetyReached",
+      safety_accepted: "safetyAccepted",
+    }[event.kind];
+    if (safetyLabel) history.push({
+      at: event.at, text: t(safetyLabel, { site: event.site, amount: currency(event.amount) }),
+    });
   }
   for (const item of feed.decisions ?? []) {
     const key = (item.kind === "site" ? "site" : "payment") + (item.status === "approved" ? "Approved" : "Blocked");
@@ -314,6 +326,7 @@ async function refresh() {
       $("action-feedback").textContent = "";
     }
     show("feed-screen");
+    void safetyPanel.refresh();
   } catch {
     if (current !== session) return;
     const status = activeScreen === "feed-screen" ? $("action-feedback") : $("wait-title");
@@ -382,6 +395,7 @@ setLanguage($("language").value);
 $("language").onchange = (event) => {
   setLanguage(event.target.value);
   save(LANGUAGE_KEY, language);
+  safetyPanel.languageChanged();
   if (feed) drawFeed();
   else if (session) void refresh();
 };
