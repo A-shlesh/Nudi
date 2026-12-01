@@ -51,8 +51,8 @@ def _answer_safety(page: PageSnapshot) -> str:
     return "I did not find anything suspicious on this page. Still, never share your OTP."
 
 
-def answer(question: str, page: PageSnapshot) -> str:
-    """Return a short, plain-language answer without calling any AI service."""
+def _topic_answer(question: str, page: PageSnapshot) -> str | None:
+    """An answer if the question is about one of the topics Nudi knows offline, else None."""
     q = question.lower()
     text = f"{page.title} {page.text}"
 
@@ -64,7 +64,14 @@ def answer(question: str, page: PageSnapshot) -> str:
         return _answer_amount(text)
     if _is_about(q, ["when", "due", "last date", "date", "deadline"]):
         return _answer_due_date(text)
-    return f"Sorry, I am not sure. {_HELP}"
+    return None
+
+
+def answer(question: str, page: PageSnapshot, earlier: str = "") -> str:
+    """Return a short, plain-language answer without calling any AI service.
+    `earlier` is her previous question on this website, used only when the new one is unclear alone."""
+    found = _topic_answer(question, page) or (earlier and _topic_answer(f"{earlier} {question}", page))
+    return found or f"Sorry, I am not sure. {_HELP}"
 
 
 # ---------------------------------------------------------------------------

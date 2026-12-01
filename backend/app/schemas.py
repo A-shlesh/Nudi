@@ -70,12 +70,21 @@ class SimplifyResponse(BaseModel):
     mode: AiMode  # which AI answered ("mock" = offline rules)
 
 
+class AskHistoryItem(BaseModel):
+    """One earlier question on the same website, and Nudi's answer to it."""
+
+    question: str = Field(max_length=300)
+    answer: str = Field(max_length=1000)
+
+
 class AskRequest(BaseModel):
     """A question the user typed or spoke about the current page."""
 
     question: str = Field(max_length=300)
     page: PageSnapshot
     language: SpeechLanguage = "en"
+    # Optional: the last 5 questions on this website, oldest first, so follow-ups make sense.
+    history: list[AskHistoryItem] = Field(default_factory=list, max_length=5)
 
 
 class AskResponse(BaseModel):
