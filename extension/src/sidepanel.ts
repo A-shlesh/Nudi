@@ -263,7 +263,8 @@ chrome.storage.session.onChanged.addListener((changes) => {
 
 /** Act on spoken words such as "option two", "pay", "read again", or a question. */
 function handleSpoken(said: string, result: SimplifyResponse, askBox: AskBox): void {
-  const command = parseCommand(said, result.actions.length);
+  // While Nudi's question back is open, "option two" means its second button.
+  const command = parseCommand(said, askBox.choiceCount() || result.actions.length);
   switch (command.type) {
     case "read":
       speak(result.summary);
@@ -273,7 +274,7 @@ function handleSpoken(said: string, result: SimplifyResponse, askBox: AskBox): v
       window.close();
       break;
     case "action":
-      sendToPage({ type: "nudi:run", action: result.actions[command.index] });
+      if (!askBox.pickChoice(command.index)) sendToPage({ type: "nudi:run", action: result.actions[command.index] });
       break;
     case "pay": {
       const payment = result.actions.find((a) => a.is_payment);
