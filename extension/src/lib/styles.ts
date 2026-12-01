@@ -219,7 +219,7 @@ export const STYLES = `
   .tab:hover { background: var(--brand-dark); }
 
   /* ================= Spotlight ("Show me") ================= */
-  .spot-layer { position: fixed; inset: 0; z-index: 2147483647; cursor: pointer; }
+  .spot-layer { position: fixed; inset: 0; z-index: 2147483647; cursor: pointer; animation: fade 0.3s ease; }
   .spot {
     position: fixed; border-radius: 10px; pointer-events: none;
     box-shadow: 0 0 0 4px var(--focus), 0 0 0 9999px rgba(26, 26, 26, 0.66);
@@ -354,6 +354,10 @@ export const STYLES = `
     font-size: 12px; font-weight: 700; background: var(--brand-tint); color: var(--brand);
   }
   .answer-quote { margin: 6px 0 8px; padding-left: 10px; border-left: 3px solid var(--line-strong); color: var(--ink-2); font-style: italic; }
+  .site-memory { margin-top: 14px; }
+  .site-goal { margin: 0 0 8px; font-weight: 700; }
+  .site-questions { margin: 4px 0 6px; padding-left: 20px; display: grid; gap: 6px; }
+  .site-questions strong { display: block; }
   .ask-tip { margin: 12px 0 0; font-size: 14px; color: var(--ink-2); }
 
   /* "Explain this with Nudi" answer card, at the top of the panel */

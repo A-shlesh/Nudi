@@ -45,6 +45,7 @@ if (!nudiWindow.nudiReady) {
             hasLogin: pageHasLogin(),
             demoDomain: demo.domain,
             demoAgeDays: demo.ageDays,
+            cameFrom: cameFrom(),
           };
           sendResponse(result);
         });
@@ -54,7 +55,7 @@ if (!nudiWindow.nudiReady) {
         sendResponse(true);
         break;
       case "nudi:show-me":
-        showMe(request.elementId, request.label);
+        showMe(request.elementId, request.label, request.section);
         sendResponse(true);
         break;
       case "nudi:fix": {
@@ -91,4 +92,13 @@ async function readWhenReady(): Promise<PageSnapshot> {
     page = readPage();
   }
   return page;
+}
+
+/** The website whose link opened this page (origin only, never the full address). */
+function cameFrom(): string | null {
+  try {
+    return document.referrer ? new URL(document.referrer).origin : null;
+  } catch {
+    return null;
+  }
 }

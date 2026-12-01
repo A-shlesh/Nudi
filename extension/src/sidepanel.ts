@@ -21,6 +21,7 @@ import { buildFamilySection } from "./lib/familyPanel";
 import { addHistory, applyTrusted, getTrusted } from "./lib/history";
 import { buildHistorySection } from "./lib/historyPanel";
 import { askBackground } from "./lib/messages";
+import { carryGoal, rememberSummary } from "./lib/siteMemory";
 import { basicModeAnswer } from "./lib/offline";
 import { cachePage, getCachedPage, pageKey } from "./lib/pageCache";
 import { buildChoice, buildFix, buildFold, buildHeader, buildVerdict, buildVoiceQuestion } from "./lib/panelParts";
@@ -189,7 +190,9 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
   );
 
   // 3. Questions (folded)
-  const askBox: AskBox = createAskBox(read.page);
+  const askBox: AskBox = createAskBox(read.page, (element) =>
+    sendToPage({ type: "nudi:show-me", elementId: element.id, label: element.label, section: element.section }),
+  );
   const askFold = buildFold("Ask a question", false);
   askFold.body.append(askBox.element);
   body.append(askFold.fold);
@@ -325,6 +328,8 @@ async function analyze({ quiet = false, fresh = false } = {}): Promise<void> {
     window.clearTimeout(loading);
     if (myRun !== analyzing) return; // the user already moved to another page
     if (!cached) cachePage(key, answer.result, answer.trust);
+    rememberSummary(read.page.url, answer.result.summary);
+    if (read.cameFrom) await carryGoal(read.cameFrom, read.page.url);
 
     // Work on copies, so the cached answer stays as the backend gave it.
     const result: SimplifyResponse = { ...answer.result, decision: { ...answer.result.decision } };

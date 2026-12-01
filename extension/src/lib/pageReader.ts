@@ -172,6 +172,11 @@ export function readDemoDomain(): { domain: string | null; ageDays: number | nul
   return { domain, ageDays: age ? Number(age) : null };
 }
 
+/** The label Nudi would give this element now, or "" if it would leave it out. */
+export function labelOf(node: HTMLElement): string {
+  return readControl(node)?.label ?? "";
+}
+
 /** Find an element again by the id we gave it in readPage(). */
 export function findElement(nudiId: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-nudi-id="${CSS.escape(nudiId)}"]`);
