@@ -1,184 +1,134 @@
+<div align="center">
+
 # Nudi
+
+**A calm, safe helper beside every website, for older people and the family who looks out for them.**
 
 [![Tests](https://github.com/A-shlesh/wHack-Nudi/actions/workflows/ci.yml/badge.svg)](https://github.com/A-shlesh/wHack-Nudi/actions/workflows/ci.yml)
 [![Download](https://img.shields.io/github/v/release/A-shlesh/wHack-Nudi?label=download%20extension)](https://github.com/A-shlesh/wHack-Nudi/releases/latest)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+![Languages](https://img.shields.io/badge/languages-English%20%7C%20%E0%B2%95%E0%B2%A8%E0%B3%8D%E0%B2%A8%E0%B2%A1%20%7C%20%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A5%80-0f5257)
 
-**Nudi** (ನುಡಿ, Kannada for "speak") sits next to any website in Chrome and helps elderly people use it safely: it makes the page simple, spots fake websites and scams, and **always checks before money is spent**, with family help one tap away.
+</div>
 
-![Nudi stopping a payment on a fake BESCOM bill website](docs/images/nudi-scam-blocked.png)
+**Nudi** (ನುಡಿ, Kannada for "speak") is a Chrome extension with a family dashboard. It sits next to any website, explains it in plain words, warns about fake websites and scams, and **always checks before money is spent**. When something looks wrong, a family member can help from their phone, from anywhere.
+
+---
+
+## Contents
+
+- [The problem](#the-problem)
+- [What Nudi does](#what-nudi-does)
+- [How it works](#how-it-works)
+- [Tech stack](#tech-stack)
+- [Quick start](#quick-start)
+- [Deploy to AWS](#deploy-to-aws)
+- [Privacy and safety](#privacy-and-safety)
+- [Accessibility](#accessibility)
+- [Project structure](#project-structure)
+- [Development](#development)
+- [Team](#team)
 
 ## The problem
 
-Older people in India are moving online for bills, banking and shopping, often alone. Pages are cluttered, timers rush them, extras are ticked without asking, and fake "BESCOM" or "KYC update" websites look exactly like the real ones. One wrong tap can empty a pension account. Nudi is a calm helper beside the page that explains, warns, and stops a payment before it is too late.
+Older people in India are moving online for electricity bills, banking, government services and shopping, often alone. Pages are cluttered, timers rush them, paid extras are ticked without asking, and words like "KYC" or "convenience fee" are never explained. Fake "BESCOM bill" or "KYC update" websites look exactly like the real ones, and one wrong tap can empty a pension account.
 
-## Try it in 5 minutes
-
-You need **Google Chrome** and **Python 3.11+** ([download](https://www.python.org/downloads/); on Windows tick "Add python.exe to PATH"). No API keys needed.
-
-1. **Get the extension:** download `nudi-extension-….zip` from the [latest release](https://github.com/A-shlesh/wHack-Nudi/releases/latest) and unzip it.
-2. **Add it to Chrome:** open `chrome://extensions`, turn on **Developer mode** (top right), click **Load unpacked**, and pick the unzipped folder. Pin Nudi to the toolbar.
-3. **Start the Nudi helper:** download or clone this repo, then double-click **`start.bat`** (Windows) or run **`./start.sh`** (macOS/Linux). Keep that window open.
-4. **Open the demo pages** and click the Nudi icon (or press **Alt+Shift+N**):
-   - Normal bill page: http://localhost:8787/demo/
-   - Fake BESCOM website: http://localhost:8787/demo/bescom-scam.html
-5. **Try, in order:** "Show me where it is" → "Remove it for me" (₹99 extra) → "Ask a question" → **Pay** on the bill page → **Pay** on the fake website (blocked) → select words, right-click → **Explain this with Nudi**.
-
-Family Link: open http://localhost:8787/dashboard/ in a second window (or on a phone with `start.bat -Lan` / `./start.sh --lan`) and follow [Family Link](#3-try-the-demo) below.
-
-Nudi also works on normal websites (try a shop product page), except Chrome's own pages and PDFs.
+Nudi is a calm helper beside the page that explains, warns, and stops a payment before it is too late, with the family one tap away.
 
 ## What Nudi does
 
+### For the elder, in the side panel
+
 | | |
 |---|---|
-| ![Safety verdict and big simple choices](docs/images/nudi-bill-page.png) | ![Reasons in plain words, including what the AI noticed](docs/images/nudi-why.png) |
-| **A calm verdict and a few big choices** next to the page | **"Why?"** in plain words; the AI can add warnings, never remove them |
-| ![Sneaky extra removed in one tap](docs/images/nudi-remove-extra.png) | ![Check before you pay, with No as the default](docs/images/nudi-payment-check.png) |
-| **"Remove it for me"** unticks a ₹99 extra nobody asked for | **"Check before you pay"**: the amount in large text, "No" is the default |
-| ![Fake BESCOM website: trust score 0](docs/images/nudi-scam-verdict.png) | ![Explain this with Nudi](docs/images/nudi-explain.png) |
-| **Fake website check:** 9 days old, copies the BESCOM name, trust 0/100 | **"Explain this with Nudi"**: right-click any confusing words |
+| **Safety verdict** | "This website looks safe", "Be careful" or "This looks like a scam", with the reasons in plain words. Checks the website's age, lookalike brand names (BESCOM, SBI, HDFC…) and https. |
+| **A few big choices** | The page becomes a short list of numbered actions, each with **Show me where it is**. |
+| **Check before you pay** | Every payment, from Nudi or from the website's own Pay button, is checked first. **No** is the default. On a scam website the payment is blocked. |
+| **Ask a question** | Typed or spoken. Nudi answers, highlights the right button on the page, and asks **"Shall I open it for you?"** |
+| **Explain this** | Select confusing words, right-click, and get a simple explanation. |
+| **Sneaky extras** | **Remove it for me** unticks pre-ticked add-ons such as a ₹99 "protection plan". |
+| **Voice** | Reads everything aloud, and understands spoken commands such as "option two", "yes" or "read again". |
+| **Three languages** | English, Kannada and Hindi, on screen and in the voice. |
 
-<p align="center"><img src="docs/images/nudi-family-dashboard.png" alt="Family dashboard on a phone: payment request with Approve and Block, and the weekly note" width="320"></p>
-<p align="center"><b>Family Link:</b> Sushant gets the request on his phone with the amount and Nudi's reasons, and taps <b>Approve</b> or <b>Block</b>.</p>
+### For the family, on their phone
 
-## Why rule-based and human-in-the-loop
+| | |
+|---|---|
+| **Connect in seconds** | The elder taps **Add family** and shows a QR code or sends a WhatsApp link. The helper joins, and the elder taps **Allow**. There are no codes to read out, because that is how OTP scams work. Any number of family members can join. |
+| **Approve or block payments** | Risky payments go to everyone connected. The first answer decides, and the others see who answered. |
+| **Answer questions** | **Ask family** sends her question with the website name. One-tap replies: **Wait, I'll call you**, **Yes, that's fine**, **No, don't do it**. After "No", Nudi offers to close the page. |
+| **Phone notifications** | The phone buzzes for new requests, even with the dashboard closed (Web Push). |
+| **Safety net** | Family can block websites, set a spending limit and make Nudi stricter. Ajji accepts each change, and only family can loosen it. **Report this website** links to India's cybercrime portal and the 1930 helpline. |
+| **What Nudi stopped** | The full history of scam websites and stopped payments. Red for stopped, amber for "paid after a warning". Tap an item for the reasons. A helper who joins later still sees the earlier history. |
+| **Weekly note** | A short, warm summary of the week, written from the week's numbers. |
 
-The AI only **suggests**: summaries, choices, extra warnings, explanations. The things that protect money are **fixed rules** the AI cannot change: the payment check, scam blocking, the website trust check and the privacy filter. The AI can make a decision *stricter*, never softer, and a person (the elder, or their family) always makes the final call. If every AI service is down, Nudi keeps working on its own rules.
+### Safety by design
 
-## Everything Nudi does
-
-- **Checks the website itself**: how old it is, whether it pretends to be a bank or brand (BESCOM, SBI, HDFC…), and whether it uses https
-- **Shows a safety verdict**: "This website looks safe", "Be careful", or "This website looks like a scam", with the reasons in plain words
-- **Turns the page into a few big, numbered choices**, each with **"Show me where it is"** (dims the page and points at the real button)
-- **Warns about scams and dark patterns**: fake countdowns, prize scams, KYC tricks, items added without asking
-- **"Remove it for me"**: unticks sneaky pre-ticked extras (protection plans, donations) in one tap
-- **Ask Nudi**: "How much do I pay?", "When is it due?", "Is this page safe?" (typed, tapped or spoken)
-- **"Explain this with Nudi"**: select confusing words on any page (KYC, convenience fee, auto-debit), right-click, and get a simple explanation
-- **AI second opinion**: the AI can add scam warnings Nudi's rules missed (marked "AI noticed"), but it can never approve a payment or remove a warning
-- **One clear decision per page**: **watch** (normal check), **ask family** (check with family before paying) or **block** (looks like a scam). The verdict says what will happen if you pay, and why. Nudi's rules decide first; the AI can only make the decision stricter.
-- **Talk to Nudi**: "option two", "pay the bill", "read again"
-- **Reads everything aloud**, slowly, with bigger text on request
-- **Always checks before any payment**, whether you tap Nudi's choice or the website's own "Pay" button. On a scam website, payment is **blocked**.
-- **Your money, your choice**: on a blocked or risky page there is a small **"I understand the risk. Let me pay anyway."** Nudi reads the reasons again, says "if someone on the phone is telling you to pay, hang up", waits **15 seconds**, and then the button must be **held for 3 seconds**. The family is told afterwards.
-- **"I think this website is fine"**: undo a wrong warning. With Family Link, Sushant checks it on his phone (**Yes, it is fine** / **No, keep warning**). Without Family Link, you can do it yourself on a "Be careful" website; a scam-level website always needs a family member.
-- **What Nudi stopped**: a list of every scam website seen, every payment stopped and every "pay anyway", with the reasons and a risk level (High risk / Some risk). Kept on this computer only.
-- **Family Link**: a family member can check payments and websites from their phone. "Ask Sushant first" sends a request (amount, website, reasons) to his phone, which buzzes; Sushant reads it and taps **Approve** or **Block**. The dashboard is silent on purpose: family members read it.
-- **Weekly note for the family**: the dashboard shows a short, warm summary of the week ("Ajji used Nudi for 4 tasks; Nudi stopped 1 risky payment…"), written by the AI from the week's numbers
-- **Never sends passwords, OTPs, card numbers or bank details.** Those fields are skipped inside the browser.
-
-> This is a hackathon prototype, not a finished product.
-
-## Designed for accessibility
-
-- **Atkinson Hyperlegible** font, designed by the Braille Institute for people with low vision (shipped inside the extension, OFL licence)
-- **18px or larger text**, with three sizes (Large / Larger / Largest) that are remembered across websites
-- **At least 7:1 contrast** for all text (WCAG AAA)
-- **Large targets**: every button is at least 56px tall and has a "pressable" bottom edge
-- **Keyboard friendly**: a thick yellow focus highlight, **Alt+Shift+N** to open, **Escape** to close
-- **Screen reader friendly**: real headings, labelled buttons, and spoken status updates (`role="status"`)
-- **Calm by default**: no gradients or flashing; animations turn off when the computer asks for reduced motion
-- **Safe default**: in the payment check, the big button is **"No, do not pay"**
-- **Side panel, not an overlay**: Nudi never covers the website
-
----
+The AI only **suggests**. The things that protect money are **fixed rules** the AI cannot change: the payment check, scam blocking, the website trust check and the privacy filter. The AI can make a decision stricter, never softer, and a person always makes the final call. If every AI service is down, Nudi keeps working on its own rules.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  subgraph Chrome
-    page["Website tab<br/>content script:<br/>reads the page safely<br/>payment guard"]
-    panel["Side panel<br/>verdict, choices,<br/>ask, talk, Family"]
-    worker["Background worker<br/>only part that calls the helper"]
+  subgraph Chrome["Chrome extension"]
+    page["Content script<br/>reads the page safely<br/>payment guard"]
+    panel["Side panel<br/>verdict, choices, ask, family"]
+    worker["Background worker<br/>talks to the backend"]
     page <--> panel
     panel <--> worker
   end
-  subgraph Helper["Nudi helper (FastAPI)"]
-    simplify["/simplify, /ask, /explain"]
-    trust["/trust<br/>age, lookalike, https"]
-    family["/family, /approvals<br/>SQLite locally, DynamoDB on AWS"]
+  subgraph AWS["AWS (ap-southeast-2)"]
+    api["API Gateway"]
+    lambda["Lambda<br/>FastAPI + Mangum"]
+    db[("DynamoDB<br/>families, events,<br/>approvals, questions")]
+    bedrock["Bedrock<br/>Nova Lite"]
+    api --> lambda
+    lambda <--> db
+    lambda --> bedrock
   end
-  worker <--> simplify
-  worker <--> trust
-  worker <--> family
-  simplify --> ai["AI: Ollama, Gemini, Groq<br/>then offline rules"]
-  trust --> rdap["rdap.org<br/>domain age"]
-  family <--> phone["Family dashboard<br/>on a phone"]
+  worker <--> api
+  lambda --> rdap["RDAP<br/>domain age"]
+  lambda -. Web Push .-> phone["Family dashboard<br/>on a phone"]
+  phone <--> api
 ```
 
-| Part | Where | What it does |
-|---|---|---|
-| Side panel | `extension/src/sidepanel.ts` | Draws Nudi next to the page; follows tab changes |
-| Page script | `extension/src/content.ts` | Reads the page when asked; runs choices; payment guard on every page |
-| Page reader | `extension/src/lib/pageReader.ts` | Lists buttons, links and safe fields; leaves out ads |
-| Privacy filter | `extension/src/lib/sanitize.ts` | Skips private fields, hides private numbers |
-| Payment guard | `extension/src/lib/paymentGuard.ts` | "Check before you pay"; blocks on scam sites; "Ask Sushant first" |
-| Family Link | `extension/src/lib/familyHelp.ts`, `familyPanel.ts`, `familyClient.ts` | Questions, replies, calls, pairing, events and approvals |
-| Panel parts | `extension/src/lib/panelParts.ts`, `controls.ts`, `askBox.ts` | Header, verdict, choices, notices, controls |
-| Look and feel | `extension/src/lib/styles.ts`, `icons.ts`, `fonts.ts` | Design system, logo, icons, font |
-| Backend address | `extension/src/config.ts` | The ONE place to switch between localhost and AWS |
-| API | `backend/app/main.py` | All routes |
-| Domain trust | `backend/app/domain_trust.py`, `backend/app/trust/` | Age (RDAP), lookalike brands, https, score |
-| Family Link API | `backend/app/family.py`, `backend/app/storage.py` | Pairing, events, approvals, questions and feed in SQLite or DynamoDB |
-| Family dashboard | `family-dashboard/` | Plain HTML/CSS/JS, served at `/dashboard/` |
-| AWS | `template.yaml`, `backend/app/lambda_handler.py` | SAM template and Lambda entry point |
+1. When the side panel opens, the content script reads the page. It skips private fields and hides private numbers.
+2. The backend checks the website (age, lookalike brands, https). The AI simplifies the page and gives **one decision**: `watch`, `ask_family` or `block`, with reasons. The reply is checked against a Pydantic model; a reply that does not fit is thrown away.
+3. The side panel shows the verdict and choices. The payment guard stays on in every tab.
+4. Family Connect, approvals, questions and history are stored in DynamoDB (SQLite locally). The dashboard is plain HTML/JS served by the same Lambda.
 
-## AI: free options only, offline rules last
+**AI providers**, tried in order (`AI_ORDER`), each skipped if not set up: **Ollama** (local, nothing leaves the laptop), **Gemini**, **Groq**, **AWS Bedrock**. If none answer, Nudi uses its offline rules. Voice uses **ElevenLabs** when a key is set, otherwise the browser's own voice.
 
-Nudi tries the AI services in order and skips any that are not set up. All of them are free to start with:
+## Tech stack
 
-1. **Ollama** on this computer (no key, no internet; **page text never leaves the laptop**)
-2. **Gemini** (free tier)
-3. **Groq** (free limits)
-4. **AWS Bedrock** (optional, paid)
+| Layer | Technology |
+|---|---|
+| Extension | TypeScript, Chrome Manifest V3 (side panel, content scripts), esbuild |
+| Backend | Python 3.12, FastAPI, Pydantic, httpx |
+| AI | Amazon Bedrock (Nova Lite), Gemini, Groq, Ollama, with offline rules as the fallback |
+| Voice | ElevenLabs or browser speech, Chrome speech recognition |
+| Data | Amazon DynamoDB (cloud), SQLite (local) |
+| Hosting | AWS Lambda + API Gateway (HTTP API) via AWS SAM, with Mangum as the adapter |
+| Notifications | Web Push (VAPID) with a service worker |
+| Dashboard | Plain HTML, CSS and JavaScript (installable on a phone) |
+| CI | GitHub Actions: tests, release packaging, README overview |
 
-If none answer, Nudi uses its own offline rules. So the demo never breaks.
+## Quick start
 
-The AI is used for: page summaries and choices, extra scam warnings, the payment decision, Ask Nudi, "Explain this", and the family weekly note.
+You need **Google Chrome**, **Python 3.11+** and **Node 18+**. No API keys are needed: every outside service has an offline fallback.
 
-**Structured decisions.** The AI's page reply must include one decision, `watch`, `ask_family` or `block`, with short reasons. It is checked against a Pydantic model; a reply that does not fit is thrown away, never guessed at. A stricter decision with no reasons is also thrown away, because the person must always see *why*.
-
-**Human-in-the-loop, rule-based safety.** The AI only *suggests*. The payment check, scam blocking, the website trust check and the privacy filter are fixed rules the AI cannot change: it cannot approve a payment, mark a Pay button as "not a payment", or remove a rule's warning. A person always makes the final call.
-
-## Mock mode (works with no keys)
-
-Every outside service has a mock. With an empty `.env`:
-
-- **AI**: a rule-based simplifier picks the main buttons, simple rules answer questions, and a small glossary explains common words
-- **Voice**: the browser's built-in voice (Windows voices work offline)
-- **Storage**: a local SQLite file (`backend/nudi.db`)
-
-The domain age check uses the free RDAP service and needs internet. Offline, Nudi says "I couldn't check how old this website is".
-
----
-
-## Run it
-
-You need **Python 3.11+**, **Node 18+** and **Google Chrome 116+**.
-
-### 1. Backend
-
-**Easiest:** double-click `start.bat` (Windows) or run `./start.sh` (macOS/Linux). It checks Python, sets everything up the first time, and starts the helper on port 8787. Add `-Lan` / `--lan` to open the family dashboard from a phone on the same Wi-Fi.
-
-By hand:
+**1. Start the backend**
 
 ```powershell
-cd backend
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements-dev.txt
-copy .env.example .env
-uvicorn app.main:app --reload --port 8787
+.\start.ps1          # Windows (or double-click start.bat)
+./start.sh           # macOS / Linux
 ```
 
-On macOS/Linux use `source .venv/bin/activate` and `cp .env.example .env`.
+This sets everything up the first time and starts the backend on http://localhost:8787. Check http://localhost:8787/health.
 
-Check it: open http://localhost:8787/health. You should see `{"status":"ok","ai":"mock","voice":"browser"}`.
+**2. Load the extension**
 
-### 2. Extension
-
-**Easiest:** download the ready-made zip from [Releases](https://github.com/A-shlesh/wHack-Nudi/releases/latest), unzip it, and load that folder (steps below). To build it yourself:
+Download `nudi-extension-….zip` from the [latest release](https://github.com/A-shlesh/wHack-Nudi/releases/latest), or build it yourself:
 
 ```powershell
 cd extension
@@ -186,203 +136,122 @@ npm install
 npm run build
 ```
 
-1. Open `chrome://extensions` in Chrome
-2. Turn on **Developer mode** (top right)
-3. Click **Load unpacked** and choose the `extension/dist` folder
-4. Pin Nudi to the toolbar. Clicking it (or **Alt+Shift+N**) opens Nudi in the side panel.
+Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose `extension/dist`. Pin Nudi, then click it or press **Alt+Shift+N**.
 
-### 3. Try the demo
+**3. Try the demo pages**
 
-**Normal bill page**: http://localhost:8787/demo/
-1. Open Nudi. The verdict says **Be careful on this page** (fake timer, pre-ticked extra). The website itself scores 100/100.
-2. Tap **Show me where it is** under Pay. The page dims and the real PAY button glows.
-3. Under **Things to watch out for**, tap **Remove it for me**. The ₹99 extra is removed, and the total becomes ₹1,240.
-4. Tap **How much do I pay?**. Nudi answers "The total to pay is ₹1,240".
-5. Tap **Pay**. The **Check before you pay** dialog shows ₹1,240 in large text. **No, do not pay** is the default.
+| Page | What to try |
+|---|---|
+| http://localhost:8787/demo/ | Normal bill page: **Show me where it is**, **Remove it for me**, ask "How much do I pay?", then **Pay** |
+| http://localhost:8787/demo/bescom-scam.html | Fake BESCOM website: scam verdict, payment blocked, **Ask family first** |
+| http://localhost:8787/demo/kyc-scam.html | Fake KYC update page |
+| http://localhost:8787/dashboard/ | Family dashboard (open it on a phone, see below) |
 
-**Scam lookalike**: http://localhost:8787/demo/bescom-scam.html (pretends to be `bescom-bill-pay-offer.co`, 9 days old)
-1. Nudi says **This website looks like a scam**, trust score 0/100, with the reasons.
-2. Tap Pay (in Nudi or on the page). **Nudi stopped this payment**, and there is no "Yes" button.
-3. Tap the small **I understand the risk. Let me pay anyway.** Nudi reads the reasons again and counts down 15 seconds. Then **hold** the button for 3 seconds. A quick tap does nothing.
-4. Open **What Nudi stopped** in the side panel: the scam website and the payment are listed with the reasons and **High risk**.
-5. Under the verdict, tap **I think this website is fine**. Without Family Link, Nudi says only a family member can mark a scam website as fine.
+To connect a phone on the same Wi-Fi, start with `.\start.ps1 -Lan` (or `./start.sh --lan`), tap **Add family** in the side panel, and scan the QR code. For a stage demo, set `NUDI_DEMO_FAMILY=1` in `backend/.env`: a helper is already connected and their dashboard link is printed in the terminal.
 
-**Family Connect** (the full story):
-1. In the side panel, scroll to **Family** and tap **Add family**. A QR code and a **Send on WhatsApp** button appear.
-2. On a phone, scan the QR code with the camera (or open the WhatsApp link). The dashboard opens already invited. Type a name and tap **Join**.
-3. Nudi says **"Sushant wants to help you. Allow?"**. Tap **Allow**. The header shows **Sharing with family: ON**. Tap **Add another person** to connect as many people as you like; **Remove** cuts off one person at once.
-   Approvals go to everyone connected. The first answer decides, and the others see who answered.
-4. On the scam page tap Pay, then **Ask Sushant first**. Nudi shows and says **"Waiting for Sushant…"**.
-5. Under **Needs you now**, the dashboard shows the amount, website, Nudi’s reasons, and **Approve** / **Block**.
-6. Tap **Block**. Nudi says **"Sushant said no… No money was spent."** The dashboard's weekly strip shows the payment stopped and the money saved.
-7. Under the verdict, tap **I think this website is fine**, then **Ask Sushant**. The dashboard shows **Ajji thinks this website is fine** with **Yes, it’s genuine** / **Keep warning**. After you approve, within a few seconds Nudi shows the website as safe, with "Sushant checked this website and said it is fine." Undo it any time under **What Nudi stopped → Websites marked as fine → Warn me again**.
+<details>
+<summary><b>Optional: turn on AI and voice services</b></summary>
 
-**Ask family on any page**:
+Copy `backend/.env.example` to `backend/.env` and fill in what you have:
 
-1. Tap **Ask family** at the top of the side panel. Type or say a question, review the website name and short summary, and tap **Send**.
-2. On the dashboard, find the question under **Needs you now**. Write a reply or choose a quick reply. Quick replies use the language selected when the question was sent.
-3. The question and reply appear in the side panel. Turn on Read aloud to hear new replies automatically, or tap **Hear reply**. Playback uses a voice installed on the device for that language.
-4. To enable **Call**, save a phone number with its country code under **Phone number for the Call button** on the dashboard. The extension opens the device’s dialer. If a question is unanswered after three minutes, Nudi shows when to wait and when to stop before paying.
+| Service | Settings |
+|---|---|
+| Ollama | `OLLAMA_MODEL`, optional `OLLAMA_URL` |
+| Gemini | `GEMINI_API_KEY`, optional `GEMINI_MODEL` |
+| Groq | `GROQ_API_KEY`, optional `GROQ_MODEL` |
+| AWS Bedrock | AWS credentials, `AWS_REGION`, `BEDROCK_MODEL_ID` |
+| ElevenLabs | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, optional `ELEVENLABS_MODEL_ID` |
+| Order | `AI_ORDER` (default `ollama,gemini,groq,bedrock`) |
 
-**Dashboard on a phone (same Wi-Fi)**: start with `./start.sh --lan` (or `.\start.ps1 -Lan`) so the phone can reach the laptop and the QR code points at the laptop's Wi-Fi address (`NUDI_PUBLIC_URL`). For a stage demo, set `NUDI_DEMO_FAMILY=1` in `backend/.env`: Sushant is already connected and the terminal prints his dashboard link. Otherwise open `http://<your-laptop-IP>:8787/dashboard/` on the phone. Find the IP with `ipconfig` (IPv4 Address). Windows may ask to allow Python through the firewall: allow it for **Private** networks.
+If a service fails at runtime, Nudi falls back quietly, so the demo keeps running.
 
-```powershell
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8787
-```
-
-Or use a second browser window on the laptop: http://localhost:8787/dashboard/
-
-### 4. Tests
-
-```powershell
-cd backend
-.venv\Scripts\python -m pytest -q
-```
-
-```powershell
-cd extension
-npm run typecheck
-```
-
----
-
-## Turning on real services (optional)
-
-Edit `backend/.env`:
-
-| Service | Settings | Notes |
-|---|---|---|
-| Ollama | `OLLAMA_MODEL`, optional `OLLAMA_URL` | Free, runs on this computer. Install from https://ollama.com, run `ollama pull <model>` (a small 3–8B model is enough), and put the model name in `OLLAMA_MODEL`. Empty = not used. Slower than the cloud AIs on a laptop without a GPU. |
-| Gemini | `GEMINI_API_KEY`, optional `GEMINI_MODEL` | Key from https://aistudio.google.com/apikey. Default model `gemini-3.5-flash-lite`. Some Google projects have no free tier (error 403 "free tier is not available for this project"); then turn on billing or set `AI_ORDER=ollama,groq,gemini,bedrock`. |
-| Groq | `GROQ_API_KEY`, optional `GROQ_MODEL` | Key from https://console.groq.com/keys. Default model `qwen/qwen3.8-27b` (fastest and best in our tests, about 2–3 s per answer); check your limits at console.groq.com/settings/limits. |
-| Order | `AI_ORDER` | Default `ollama,gemini,groq,bedrock`. |
-| AWS Bedrock | `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY`, **or** `AWS_BEARER_TOKEN_BEDROCK`; `AWS_REGION`; `BEDROCK_MODEL_ID` | Optional. Uses the Converse API. Set `BEDROCK_MODEL_ID` to a model or inference profile your AWS account can use, and turn on model access in the Bedrock console first. |
-| ElevenLabs | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, optional `ELEVENLABS_MODEL_ID` | Default model `eleven_v4_turbo`. Pick a voice ID from your Voice Library. |
-
-If a real service fails at runtime, Nudi quietly falls back to mock mode, so the demo keeps running.
-
----
-
-## Family Link field test (T1)
-
-Give 3–5 participants the same task on two websites they haven’t seen. Ask them to find the next step, send a question to their paired family member, then act on the reply. Use a sandbox or demo if the task involves money. Read the task once and let them work without coaching. Record which step they paused on, whether they completed it, and the time between Send and seeing the reply. Share the three most common problems with the team, with the step, number of participants affected, and one observation per problem.
+</details>
 
 ## Deploy to AWS
 
-The SAM template runs **FastAPI on Lambda** behind **API Gateway**, with **DynamoDB** for Family Link. Set `BedrockModelId` to enable Bedrock.
+The [SAM template](template.yaml) creates an HTTP API, one Lambda function (FastAPI) and four on-demand DynamoDB tables. With no traffic it costs nothing; Bedrock is billed per use.
 
-The example uses **Sydney (`ap-southeast-2`)** with Nova Lite (`amazon.nova-lite-v1:0`). Use a region where your account can create CloudFormation stacks. For deployments in Mumbai (`ap-south-1`), Nova Lite uses `apac.amazon.nova-lite-v1:0`.
-
-### Package and deploy from CloudShell
-
-From the repository root on Windows, stage the Lambda source and create the upload bundle:
+You need the AWS CLI with credentials (`aws configure`), the AWS SAM CLI, Python 3.12, and model access to **Amazon Nova Lite** in your region.
 
 ```powershell
+# 1. Stage the dashboard and demo pages into the Lambda source, then build
 python backend/scripts/copy_static.py
-tar -czf .aws-sam/nudi-aws-source.tar.gz template.yaml .aws-sam/source
-```
-
-In CloudShell, choose **Actions → Upload file** and select `.aws-sam/nudi-aws-source.tar.gz`. Install and select Python 3.12 for the SAM build:
-
-```bash
-mkdir -p ~/nudi-deploy
-tar -xzf ~/nudi-aws-source.tar.gz -C ~/nudi-deploy
-cd ~/nudi-deploy
-sudo dnf install -y python3.12 python3.12-pip
-python3.12 -m venv .venv
-source .venv/bin/activate
 sam build
+
+# 2. Phone notifications (once): keep the output private, never commit it
+python tools/generate-push-keys.py
+
+# 3. Deploy (review the change set before confirming)
+sam deploy --stack-name nudi --region ap-southeast-2 --resolve-s3 `
+  --capabilities CAPABILITY_IAM --confirm-changeset `
+  --parameter-overrides BedrockModelId=amazon.nova-lite-v1:0 `
+  PushPublicKey=<public> PushPrivateKey=<private> PushSubject=https://<your-api-host>
 ```
 
-Review the proposed changes before confirming. The template creates a public API and a Lambda execution role. Family Link routes check their own tokens.
-
-```bash
-sam deploy --stack-name nudi --region ap-southeast-2 --resolve-s3 \
-  --capabilities CAPABILITY_IAM --confirm-changeset \
-  --parameter-overrides BedrockModelId=amazon.nova-lite-v1:0
-```
-
-SAM prints **ApiUrl** and **DashboardUrl**. The same stage, build, and deploy steps work from a local shell with AWS SAM CLI, configured AWS credentials, and Python 3.12 on `PATH`.
-
-### Build the extension for AWS
-
-From the repository root in PowerShell, use the `ApiUrl` from your stack:
+SAM prints **ApiUrl** and **DashboardUrl**. Build the extension against the cloud backend:
 
 ```powershell
-$env:NUDI_BACKEND_URL = "https://abc123.execute-api.ap-southeast-2.amazonaws.com"
-Invoke-RestMethod "$env:NUDI_BACKEND_URL/health"
-Set-Location extension
-npm ci
-npm run build
+"https://<id>.execute-api.ap-southeast-2.amazonaws.com" | Out-File -Encoding ascii extension/backend-url.txt
+cd extension; npm run build    # prints "Backend: https://…"
 ```
 
-Reload `extension/dist` in Chrome and open `<ApiUrl>/demo/`. Use **DashboardUrl** to pair Family Link on the cloud backend. To keep using the cloud backend on every build, save the ApiUrl as one line in `extension/backend-url.txt` (not committed). Delete that file and clear `NUDI_BACKEND_URL`, then rebuild, to use the local backend again.
+`extension/backend-url.txt` is not committed. Delete it and rebuild to go back to `localhost`.
 
-### Verify each deployment from main
+> [!IMPORTANT]
+> Pass the three `Push*` values on **every** deploy. A deploy without them turns notifications off. `PushSubject` must be a `mailto:` address or a bare `https://` host with no path. Deleting the stack deletes the DynamoDB tables and all family data.
 
-After a merge to main, restage the source and deploy to the existing stack in its existing region. The update adds the Family Link questions table alongside the existing families, events and approvals tables.
+## Privacy and safety
 
-1. Open the stack’s **ApiUrl** with `/health` appended. Check that the response has `"status": "ok"`.
-2. Build and reload the cloud extension. On `<ApiUrl>/demo/`, ask Nudi, “How much do I have to pay?” Check that the answer uses the visible demo amount.
-3. Open **DashboardUrl** on a phone. Pair a test family, send an **Ask family** question from the extension, and check that it appears under **Needs you now**. Reply from the dashboard and confirm that the side panel updates within one polling interval under normal connectivity.
-4. Repeat with a payment approval. Switch the dashboard to Kannada and Hindi, and check that it still works with the keyboard and fits on a phone.
+- **Never read:** password, OTP, PIN, CVV, card, account, IFSC, UPI and Aadhaar fields are skipped, including their labels. Nothing a user types is sent.
+- **Numbers hidden:** long numbers, card-like numbers and IFSC codes become `[hidden]`, in the browser and again on the server.
+- **Addresses trimmed:** page addresses are sent without the query string or `#` part. Only the domain goes to `rdap.org` for the age check.
+- **Consent first:** the elder taps **Allow** for each helper, and can pause sharing or remove anyone at any time.
+- **What family sees:** payment and website requests (domain, amount, reasons), questions she chooses to send, warning levels, and the "What Nudi stopped" list. Nothing from forms, and no passwords or codes.
+- **Invites:** single-use random links that expire after 10 minutes. The secret sits after the `#`, so it never reaches server logs.
+- **AI:** only filtered text is sent. With Ollama nothing leaves the computer. Gemini's free tier may use requests to improve Google's products, so use Ollama, a paid tier or Bedrock for real users.
+- **Speech:** Chrome's speech recognition sends audio to Google. It listens only while the Talk button is active.
 
-### Delete the deployment
+## Accessibility
 
-Deleting the stack also deletes its four DynamoDB tables and their data.
+- **Atkinson Hyperlegible** font (Braille Institute), at least 18px, with three sizes that are remembered
+- At least **7:1 contrast** (WCAG AAA) and **56px** touch targets
+- Full keyboard use: **Alt+Shift+N** opens Nudi, **Escape** closes dialogs, with a thick focus ring
+- Real headings, labelled buttons and `role="status"` announcements for screen readers
+- No flashing or gradients; animations stop when the system asks for reduced motion
+- A side panel, not an overlay: Nudi never covers the website
 
-```bash
-sam delete --stack-name nudi --region ap-southeast-2
+## Project structure
+
+```
+extension/          Chrome extension (TypeScript)
+  src/sidepanel.ts    side panel: verdict, choices, ask, family
+  src/content.ts      page reader and payment guard, in every tab
+  src/background.ts   background worker: the only part that calls the backend
+  src/lib/            UI parts, privacy filter, voice, translations (en, kn, hi)
+backend/            FastAPI app (runs locally or on Lambda)
+  app/main.py         routes: simplify, ask, explain, trust, voice
+  app/family.py       Family Connect, approvals, questions, history
+  app/safety_net.py   blocklist, spending limit, stricter settings
+  app/push.py         Web Push notifications
+  app/trust/          domain age, lookalike brands, https
+  tests/              pytest suite
+family-dashboard/   Family dashboard (plain HTML/CSS/JS, served at /dashboard/)
+demo/               Demo pages: a normal bill, a fake BESCOM website, a KYC scam
+template.yaml       AWS SAM template
+tools/              Commit message hook, README generator, push key generator
+docs/               Problem statement, roadmap and feature plans
 ```
 
-**Costs:** with no traffic, Lambda, HTTP API and on-demand DynamoDB cost nothing. Bedrock and ElevenLabs are billed per use.
+## Development
 
----
-
-## Privacy
-
-- Password, OTP, PIN, CVV, card, account, IFSC, UPI and Aadhaar fields are **skipped**. Not even their labels are sent.
-- Nothing a user types is ever sent. Text boxes are described only by their hint text.
-- Long numbers, card-like numbers and IFSC codes in page text become `[hidden]`, in the browser **and** again on the server.
-- The address sent to the backend has no query string or `#` part (they can hold login tokens).
-- **Domain check:** only the website's domain name is sent to `rdap.org` to look up its age.
-- **AI:** only text that already went through the privacy filter is sent. With **Ollama**, nothing leaves the computer at all. On Gemini's **free tier, Google may use what is sent to improve its products**; for real users, use Ollama, a paid tier or Bedrock.
-- **What Nudi stopped** and **websites marked as fine** are stored only in this Chrome profile. They are never sent anywhere.
-- **"Explain this"** sends only the words you selected (up to 500 characters), with private numbers hidden.
-- **Family Link** shares only: a task was started, a warning level was shown, an extra was removed (and the amount saved), a payment help request (website domain, amount, Nudi's reasons), a "this website is fine" request (website domain only), and whether a payment was made, stopped, or made after a warning ("pay anyway"). On **Ask family**, it shares the question you choose to send along with the website domain and Nudi’s short summary. Passwords, codes, payment credentials and entries on other websites are private. The elder must tap **Allow** before anything is shared, sees **Sharing with family: ON**, and can pause sharing at any time.
-- Family Connect uses separate secret tokens for the elder and each helper. Invites are long random links that work once and expire after 10 minutes; the secret sits after the `#`, so it never reaches server logs. The elder must still tap **Allow** for every person, even if an invite link is forwarded.
-- **Talk** uses Chrome's built-in speech recognition, which sends the audio to Google to turn it into text. It only listens while the Talk button is red.
-
-## Who pays for Nudi
-
-Free for the elder and their family. The plan is to charge the organisations that lose money when a scam succeeds: **banks, payment apps and telecom operators**. Every stopped scam is a fraud claim, a chargeback or a support call they do not have to handle. They could offer Nudi to customers over 60, or license the scam checks and decisions for their own apps.
-
-## Limits (prototype)
-
-- English only
-- Scam detection is phrase-based plus the domain check (and the AI when one is set up)
-- The brand list in `backend/app/trust/brands.json` is short and should be checked against each brand's real websites
-- Demo pages pretend to be other websites with `<meta name="nudi-demo-domain">`; this only works on localhost or the Nudi backend's own address
-- Tested most on our demo pages; real websites change often, so some pages give fewer choices
-- The website trust check needs internet for the age lookup
-
-## Next steps
-
-- Kannada and Hindi, on screen and in the voice
-- Testing with older people and their families, then on real bank and bill websites
-- The AWS deployment (prepared in `template.yaml`) so families can use the dashboard from anywhere
-
-## Repository tools
-
-**Commit message hook.** Suggests a message like `scribble: update the roadmap` from what you staged, ready to edit in your editor. Rules pick the prefix (`whack`, `unbreak`, `polish`, `brainwave`, `experiment`, `blueprint`, `scribble`, `tune`, `checkpoint`) and the description comes from the diff itself (`whack: add google login`). With a Gemini or Groq key (the same ones in `backend/.env`) the AI writes it instead; with no key it still works offline. Install once per clone:
-
-```bash
-./tools/commit-hook/install.sh
+```powershell
+cd backend;   .venv\Scripts\python -m pytest -q      # backend tests
+cd extension; npm run typecheck; npm run build        # extension checks
 ```
 
-On Windows: `.\tools\commit-hook\install.ps1`. Pass a folder to use it in any other repository. Details in [tools/commit-hook](tools/commit-hook/README.md).
+CI runs both on every pull request. Plans and decisions are in [`docs/`](docs/): [problem statement](docs/PROBLEM.md), [roadmap](docs/ROADMAP.md), [Family Connect](docs/FAMILY-CONNECT.md) and [Stretch 3](docs/STRETCH-3.md).
 
-**README generator.** A GitHub Action ([`.github/workflows/readme.yml`](.github/workflows/readme.yml)) that keeps the **Project overview** below up to date. When code in `backend/`, `extension/`, `family-dashboard/`, `tools/` or the [problem statement](docs/PROBLEM.md) changes on main, it detects the project type, stack and features, writes the section between the `readme-gen` markers (the rest of this README is never touched) and opens a pull request. It works with no key; with a Gemini or Groq key (repository secrets) the AI explains each section in plain words. Any repo can reuse it; see [tools/readme-gen](tools/readme-gen/README.md).
+**Repository tools:** a [commit message hook](tools/commit-hook/README.md) that suggests prefixed messages (`./tools/commit-hook/install.sh`), and a [README generator](tools/readme-gen/README.md) GitHub Action that keeps the **Project overview** below up to date. The overview is written between the `readme-gen` markers; the rest of this README is edited by hand.
 
 <!-- readme-gen:start -->
 ## Project overview
@@ -495,4 +364,6 @@ Older people in India are moving online for electricity bills, banking, governme
 
 Built for wHACK by **Ashlesh**, **Sushant**, **Pranav** and **Sandesh**.
 
-Licence: [MIT](LICENSE).
+## License
+
+[MIT](LICENSE). The Atkinson Hyperlegible font is used under the SIL Open Font License.
