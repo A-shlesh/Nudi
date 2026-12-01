@@ -20,8 +20,13 @@ export function stopSpeaking(): void {
   speechTurn++;
   cancelBrowserStart?.();
   cancelBrowserStart = undefined;
-  currentAudio?.pause();
+  const audio = currentAudio;
   currentAudio = null;
+  if (audio) {
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+  }
   speechSynthesis.cancel();
   onSpeakingChange(false);
 }
@@ -43,6 +48,12 @@ function claimTheVoice(): void {
   }
 }
 
+/** Stop speech here and in other Nudi views, including audio still loading. */
+export function stopAllSpeaking(): void {
+  stopSpeaking();
+  claimTheVoice();
+}
+
 // When another Nudi voice starts talking (or the person clicked there), this one stops.
 chrome.runtime.onMessage.addListener((message: { type?: string; id?: string; at?: number }) => {
   if (message?.type === "voice:claim" && message.id !== VOICE_ID && (message.at ?? Date.now()) >= startedAt) {
@@ -61,8 +72,7 @@ document.addEventListener(
     const target = event.target as Element | null;
     const pressed = target?.closest?.("button, a, [role=button], input[type=submit], input[type=button], summary");
     if (!pressed || pressed.closest("[data-voice-control]")) return;
-    stopSpeaking();
-    claimTheVoice();
+    stopAllSpeaking();
   },
   true, // "capture": runs before the button's own action, which may start a new sentence
 );
@@ -136,8 +146,9 @@ async function speakWithBrowser(
   let measured = false;
   return new Promise<boolean | undefined>((resolve) => {
     cancelBrowserStart = () => resolve(undefined);
-    sentences.forEach((sentence, index) => {
-      const utterance = new SpeechSynthesisUtterance(sentence);
+    function speakSentence(index: number): void {
+      if (turn !== speechTurn) return;
+      const utterance = new SpeechSynthesisUtterance(sentences[index]);
       if (voice) utterance.voice = voice;
       utterance.lang = voice?.lang ?? SPEECH_LOCALES[language];
       // Normal speed. Heera sounds slow, so she gets a small push if she is the only voice.
@@ -150,12 +161,11 @@ async function speakWithBrowser(
         cancelBrowserStart = undefined;
         resolve(true);
       };
-      if (index === sentences.length - 1) {
-        const finish = () => {
-          if (turn === speechTurn) onSpeakingChange(false);
-        };
-        utterance.onend = finish;
-      }
+      utterance.onend = () => {
+        if (turn !== speechTurn) return;
+        if (index + 1 < sentences.length) speakSentence(index + 1);
+        else onSpeakingChange(false);
+      };
       utterance.onerror = () => {
         if (turn !== speechTurn) return resolve(undefined);
         cancelBrowserStart = undefined;
@@ -163,7 +173,8 @@ async function speakWithBrowser(
         resolve(false);
       };
       speechSynthesis.speak(utterance);
-    });
+    }
+    speakSentence(0);
   });
 }
 
@@ -211,6 +222,7 @@ export async function speakAlways(
       };
       audio.onended = finish;
       await audio.play();
+      if (myTurn !== speechTurn) return;
       audio.onerror = () => {
         if (myTurn !== speechTurn) return;
         currentAudio = null;

@@ -146,7 +146,9 @@ export type ApprovalStatus = "pending" | "approved" | "blocked";
 
 export type BackgroundRequest =
   | { type: "simplify"; page: PageSnapshot; language?: SpeechLanguage }
-  | { type: "ask"; question: string; page: PageSnapshot; language?: SpeechLanguage; history?: AskHistoryItem[] }
+  | { type: "ask"; question: string; englishQuestion?: string; page: PageSnapshot; language?: SpeechLanguage; history?: AskHistoryItem[] }
+  | { type: "search-question"; question: string }
+  | { type: "transcribe"; audioUrl: string; language: string }
   | { type: "explain"; text: string; pageTitle: string; language?: SpeechLanguage }
   | { type: "trust"; request: TrustRequest }
   | { type: "speak"; text: string; language?: SpeechLanguage; voice?: VoiceChoice }
@@ -200,6 +202,7 @@ export interface PageReadResult {
 /** Things the side panel can tell the page to do. */
 export type TabRequest =
   | { type: "nudi:read" }
+  | { type: "nudi:search"; question: string; previousQuestion: string }
   | { type: "nudi:run"; action: Action }
   | { type: "nudi:show-me"; elementId: string; label: string; section?: string }
   | { type: "nudi:fix"; index: number }

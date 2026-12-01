@@ -1,5 +1,13 @@
-// Runs one browser speech-recognition session in the selected language.
+// Records a short utterance for Scribe, with browser recognition as a fallback.
 
+import type { SpeechLanguage } from "../types";
+import { t } from "./i18n";
+import { askBackground } from "./messages";
+import { speakAlways } from "./voice";
+
+const RECORDING_MS = 6500;
+let useCloud: boolean | undefined;
+let cloudSession: { recorder?: MediaRecorder } | null = null;
 
 interface Recognition {
   lang: string;
@@ -19,10 +27,49 @@ function getRecognitionClass(): RecognitionClass | undefined {
 }
 
 export function canListen(): boolean {
-  return getRecognitionClass() !== undefined;
+  return getRecognitionClass() !== undefined || canRecord();
 }
 
 let active: Recognition | null = null;
+
+function canRecord(): boolean {
+  return typeof MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
+}
+
+function record(recorder: MediaRecorder): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const parts: Blob[] = [];
+    const timer = setTimeout(() => {
+      if (recorder.state === "recording") recorder.stop();
+    }, RECORDING_MS);
+    recorder.ondataavailable = (event) => parts.push(event.data);
+    recorder.onstop = () => {
+      clearTimeout(timer);
+      resolve(new Blob(parts, { type: recorder.mimeType }));
+    };
+    recorder.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error("Could not record speech"));
+    };
+    recorder.start();
+  });
+}
+
+function audioDataUrl(audio: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(audio);
+  });
+}
+
+export function finishRecording(): boolean {
+  if (!cloudSession) return false;
+  const recorder = cloudSession.recorder;
+  if (recorder?.state === "recording") recorder.stop();
+  return true;
+}
 
 /**
  * Start listening. Calls onText with what the user said, then onDone when
@@ -34,12 +81,64 @@ export function listenOnce(
   onBlocked: () => void = () => {}, // the microphone was not allowed
   language = "en-IN",
 ): void {
+  stopListening();
+  const selected = language.split("-")[0] as SpeechLanguage;
+  if (canRecord()) useCloud ??= window.confirm(t("listen.cloudConsent", {}, selected));
+  if (!useCloud || !canRecord()) {
+    listenInBrowser(onText, onDone, onBlocked, language);
+    return;
+  }
+
+  const session: NonNullable<typeof cloudSession> = {};
+  cloudSession = session;
+  void (async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      let audio: Blob;
+      try {
+        if (cloudSession !== session) return;
+        session.recorder = new MediaRecorder(stream);
+        audio = await record(session.recorder);
+      } finally {
+        stream.getTracks().forEach((track) => track.stop());
+      }
+      if (cloudSession !== session) return;
+      const audioUrl = await audioDataUrl(audio);
+      if (cloudSession !== session) return;
+      const result = await askBackground<{ text: string } | null>({ type: "transcribe", audioUrl, language: selected });
+      if (cloudSession !== session) return;
+      if (result?.text) {
+        cloudSession = null;
+        onText(result.text);
+        onDone();
+        return;
+      }
+      if (result === null) useCloud = false; // the helper has no voice-to-text service, so use Chrome from now on
+      // She already spoke once, so ask her to say it again before Chrome listens.
+      await speakAlways(t("listen.again", {}, selected), selected);
+      if (cloudSession !== session) return;
+    } catch (error) {
+      if (cloudSession !== session) return;
+      if (error instanceof DOMException && error.name === "NotAllowedError") {
+        cloudSession = null;
+        onBlocked();
+        onDone();
+        return;
+      }
+    }
+    cloudSession = null;
+    listenInBrowser(onText, onDone, onBlocked, language);
+  })();
+}
+
+function listenInBrowser(
+  onText: (text: string) => void, onDone: () => void, onBlocked: () => void, language: string,
+): void {
   const RecognitionClass = getRecognitionClass();
   if (!RecognitionClass) {
     onDone();
     return;
   }
-  stopListening();
   const recognition = new RecognitionClass();
   recognition.lang = language;
   recognition.interimResults = false;
@@ -66,6 +165,8 @@ export function listenOnce(
 }
 
 export function stopListening(): void {
+  finishRecording();
+  cloudSession = null;
   const recognition = active;
   active = null;
   recognition?.stop();

@@ -1,10 +1,10 @@
-// The bottom of the Nudi panel: "Read aloud" and "Talk" buttons, the
-// text-size switch, the voice on/off switch, and the privacy promise.
+// The bottom of the Nudi panel: "Read aloud", "Talk" and Settings buttons,
+// and the privacy promise.
 
 import { t } from "./i18n";
-import { listenOnce, canListen } from "./listen";
-import { getSettings, saveSettings, TEXT_SCALES } from "./settings";
-import { buildSpeechSettings } from "./speechSettings";
+import { listenOnce, canListen, finishRecording } from "./listen";
+import { getSettings } from "./settings";
+import { buildSettings } from "./settingsBox";
 import { el, iconButton, iconSpan } from "./ui";
 import { speakAlways, stopSpeaking, watchSpeaking } from "./voice";
 
@@ -15,11 +15,6 @@ export interface ControlsOptions {
   readText: () => string; // what "Read aloud" should say
   onHeard: (said: string) => void; // what to do with words the user spoke
   onLanguageChange: () => void;
-}
-
-/** Make all text in Nudi bigger or smaller. */
-export function applyTextSize(app: HTMLElement): void {
-  app.style.setProperty("--scale", String(TEXT_SCALES[getSettings().textSize]));
 }
 
 function setLabel(button: HTMLElement, iconHtml: HTMLElement, text: string): void {
@@ -55,6 +50,7 @@ export function buildControls(options: ControlsOptions): HTMLElement {
   // --- Talk (voice commands and questions) ---
   const talk = iconButton("btn secondary", "mic", t("settings.talk"));
   talk.onclick = () => {
+    if (finishRecording()) return;
     const { language } = getSettings();
     if (!canListen()) {
       speakAlways(t("settings.noTalk"), language);
@@ -81,50 +77,13 @@ export function buildControls(options: ControlsOptions): HTMLElement {
     );
   };
 
+  const settings = buildSettings(options.app, options.onLanguageChange);
   const mainRow = el("div", "controls-row");
-  mainRow.append(read, talk);
-
-  // --- Text size: three buttons, the chosen one is dark ---
-  const sizeGroup = el("div", "");
-  sizeGroup.append(el("span", "setting-label", t("settings.textSize")));
-  const segmented = el("div", "segmented");
-  segmented.setAttribute("role", "group");
-  segmented.setAttribute("aria-label", t("settings.textSize"));
-  const sizeKeys = ["settings.large", "settings.larger", "settings.largest"] as const;
-  const sampleLetter = t("settings.sampleLetter");
-  sizeKeys.forEach((key, size) => {
-    const name = t(key);
-    const button = el("button", "", sampleLetter);
-    button.style.fontSize = `${15 + size * 4}px`;
-    button.setAttribute("aria-label", name);
-    button.title = name;
-    button.setAttribute("aria-pressed", String(getSettings().textSize === size));
-    button.onclick = async () => {
-      await saveSettings({ textSize: size as 0 | 1 | 2 });
-      applyTextSize(options.app);
-      segmented.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-pressed", String(i === size)));
-    };
-    segmented.append(button);
-  });
-  sizeGroup.append(segmented);
-
-  // --- Voice on/off switch ---
-  const voiceToggle = el("button", "toggle");
-  voiceToggle.append(el("span", "track"), el("span", "", t("common.voice")));
-  voiceToggle.setAttribute("aria-pressed", String(getSettings().readAloud === true));
-  voiceToggle.title = t("settings.autoRead");
-  voiceToggle.onclick = async () => {
-    const settings = await saveSettings({ readAloud: getSettings().readAloud !== true });
-    voiceToggle.setAttribute("aria-pressed", String(settings.readAloud));
-    if (!settings.readAloud) stopSpeaking();
-  };
-
-  const settingsRow = el("div", "settings-row");
-  settingsRow.append(sizeGroup, voiceToggle);
+  mainRow.append(read, talk, settings.button);
 
   const privacy = el("div", "privacy-line");
   privacy.append(iconSpan("shield", 18), el("span", "", t("settings.privacy")));
 
-  controls.append(mainRow, voiceStatus, settingsRow, buildSpeechSettings(options.onLanguageChange), privacy);
+  controls.append(settings.box, voiceStatus, mainRow, privacy);
   return controls;
 }

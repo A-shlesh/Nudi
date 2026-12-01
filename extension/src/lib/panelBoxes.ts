@@ -16,7 +16,7 @@ export function focusPanelControls(): void {
 }
 
 function prepareFold(fold: HTMLDetailsElement): void {
-  if (fold.matches(".fold, .speech-settings")) fold.setAttribute("name", "nudi-task");
+  if (fold.matches(".fold")) fold.setAttribute("name", "nudi-task");
   addPanelClose(fold, () => {
     fold.open = false;
     fold.querySelector<HTMLElement>(":scope > summary")?.focus();

@@ -20,6 +20,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
 from . import config, family
 from .privacy import redact, safe_url
@@ -34,6 +35,7 @@ from .schemas import (
     PageSnapshot,
     ReadmeImproveRequest,
     ReadmeImproveResponse,
+    SearchQuestion,
     SimplifyResponse,
     SpeakRequest,
     SpeechLanguage,
@@ -115,7 +117,31 @@ def simplify(page: PageSnapshot, language: SpeechLanguage = "en"):
 def ask(request: AskRequest):
     _clean(request.page)
     history = [AskHistoryItem(question=redact(h.question), answer=redact(h.answer)) for h in request.history]
-    return ai_features.answer(redact(request.question), request.page, request.language, history)
+    return ai_features.answer(redact(request.question), request.page, request.language, history,
+                              redact(request.english_question))
+
+
+@app.post("/ask/search-question")
+def search_question(request: SearchQuestion):
+    return {"text": redact(ai_features.english_question(redact(request.question)))}
+
+
+@app.post("/transcribe")
+async def transcribe(request: Request, language: SpeechLanguage = "en"):
+    if not config.USE_REAL_ELEVENLABS:
+        return Response(status_code=204)
+    media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if media_type not in {"audio/webm", "audio/ogg", "audio/mp4"}:
+        raise HTTPException(415, "Unsupported recording format")
+    audio = bytearray()
+    async for chunk in request.stream():
+        if len(audio) + len(chunk) > 512 * 1024:
+            raise HTTPException(413, "Recording is too large")
+        audio.extend(chunk)
+    if not audio:
+        return Response(status_code=204)
+    text = await run_in_threadpool(voice.transcribe, bytes(audio), media_type, language)
+    return {"text": redact(text)[:500]} if text else Response(status_code=204)
 
 
 @app.post("/explain", response_model=ExplainResponse)
