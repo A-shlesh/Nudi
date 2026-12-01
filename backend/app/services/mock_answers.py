@@ -1,14 +1,16 @@
 """
 MOCK version of "Ask Nudi" (questions about the current page).
 
-Used when Bedrock is off. It answers the most common questions with simple
-rules: how much to pay, when it is due, and whether the page looks safe.
+Used when no AI is available. It answers the most common questions with simple
+rules, in English, Kannada or Hindi: how much to pay, when it is due, and
+whether the page looks safe. The sentences are in offline_text.py.
 """
 
 import re
 
 from ..risk_rules import check_page
-from ..schemas import PageSnapshot
+from ..schemas import PageSnapshot, SpeechLanguage
+from .offline_text import say
 
 # ₹1,339 or Rs. 1,339 or INR 1339
 _AMOUNT = r"(?:₹|rs\.?|inr)\s?\d[\d,]*(?:\.\d+)?"
@@ -16,71 +18,81 @@ _AMOUNT = r"(?:₹|rs\.?|inr)\s?\d[\d,]*(?:\.\d+)?"
 _MONTHS = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
 _DATE = rf"\b\d{{1,2}}\s{_MONTHS}\b|\b{_MONTHS}\s\d{{1,2}}\b"
 
-_HELP = "I can help with questions like: How much do I pay? When is it due? Is this page safe?"
-
-
-_SECRET = ["otp", "password", "pin", "cvv"]
-_SAFETY = ["safe", "scam", "fraud", "trust", "real", "fake"]
+# The words that show what a question is about, in English, Kannada and Hindi.
+# English secret words must be whole words: "pin" is not in "shopping".
+_SECRET_WORD = re.compile(r"\b(?:otp|password|pin|cvv)s?\b")
+_SECRET = ["ಒಟಿಪಿ", "ಪಿನ್", "ಪಾಸ್‌ವರ್ಡ್", "ओटीपी", "पिन", "पासवर्ड"]
+_SAFETY = ["safe", "scam", "fraud", "trust", "real", "fake", "ಸುರಕ್ಷಿತ", "ಮೋಸ", "ನಕಲಿ", "ಅಸಲಿ",
+           "सुरक्षित", "धोखा", "फर्जी", "फ़र्ज़ी", "नकली", "असली"]
+_AMOUNT_WORDS = ["how much", "amount", "total", "cost", "price", "pay", "ಎಷ್ಟು", "ಮೊತ್ತ", "ಹಣ", "ಪಾವತಿ",
+                 "कितना", "कितने", "रकम", "राशि", "भुगतान"]
+_DATE_WORDS = ["when", "due", "last date", "date", "deadline", "ಯಾವಾಗ", "ದಿನಾಂಕ", "कब", "तारीख", "तिथि"]
 
 
 def _is_about(question: str, words: list[str]) -> bool:
     return any(word in question for word in words)
 
 
+def _is_secret(question: str) -> bool:
+    return bool(_SECRET_WORD.search(question)) or _is_about(question, _SECRET)
+
+
 def is_warning_question(question: str) -> bool:
     """True for questions about secrets or scams: they always get Nudi's warning first."""
-    return _is_about(question.lower(), _SECRET + _SAFETY)
+    q = question.lower()
+    return _is_secret(q) or _is_about(q, _SAFETY)
 
 
-def _answer_amount(text: str) -> str:
+def _answer_amount(text: str, language: SpeechLanguage) -> str:
     amounts = re.findall(_AMOUNT, text, re.IGNORECASE)
     if not amounts:
-        return "I cannot see any amount of money on this page."
+        return say(language, "no_amount")
     # Prefer the amount that comes right after the word "total".
     total = re.search(rf"total[^₹\d]{{0,30}}({_AMOUNT})", text, re.IGNORECASE)
     if total:
-        return f"The total to pay is {total.group(1)}. Please check it matches your bill."
-    return f"The page shows {', '.join(dict.fromkeys(amounts))}."
+        return say(language, "total", amount=total.group(1))
+    return say(language, "amounts", amounts=", ".join(dict.fromkeys(amounts)))
 
 
-def _answer_due_date(text: str) -> str:
+def _answer_due_date(text: str, language: SpeechLanguage) -> str:
     match = re.search(rf"due[^.]{{0,40}}?({_DATE})", text, re.IGNORECASE)
-    if match:
-        return f"It is due on {match.group(1)}."
-    return "I cannot find a due date on this page."
+    return say(language, "due", date=match.group(1)) if match else say(language, "no_due")
 
 
-def _answer_safety(page: PageSnapshot) -> str:
+def _answer_safety(page: PageSnapshot, language: SpeechLanguage) -> str:
     warnings = check_page(page)
     dangers = [w for w in warnings if w.level == "danger"]
     if dangers:
-        return f"Be careful. {dangers[0].message}"
+        return say(language, "danger", message=dangers[0].message)
     if warnings:
-        return f"Mostly fine, but {warnings[0].message[0].lower()}{warnings[0].message[1:]}"
-    return "I did not find anything suspicious on this page. Still, never share your OTP."
+        message = warnings[0].message
+        return say(language, "caution", message=message[0].lower() + message[1:])
+    return say(language, "safe")
 
 
-def _topic_answer(question: str, page: PageSnapshot) -> str | None:
+def _topic_answer(question: str, page: PageSnapshot, language: SpeechLanguage) -> str | None:
     """An answer if the question is about one of the topics Nudi knows offline, else None."""
     q = question.lower()
     text = f"{page.title} {page.text}"
 
-    if _is_about(q, _SECRET):
-        return "Never share your OTP, PIN or password with anyone. Not even with me. Nudi never reads them."
+    if _is_secret(q):
+        return say(language, "otp")
     if _is_about(q, _SAFETY):
-        return _answer_safety(page)
-    if _is_about(q, ["how much", "amount", "total", "cost", "price", "pay"]):
-        return _answer_amount(text)
-    if _is_about(q, ["when", "due", "last date", "date", "deadline"]):
-        return _answer_due_date(text)
+        return _answer_safety(page, language)
+    if _is_about(q, _AMOUNT_WORDS):
+        return _answer_amount(text, language)
+    if _is_about(q, _DATE_WORDS):
+        return _answer_due_date(text, language)
     return None
 
 
-def answer(question: str, page: PageSnapshot, earlier: str = "") -> str:
+def answer(question: str, page: PageSnapshot, earlier: str = "", language: SpeechLanguage = "en") -> str:
     """Return a short, plain-language answer without calling any AI service.
     `earlier` is her previous question on this website, used only when the new one is unclear alone."""
-    found = _topic_answer(question, page) or (earlier and _topic_answer(f"{earlier} {question}", page))
-    return found or f"Sorry, I am not sure. {_HELP}"
+    found = _topic_answer(question, page, language)
+    if not found and earlier:
+        found = _topic_answer(f"{earlier} {question}", page, language)
+    return found or say(language, "not_sure")
 
 
 # ---------------------------------------------------------------------------

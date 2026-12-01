@@ -28,6 +28,14 @@ _SAME_AS = {
     "mysuru": ["mysore"],
     "gulbarga": ["kalaburagi"],
 }
+# Kannada and Hindi words -> the English words the page uses (found anywhere in the question).
+_NATIVE = {
+    "ಹೊಸ": "new", "ಪಡಿತರ": "rc", "ರೇಷನ್": "rc", "ತಿದ್ದುಪಡಿ": "amendment", "ಸ್ಥಿತಿ": "status",
+    "ಅರ್ಜಿ": "request", "ಬೆಂಗಳೂರು": "bangalore", "ಮೈಸೂರು": "mysore", "ಕಲಬುರಗಿ": "kalaburagi",
+    "नया": "new", "नए": "new", "नई": "new", "राशन": "rc", "सुधार": "amendment", "स्थिति": "status",
+    "आवेदन": "request", "बेंगलुरु": "bangalore", "बैंगलोर": "bangalore", "मैसूर": "mysore",
+    "कलबुर्गी": "kalaburagi", "गुलबर्गा": "kalaburagi",
+}
 _TEXT = {
     "en": {
         "pick": 'Click "{label}" under "{heading}".',
@@ -69,6 +77,7 @@ def _stem(word: str) -> str:
 def _words(text: str) -> set[str]:
     raw = [w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in _STOP_WORDS]
     raw += [same for w in raw for key, sames in _SAME_AS.items() if w.startswith(key) for same in sames]
+    raw += [english for native, english in _NATIVE.items() if native in text]
     return {_stem(w) for w in raw}
 
 

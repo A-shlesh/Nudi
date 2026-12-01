@@ -212,10 +212,6 @@ _ANSWER_LANGUAGES = {
     "kn": ("Kannada", re.compile(r"[\u0c85-\u0cb9]")),
     "hi": ("Hindi", re.compile(r"[\u0904-\u0939]")),
 }
-_ANSWER_UNAVAILABLE = {
-    "kn": "ಈಗ ಕನ್ನಡದಲ್ಲಿ ಉತ್ತರಿಸಲು ಸಾಧ್ಯವಾಗುತ್ತಿಲ್ಲ. ದಯವಿಟ್ಟು ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-    "hi": "अभी हिंदी में जवाब उपलब्ध नहीं है। कृपया थोड़ी देर बाद फिर कोशिश करें।",
-}
 
 
 def _ask_prompt(page: PageSnapshot, text_limit: int = 6000) -> str:
@@ -262,8 +258,7 @@ def _history_prompt(history: Sequence[AskHistoryItem]) -> str:
 
 
 def _ask_fallback(question: str, page: PageSnapshot, language: SpeechLanguage, earlier: str) -> AskResponse:
-    text = mock_answers.answer(question, page, earlier) if language == "en" else _ANSWER_UNAVAILABLE[language]
-    return AskResponse(answer=text, mode="mock")
+    return AskResponse(answer=mock_answers.answer(question, page, earlier, language), mode="mock")
 
 
 def answer(
