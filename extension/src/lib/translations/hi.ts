@@ -68,7 +68,6 @@ export const hi = {
   "settings.larger": "और बड़ा",
   "settings.largest": "सबसे बड़ा",
   "settings.autoRead": "अपने आप पढ़कर सुनाएँ",
-  "settings.privacy": "नुडी कभी पासवर्ड, OTP या कार्ड नंबर नहीं पढ़ती।",
   "settings.askVoice": "पढ़कर सुनाएँ?",
   "settings.offerVoice": "क्या आप चाहेंगे कि नुडी पढ़कर सुनाए?",
   "settings.yesRead": "हाँ, पढ़कर सुनाएँ",

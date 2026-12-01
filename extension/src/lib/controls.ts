@@ -1,5 +1,4 @@
-// The bottom of the Nudi panel: "Read aloud", "Talk" and Settings buttons,
-// and the privacy promise.
+// The bottom of the Nudi panel: "Read aloud", "Talk" and Settings buttons.
 
 import { t } from "./i18n";
 import { listenOnce, canListen, finishRecording } from "./listen";
@@ -81,9 +80,6 @@ export function buildControls(options: ControlsOptions): HTMLElement {
   const mainRow = el("div", "controls-row");
   mainRow.append(read, talk, settings.button);
 
-  const privacy = el("div", "privacy-line");
-  privacy.append(iconSpan("shield", 18), el("span", "", t("settings.privacy")));
-
-  controls.append(settings.box, voiceStatus, mainRow, privacy);
+  controls.append(settings.box, voiceStatus, mainRow);
   return controls;
 }

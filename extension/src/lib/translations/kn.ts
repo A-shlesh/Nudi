@@ -68,7 +68,6 @@ export const kn = {
   "settings.larger": "ಇನ್ನೂ ದೊಡ್ಡದು",
   "settings.largest": "ಅತಿ ದೊಡ್ಡದು",
   "settings.autoRead": "ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಜೋರಾಗಿ ಓದಿ",
-  "settings.privacy": "ನುಡಿ ಪಾಸ್‌ವರ್ಡ್, OTP ಅಥವಾ ಕಾರ್ಡ್ ಸಂಖ್ಯೆಗಳನ್ನು ಎಂದಿಗೂ ಓದುವುದಿಲ್ಲ.",
   "settings.askVoice": "ಜೋರಾಗಿ ಓದಬೇಕೇ?",
   "settings.offerVoice": "ನಾನು ನಿಮಗಾಗಿ ಜೋರಾಗಿ ಓದಬೇಕೇ?",
   "settings.yesRead": "ಹೌದು, ಜೋರಾಗಿ ಓದಿ",

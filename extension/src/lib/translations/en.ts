@@ -66,7 +66,6 @@ export const en = {
   "settings.larger": "Larger",
   "settings.largest": "Largest",
   "settings.autoRead": "Read things aloud automatically",
-  "settings.privacy": "Nudi never reads passwords, OTPs or card numbers.",
   "settings.askVoice": "Read aloud?",
   "settings.offerVoice": "Would you like me to read things aloud?",
   "settings.yesRead": "Yes, read aloud",
