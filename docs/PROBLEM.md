@@ -12,7 +12,7 @@ password takes away their independence and is itself unsafe.
 
 ## What we are building
 
-A calm helper that sits beside any website in the browser and:
+A calm helper that sits beside any website in the browser and does the following things:
 
 - explains the page in plain words, in English, Kannada or Hindi, on screen and aloud
 - turns a busy page into a few big choices and points at the real button
