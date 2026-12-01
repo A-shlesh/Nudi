@@ -17,7 +17,8 @@ served by this same Nudi backend (the AWS demo), so a real scam site cannot use 
 
 from urllib.parse import urlparse
 
-from .schemas import TrustReason, TrustRequest, TrustResponse
+from .rule_text import say
+from .schemas import SpeechLanguage, TrustReason, TrustRequest, TrustResponse
 from .trust import age, https_check, lookalike
 from .trust.domains import host_of, is_local, registrable_domain
 
@@ -36,36 +37,32 @@ def level_for(score: int) -> str:
     return "safe"
 
 
-def age_reasons(age_days: int | None) -> tuple[int, list[TrustReason]]:
+def _reason(code: str, language: SpeechLanguage, **values: object) -> TrustReason:
+    return TrustReason(code=code, message_simple=say(language, code, **values))
+
+
+def age_reasons(age_days: int | None, language: SpeechLanguage = "en") -> tuple[int, list[TrustReason]]:
     if age_days is None:
-        return 10, [TrustReason(code="AGE_UNKNOWN", message_simple="I couldn't check how old this website is.")]
+        return 10, [_reason("AGE_UNKNOWN", language)]
     if age_days < NEW_DAYS:
-        return 50, [TrustReason(
-            code="AGE_NEW",
-            message_simple=f"This website was made only {age_days} days ago. Scam websites are often brand new.",
-        )]
+        return 50, [_reason("AGE_NEW", language, days=age_days)]
     if age_days < YOUNG_DAYS:
-        return 15, [TrustReason(code="AGE_YOUNG", message_simple="This website is less than 6 months old.")]
+        return 15, [_reason("AGE_YOUNG", language)]
     return 0, []
 
 
-def lookalike_reasons(domain: str, host: str) -> tuple[int, list[TrustReason], str | None]:
+def lookalike_reasons(
+    domain: str, host: str, language: SpeechLanguage = "en"
+) -> tuple[int, list[TrustReason], str | None]:
     result = lookalike.check(domain, host)
     if result.kind == "official":
-        brand = result.brand["display"]
-        return 0, [TrustReason(code="OFFICIAL_BRAND", message_simple=f"This is the official {brand} website.")], None
+        return 0, [_reason("OFFICIAL_BRAND", language, brand=result.brand["display"])], None
     if result.kind == "brand_in_name":
         brand, real = result.brand["display"], result.brand["official"][0]
-        return BRAND_PENALTY, [TrustReason(
-            code="BRAND_IN_NAME",
-            message_simple=f"This website uses the name {brand}, but it is not the real {brand} website ({real}).",
-        )], result.brand["official"][0]
+        return BRAND_PENALTY, [_reason("BRAND_IN_NAME", language, brand=brand, real=real)], real
     if result.kind == "near_miss":
         real = result.brand["official"][0]
-        return BRAND_PENALTY, [TrustReason(
-            code="NEAR_MISS",
-            message_simple=f"This website name looks like {real} with a small change. Scammers do this to trick you.",
-        )], real
+        return BRAND_PENALTY, [_reason("NEAR_MISS", language, real=real)], real
     return 0, [], None
 
 
@@ -79,7 +76,7 @@ def check_trust(request: TrustRequest, own_host: str = "") -> TrustResponse:
     if is_local(host) and not demo_allowed:
         return TrustResponse(
             domain=host, trust_score=100, level="safe", https=False, domain_age_days=None, lookalike_of=None,
-            reasons=[TrustReason(code="LOCAL", message_simple="This is a test page on your own computer.")],
+            reasons=[_reason("LOCAL", request.language)],
         )
 
     if demo_allowed:
@@ -92,11 +89,11 @@ def check_trust(request: TrustRequest, own_host: str = "") -> TrustResponse:
         age_days = age.lookup_age_days(domain)
         https = https_check.check(parts.scheme, request.has_payment, request.has_login)
 
-    age_penalty, reasons = age_reasons(age_days)
-    brand_penalty, brand_reasons, lookalike_of = lookalike_reasons(domain, host)
+    age_penalty, reasons = age_reasons(age_days, request.language)
+    brand_penalty, brand_reasons, lookalike_of = lookalike_reasons(domain, host, request.language)
     reasons += brand_reasons
     if https.code:
-        reasons.append(TrustReason(code=https.code, message_simple=https.message))
+        reasons.append(_reason(https.code, request.language))
 
     score = max(0, 100 - age_penalty - brand_penalty - https.penalty)
     return TrustResponse(

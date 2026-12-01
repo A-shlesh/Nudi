@@ -9,44 +9,45 @@ show when one of those phrases appears on the page.
 import re
 from urllib.parse import urlparse
 
-from .schemas import Decision, PageSnapshot, PageWarning
+from .rule_text import say
+from .schemas import Decision, PageSnapshot, PageWarning, SpeechLanguage
 
-# (phrases to look for, warning level, message shown to the user)
+# (phrases to look for, warning level, the message's key in rule_text.py)
 _TEXT_RULES = [
     (
         ["hurry", "only a few left", "offer ends in", "expires in", "last chance", "act now"],
         "caution",
-        "This page is rushing you. Take your time. Real offers do not disappear in minutes.",
+        "rush",
     ),
     (
         ["you have won", "lottery", "lucky winner", "claim your prize", "free gift"],
         "danger",
-        "This looks like a prize scam. You cannot win something you did not enter.",
+        "prize",
     ),
     (
         ["kyc", "account will be blocked", "account suspended", "verify your account immediately"],
         "danger",
-        "Banks never ask you to update KYC through a link. Call your bank on its official number.",
+        "kyc",
     ),
     (
         ["share otp", "tell us the otp", "enter otp to receive"],
         "danger",
-        "Never share an OTP to RECEIVE money. An OTP is only for sending money.",
+        "otp_receive",
     ),
     (
         ["remote access", "anydesk", "teamviewer", "quick support"],
         "danger",
-        "Never install screen-sharing apps because a website or caller tells you to.",
+        "screen_share",
     ),
     (
         ["protection plan added", "insurance added", "donation added", "tip added"],
         "caution",
-        "Something extra may have been added to your order. Check the total before paying.",
+        "extra",
     ),
     (
         ["no, i don't want to save", "no thanks, i prefer paying more"],
         "info",
-        "This page uses guilt words to push you. It is fine to say no.",
+        "guilt",
     ),
 ]
 
@@ -73,22 +74,20 @@ def is_payment_label(label: str) -> bool:
     return any(word in label for word in NATIVE_PAYMENT_WORDS)
 
 
-def check_page(page: PageSnapshot) -> list[PageWarning]:
-    """Return every warning that matches this page."""
+def check_page(page: PageSnapshot, language: SpeechLanguage = "en") -> list[PageWarning]:
+    """Return every warning that matches this page, in the chosen language."""
     warnings: list[PageWarning] = []
     text = f"{page.title} {page.text}".lower()
 
-    for phrases, level, message in _TEXT_RULES:
+    for phrases, level, key in _TEXT_RULES:
         if any(phrase in text for phrase in phrases):
-            warnings.append(PageWarning(level=level, message=message))
+            warnings.append(PageWarning(level=level, message=say(language, key)))
 
     # A page without https is not safe for payments.
     # We compare the exact host name, so "localhost.evil.com" is NOT treated as local.
     url = urlparse(page.url)
     if url.scheme == "http" and url.hostname not in _LOCAL_HOSTS:
-        warnings.append(
-            PageWarning(level="danger", message="This website is not secure (no https). Do not pay here.")
-        )
+        warnings.append(PageWarning(level="danger", message=say(language, "no_https_page")))
 
     return warnings
 

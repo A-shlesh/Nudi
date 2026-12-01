@@ -7,7 +7,8 @@ rewrites their labels in plain words.
 """
 
 from ..risk_rules import is_payment_label
-from ..schemas import Action, PageElement, PageSnapshot
+from ..rule_text import say
+from ..schemas import Action, PageElement, PageSnapshot, SpeechLanguage
 
 # Labels that are usually noise (or a trap) for an elderly user.
 _SKIP_WORDS = [
@@ -37,20 +38,20 @@ def _score(element: PageElement) -> float:
     return score
 
 
-def _friendly_label(element: PageElement) -> str:
+def _friendly_label(element: PageElement, language: SpeechLanguage) -> str:
     """Turn short or shouty labels into a calm phrase."""
     clean = " ".join(element.label.split()).strip()
     if clean.isupper():
         clean = clean.capitalize()
     if element.kind == "input":
-        return f"Type your {clean.lower()}"
+        return say(language, "type_field", label=clean.lower())
     if element.kind == "select":
-        return f"Choose: {clean}"
+        return say(language, "choose_field", label=clean)
     return clean
 
 
-def simplify(page: PageSnapshot) -> tuple[str, list[Action]]:
-    """Return (summary, actions) for the page without calling any AI service."""
+def simplify(page: PageSnapshot, language: SpeechLanguage = "en") -> tuple[str, list[Action]]:
+    """Return (summary, actions) for the page without calling any AI service, in the chosen language."""
     actions: list[Action] = []
 
     # If the page has enough real buttons, menu links are just noise: leave them out.
@@ -74,13 +75,12 @@ def simplify(page: PageSnapshot) -> tuple[str, list[Action]]:
         actions.append(
             Action(
                 element_id=element.id,
-                label=_friendly_label(element),
+                label=_friendly_label(element, language),
                 is_payment=is_payment_label(label),
             )
         )
         if len(actions) >= _MAX_ACTIONS:
             break
 
-    title = page.title or "this website"
-    summary = f"You are on {title}. Here are the main things you can do."
+    summary = say(language, "summary", title=page.title) if page.title else say(language, "summary_untitled")
     return summary, actions
