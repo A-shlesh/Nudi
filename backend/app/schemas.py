@@ -3,9 +3,9 @@ The shapes of the data that the extension and the backend send to each other.
 FastAPI uses these classes to check every request and response.
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 # Which AI answered. "ollama" runs on this computer; "mock" = Nudi's offline rules.
 AiMode = Literal["ollama", "gemini", "groq", "bedrock", "mock"]
@@ -70,12 +70,22 @@ class SimplifyResponse(BaseModel):
     mode: AiMode  # which AI answered ("mock" = offline rules)
 
 
+class AskHistoryItem(BaseModel):
+    """One earlier question on the same website, and Nudi's answer to it."""
+
+    # Shortened, never refused: one long old answer must not break every later question.
+    question: Annotated[str, AfterValidator(lambda text: text[:300])]
+    answer: Annotated[str, AfterValidator(lambda text: text[:1000])]
+
+
 class AskRequest(BaseModel):
     """A question the user typed or spoke about the current page."""
 
     question: str = Field(max_length=300)
     page: PageSnapshot
     language: SpeechLanguage = "en"
+    # Optional: the last 5 questions on this website, oldest first, so follow-ups make sense.
+    history: list[AskHistoryItem] = Field(default_factory=list, max_length=5)
 
 
 class AskResponse(BaseModel):

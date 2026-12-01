@@ -21,10 +21,11 @@ import hashlib
 import json
 import re
 import time
+from collections.abc import Sequence
 
 from pydantic import BaseModel, Field, ValidationError
 
-from ..schemas import Action, Decision, PageSnapshot, PageWarning, SpeechLanguage
+from ..schemas import Action, AskHistoryItem, Decision, PageSnapshot, PageWarning, SpeechLanguage
 from . import llm, mock_ai, mock_answers
 
 PLAIN_WORDS = "Use short sentences and words a 75-year-old would understand. Plain text, no markdown."
@@ -196,6 +197,9 @@ Rules:
 - element_id: only an id from the list, and only if the answer is about clicking or opening that element.
   If you are not sure which one, use null. Never guess.
 - source: copy the words exactly as they appear on the page.
+- You may also get her earlier questions on this website. Use them only to understand what she means now:
+  "Actually, I asked for a correction" changes what the earlier question was about.
+  The answer, element_id and source must still come from the current page, never from an earlier answer.
 - Never ask for an OTP, PIN, password or card number, and warn against sharing them.
 - {PLAIN_WORDS}"""
 
@@ -249,16 +253,29 @@ def _checked_source(raw: object, page: PageSnapshot) -> str | None:
     return quote if _squash(quote) in page_words else None
 
 
-def _ask_fallback(question: str, page: PageSnapshot, language: SpeechLanguage) -> tuple[str, str, None, None]:
-    text = mock_answers.answer(question, page) if language == "en" else _ANSWER_UNAVAILABLE[language]
+def _history_prompt(history: Sequence[AskHistoryItem]) -> str:
+    """Her earlier questions on this website, oldest first, or "" if there are none."""
+    if not history:
+        return ""
+    lines = "\n".join(f"Q: {h.question}\nA: {h.answer}" for h in history)
+    return f"Her earlier questions on this website (oldest first):\n{lines}\n\n"
+
+
+def _ask_fallback(question: str, page: PageSnapshot, language: SpeechLanguage, earlier: str) -> tuple[str, str, None, None]:
+    text = mock_answers.answer(question, page, earlier) if language == "en" else _ANSWER_UNAVAILABLE[language]
     return text, "mock", None, None
 
 
-def answer(question: str, page: PageSnapshot, language: SpeechLanguage = "en") -> tuple[str, str, str | None, str | None]:
-    """Returns (answer, mode, element_id or None, source quote or None)."""
+def answer(
+    question: str, page: PageSnapshot, language: SpeechLanguage = "en", history: Sequence[AskHistoryItem] = ()
+) -> tuple[str, str, str | None, str | None]:
+    """Returns (answer, mode, element_id or None, source quote or None).
+    `history` is her earlier questions on this website, oldest first."""
+    earlier = history[-1].question if history else ""
     # The parts of the page that match the question go FIRST, then the whole page
     # (up to 6000 characters), so an answer far down a long page is not missed.
-    matching = relevant_text(page.text, question)
+    # A follow-up like "Actually, a correction" also searches with the earlier question.
+    matching = relevant_text(page.text, question) or relevant_text(page.text, f"{earlier} {question}")
     prompt = _ask_prompt(page)
     if matching:
         prompt = f"Parts of the page that match the question:\n{matching}\n\n{prompt}"
@@ -267,19 +284,20 @@ def answer(question: str, page: PageSnapshot, language: SpeechLanguage = "en") -
     if target:
         system += f"\nAnswer in plain {target[0]}. Keep any button or link name exactly as shown on the page."
     try:
-        reply, mode = llm.generate(system, f"{prompt}\n\nQuestion: {question}", max_tokens=300, want_json=True)
+        user = f"{prompt}\n\n{_history_prompt(history)}Question: {question}"
+        reply, mode = llm.generate(system, user, max_tokens=300, want_json=True)
     except llm.NoAI:
-        return _ask_fallback(question, page, language)
+        return _ask_fallback(question, page, language, earlier)
 
     try:
         data = _parse_json(reply)
     except ValueError:
         if target and not target[1].search(reply):
-            return _ask_fallback(question, page, language)
-        return reply, mode, None, None  # a plain-text answer: still useful, just nothing to highlight
+            return _ask_fallback(question, page, language, earlier)
+        return reply.strip()[:600], mode, None, None  # plain text: still useful, just nothing to highlight
     text = data.get("answer") if isinstance(data, dict) else None
     if not isinstance(text, str) or not text.strip() or (target and not target[1].search(text)):
-        return _ask_fallback(question, page, language)
+        return _ask_fallback(question, page, language, earlier)
     return text.strip()[:600], mode, _checked_element_id(data.get("element_id"), page), _checked_source(data.get("source"), page)
 
 
