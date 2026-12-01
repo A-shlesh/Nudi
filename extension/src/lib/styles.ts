@@ -368,6 +368,9 @@ export const STYLES = `
     font-size: 12px; font-weight: 700; background: var(--brand-tint); color: var(--brand);
   }
   .answer-quote { margin: 6px 0 8px; padding-left: 10px; border-left: 3px solid var(--line-strong); color: var(--ink-2); font-style: italic; }
+  .clarify { position: relative; padding-right: 60px; }
+  .clarify .close-x { top: 0; right: 0; width: 44px; height: 44px; }
+  .clarify-question { margin: 0 0 12px; font-size: calc(19px * var(--scale)); font-weight: 700; }
   .site-memory { margin-top: 14px; }
   .site-goal { margin: 0 0 8px; font-weight: 700; }
   .site-questions { margin: 4px 0 6px; padding-left: 20px; display: grid; gap: 6px; }

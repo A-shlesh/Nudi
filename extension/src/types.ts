@@ -58,6 +58,18 @@ export interface AskResponse {
   mode: AiMode;
   element_id?: string | null; // the button or link the answer points at
   source?: string | null; // a short quote from the page the answer is based on
+  clarify?: Clarify | null; // set when Nudi asks back; then element_id and source are null
+}
+
+/** A short question back when several links fit, with one button per choice. */
+export interface Clarify {
+  question: string;
+  choices: ClarifyChoice[]; // 2 to 4
+}
+
+export interface ClarifyChoice {
+  label: string; // exactly as on the page
+  element_id: string;
 }
 
 /** An earlier question on the same website, sent so follow-ups make sense. */
