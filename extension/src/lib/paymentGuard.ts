@@ -19,7 +19,7 @@ import type { ApprovalStatus, Decision, FamilyState, TrustResult } from "../type
 import { addHistory, type HistoryItem } from "./history";
 import { askBackground } from "./messages";
 import { visibleLabel } from "./pageReader";
-import { createOverlayHost, el, iconSpan } from "./ui";
+import { createOverlayHost, el, iconButton, iconSpan } from "./ui";
 import { speak } from "./voice";
 
 // Same lists as backend/app/risk_rules.py. English words are matched as whole
@@ -101,8 +101,13 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
   const dialog = el("div", "dialog");
   dialog.setAttribute("role", "alertdialog");
   dialog.setAttribute("aria-modal", "true");
+  // A close (X) button sits outside the screens below, so every screen has one.
+  // Closing means "do not pay", the same as the No button and Escape.
+  const close = iconButton("close-x", "close", "", "Close. Do not pay.");
+  const frame = el("div", "dialog-frame");
+  frame.append(dialog, close);
   const backdrop = el("div", "backdrop");
-  backdrop.append(dialog);
+  backdrop.append(frame);
   app.append(backdrop);
 
   return new Promise<boolean>((resolve) => {
@@ -136,6 +141,7 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       finish(false);
     };
     document.addEventListener("keydown", onKey, true);
+    close.onclick = () => finish(false);
 
     // ----- the screens inside the dialog -----
 

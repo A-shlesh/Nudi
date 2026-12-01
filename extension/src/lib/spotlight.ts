@@ -2,7 +2,7 @@
 // around it, and shows a note next to it. Tap anywhere (or press Escape)
 // to close. This teaches the user WHERE the real button is.
 
-import { createOverlayHost, el } from "./ui";
+import { createOverlayHost, el, iconButton } from "./ui";
 
 const HOST_ID = "nudi-spotlight";
 const PADDING = 8; // space between the element and the ring
@@ -49,7 +49,8 @@ function draw(target: HTMLElement, message: string): void {
   const tip = el("div", "tip");
   tip.setAttribute("role", "status");
   const gotIt = el("button", "btn primary", "Got it");
-  tip.append(el("div", "tip-title", message), gotIt);
+  const close = iconButton("close-x", "close", "", "Close");
+  tip.append(close, el("div", "tip-title", message), gotIt);
   // Put the note below the element if there is room, otherwise above it.
   const roomBelow = window.innerHeight - box.bottom > TIP_HEIGHT + 24;
   tip.style.top = roomBelow ? `${box.bottom + 20}px` : `${Math.max(16, box.top - TIP_HEIGHT - 20)}px`;
