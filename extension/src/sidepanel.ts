@@ -49,11 +49,11 @@ let familyName: string | null = null; // "Sushant", once paired
 let lastSpokenUrl = "";
 let lastTaskSite = ""; // send "task started" once per website, not on every page
 
-const AI_NAMES: Record<string, string> = {
-  ollama: "an AI on this computer (Ollama)",
-  gemini: "Gemini AI",
-  groq: "Groq AI",
-  bedrock: "AWS Bedrock AI",
+const PROVIDER_NAMES: Record<string, string> = {
+  ollama: "Ollama",
+  gemini: "Gemini",
+  groq: "Groq",
+  bedrock: "AWS Bedrock",
 };
 
 // ---------- Talking to the page ----------
@@ -179,7 +179,7 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
   if (result.actions.length === 0) body.append(el("p", "muted", t("panel.noChoices")));
   body.append(choices);
   // Say who chose these: the AI, or Nudi's own offline rules.
-  const provider = AI_NAMES[result.mode];
+  const provider = PROVIDER_NAMES[result.mode];
   body.append(el("p", "ai-note", provider ? t("panel.choicesHelp", { provider }) : t("panel.choicesOffline")));
   // Some websites change without reloading (or were still loading): let the person ask again.
   const readAgain = el("button", "link-btn", t("panel.readAgain"));

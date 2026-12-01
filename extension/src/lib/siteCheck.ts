@@ -17,6 +17,7 @@ import { el } from "./ui";
 import { speak } from "./voice";
 
 const POLL_EVERY_MS = 3000;
+const resolving = new Set<string>();
 
 /**
  * site: the domain. level: how worried Nudi is. ageDays: helps the family decide.
@@ -30,8 +31,7 @@ export function buildSiteCheck(
 ): HTMLElement {
   const box = el("div", "site-check");
   let polling: number | undefined;
-
-  const stopPolling = () => window.clearInterval(polling);
+  let pollTurn = 0;
 
   function showStart(): void {
     const button = el("button", "link-btn", t("site.fine"));
@@ -79,6 +79,7 @@ export function buildSiteCheck(
         ageDays,
       });
       await setPendingSiteRequest(site, approval_id);
+      if (!box.isConnected) return;
       speak(t("site.asked", { person: familyName }), getSettings().language);
       waitFor(approval_id, familyName);
     } catch {
@@ -87,29 +88,54 @@ export function buildSiteCheck(
   }
 
   function waitFor(requestId: string, familyName: string): void {
+    if (!box.isConnected) return;
     const waiting = el("div", "waiting small");
     waiting.setAttribute("role", "status");
     waiting.append(el("div", "spinner"), el("span", "", t("site.wait", { person: familyName })));
     box.replaceChildren(waiting);
 
-    stopPolling();
-    polling = window.setInterval(async () => {
-      if (!box.isConnected) return stopPolling(); // the panel moved on to another page
+    window.clearTimeout(polling);
+    const turn = ++pollTurn;
+    const isCurrent = () => box.isConnected && turn === pollTurn;
+    const schedule = () => { polling = window.setTimeout(poll, POLL_EVERY_MS); };
+
+    async function poll(): Promise<void> {
+      if (!isCurrent()) return;
       const status = await askBackground<ApprovalStatus>({ type: "family:approval-status", approvalId: requestId }).catch(
         () => "pending" as ApprovalStatus,
       );
-      if (status === "pending") return;
-      stopPolling();
-      await setPendingSiteRequest(site, null);
+      if (!isCurrent()) return;
+      if (status === "pending" || resolving.has(requestId)) return schedule();
+
+      // The verdict and history can both show the same request.
+      resolving.add(requestId);
+      let handled = false;
+      try {
+        const pending = await getPendingSiteRequest(site);
+        if (!isCurrent() || (pending && pending !== requestId)) return;
+        if (pending === requestId) {
+          if (status === "approved") await trustSite(site, familyName);
+          await setPendingSiteRequest(site, null);
+          handled = true;
+        }
+      } catch {
+        if (isCurrent()) schedule();
+        return;
+      } finally {
+        resolving.delete(requestId);
+      }
+
+      if (!isCurrent()) return;
       if (status === "approved") {
-        await trustSite(site, familyName);
-        speak(t("site.approved", { person: familyName }), getSettings().language);
+        if (handled) speak(t("site.approved", { person: familyName }), getSettings().language);
         onTrusted();
       } else {
         box.replaceChildren(el("p", "site-check-no", t("site.keepWarning", { person: familyName })));
-        speak(t("site.rejected", { person: familyName }), getSettings().language);
+        if (handled) speak(t("site.rejected", { person: familyName }), getSettings().language);
       }
-    }, POLL_EVERY_MS);
+    }
+
+    schedule();
   }
 
   // A request sent earlier may still be waiting (the panel was redrawn).
