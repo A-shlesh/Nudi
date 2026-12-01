@@ -114,6 +114,11 @@ repository:
 It uses the same `rules.json` and runs the rules only, in the browser. Nothing leaves the
 browser except the requests to GitHub and the Inter / JetBrains Mono fonts from Google Fonts.
 
+**Improve wording with AI** (optional): sends the problem statement and the rules' draft to the
+Nudi backend (`POST /readme/improve`, default `http://127.0.0.1:8787`, or `?backend=<url>` in the
+page address). The backend's AI rewords the sections; the type, stack and features stay as the
+rules found them, and the AI key never reaches the browser. Tap again to see the rules' version.
+
 ```bash
 cd tools/readme-gen
 python -m http.server 8799
@@ -133,4 +138,4 @@ without signing in; the page says so if the limit is reached.
 | `merge.py` | Writes only between the markers |
 | `generate.py` | Entry point: detect, write, merge |
 | `publish.sh` | Opens the pull request or commits |
-| `demo/` | The demo page: `index.html`, `demo.css`, `demo.js` (page), `detect.js` (rules), `markdown.js` |
+| `demo/` | The demo page: `index.html`, `demo.css`, `demo.js` (page), `detect.js` (rules), `markdown.js`, `improve.js` (AI rewording via the Nudi backend) |
