@@ -1,0 +1,153 @@
+"""
+Clarifying questions (C3). When a question fits several links that differ only by
+section or region (Ahara has five "Bangalore Region" links), Nudi asks which one
+instead of guessing. When the question names the section and the region, Nudi
+points at the one link itself. Works offline, from the page's headings and labels.
+"""
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from ..schemas import AskResponse, Clarify, ClarifyChoice, PageElement, PageSnapshot, SpeechLanguage
+
+MAX_CHOICES = 4
+_STOP_WORDS = {"a", "an", "the", "of", "for", "to", "in", "on", "and", "or", "my", "i", "do", "where", "is", "it"}
+# Words people say -> the words the page uses.
+_SAME_AS = {
+    "check": ["status"],
+    "track": ["status"],
+    "ration": ["rc"],
+    "correction": ["amendment"],
+    "correct": ["amendment"],
+    "change": ["amendment"],
+    "subsidy": ["dbt"],
+    "bengaluru": ["bangalore"],
+    "mysuru": ["mysore"],
+    "gulbarga": ["kalaburagi"],
+}
+_TEXT = {
+    "en": {
+        "pick": 'Click "{label}" under "{heading}".',
+        "which_section": "Which of these do you mean?",
+        "which_item": 'Under "{heading}", which one is yours?',
+        "or": "or",
+    },
+    "kn": {
+        "pick": '"{heading}" ಅಡಿಯಲ್ಲಿ "{label}" ಒತ್ತಿ.',
+        "which_section": "ಇವುಗಳಲ್ಲಿ ನಿಮಗೆ ಯಾವುದು ಬೇಕು?",
+        "which_item": '"{heading}" ಅಡಿಯಲ್ಲಿ ನಿಮ್ಮದು ಯಾವುದು?',
+        "or": "ಅಥವಾ",
+    },
+    "hi": {
+        "pick": '"{heading}" के नीचे "{label}" पर क्लिक करें।',
+        "which_section": "आपको इनमें से कौन-सा चाहिए?",
+        "which_item": '"{heading}" में आपका कौन-सा है?',
+        "or": "या",
+    },
+}
+
+
+@dataclass
+class _Group:
+    """Links in one section whose labels also appear in other sections."""
+
+    heading: str  # the last part of the section, e.g. "Amendment Requests Status"
+    elements: list[PageElement]
+
+
+def _stem(word: str) -> str:
+    for ending in ("ing", "ed", "s"):
+        if word.endswith(ending) and len(word) - len(ending) >= 3:
+            return word[: -len(ending)]
+    return word
+
+
+def _words(text: str) -> set[str]:
+    raw = [w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in _STOP_WORDS]
+    raw += [same for w in raw for same in _SAME_AS.get(w, [])]
+    return {_stem(w) for w in raw}
+
+
+def _groups(page: PageSnapshot) -> list[_Group]:
+    sections_of: dict[str, set[str]] = {}
+    for e in page.elements:
+        if e.section:
+            sections_of.setdefault(e.label, set()).add(e.section)
+    repeated = {label for label, sections in sections_of.items() if len(sections) > 1}
+    groups: dict[str, _Group] = {}
+    for e in page.elements:
+        if e.label in repeated:
+            heading = e.section.split("›")[-1].strip()
+            groups.setdefault(e.section, _Group(heading, [])).elements.append(e)
+    return list(groups.values())
+
+
+def _best(groups: list[_Group], words: set[str]) -> list[_Group]:
+    """The groups whose heading shares the most words with the question (none if no word matches)."""
+    scores = [len(words & _words(g.heading)) for g in groups]
+    top = max(scores, default=0)
+    return [g for g, score in zip(groups, scores) if top and score == top]
+
+
+def _is_about(groups: list[_Group], question: str) -> bool:
+    """True if the question uses a word from these headings or links ("Mysore", "correction")."""
+    page_words = set().union(*(_words(g.heading) | _words(e.label) for g in groups for e in g.elements))
+    return bool(_words(question) & page_words)
+
+
+def _pick_group(groups: list[_Group], texts: Sequence[str]) -> list[_Group]:
+    """The question decides; earlier questions (latest first) fill in or break a tie."""
+    if not _is_about(groups, texts[0]):
+        return []
+    found: list[_Group] = []
+    for text in texts:
+        best = _best(found or groups, _words(text))
+        found = best or found
+        if len(found) == 1:
+            break
+    return found
+
+
+def _named(elements: list[PageElement], texts: Sequence[str]) -> PageElement | None:
+    """The one element whose own words (e.g. "Mysore") she said, if any."""
+    shared = set.intersection(*(_words(e.label) for e in elements))
+    for text in texts:
+        words = _words(text)
+        named = [e for e in elements if (_words(e.label) - shared) & words]
+        if len(named) == 1:
+            return named[0]
+    return None
+
+
+def _heading_id(group: _Group, page: PageSnapshot) -> str:
+    """The heading's own link if the page has one, else the group's first link."""
+    return next((e.id for e in page.elements if e.label == group.heading), group.elements[0].id)
+
+
+def _ask_back(question: str, choices: list[ClarifyChoice], language: SpeechLanguage) -> AskResponse:
+    labels = [c.label for c in choices]
+    spoken = f"{question} {', '.join(labels[:-1])} {_TEXT[language]['or']} {labels[-1]}?"
+    return AskResponse(answer=spoken, mode="mock", clarify=Clarify(question=question, choices=choices))
+
+
+def answer(question: str, page: PageSnapshot, earlier: Sequence[str], language: SpeechLanguage) -> AskResponse | None:
+    """A pointed answer or a clarifying question, or None when the question is not about such links.
+    `earlier` is her earlier questions on this website, latest first."""
+    texts = [question, *earlier]
+    text = _TEXT[language]
+    found = _pick_group(_groups(page), texts)
+    if not found or len(found) > MAX_CHOICES:
+        return None
+    if len(found) > 1:
+        choices = [ClarifyChoice(label=g.heading, element_id=_heading_id(g, page)) for g in found]
+        return _ask_back(text["which_section"], choices, language)
+    group = found[0]
+    element = group.elements[0] if len(group.elements) == 1 else _named(group.elements, texts)
+    if element:
+        reply = text["pick"].format(label=element.label, heading=group.heading)
+        return AskResponse(answer=reply, mode="mock", element_id=element.id, source=group.heading)
+    if len(group.elements) > MAX_CHOICES:
+        return None
+    choices = [ClarifyChoice(label=e.label, element_id=e.id) for e in group.elements]
+    return _ask_back(text["which_item"].format(heading=group.heading), choices, language)
