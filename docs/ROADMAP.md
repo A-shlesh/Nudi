@@ -21,7 +21,7 @@ See the README for full details. In short:
 - **Side panel:** verdict, 3–5 big choices, Show me where it is, Remove it for me, Ask a question, right-click Explain this, Read aloud, Talk to Nudi, text sizes, Basic mode when the helper is off.
 - **Payment guard:** catches Pay clicks and Enter-key payment forms, asks before paying, blocks on scam websites, offers Ask family first and a slow "pay anyway".
 - **Website trust check (rules):** domain age (RDAP), look-alike brand names (`backend/app/trust/brands.json`), https on payment or login pages.
-- **Family Link:** consented pairing, sharing on/off, approvals, activity feed, "What Nudi stopped", AI weekly note. The dashboard is silent on purpose.
+- **Family Link:** consented pairing, sharing on/off, approvals, activity feed, "What Nudi stopped", AI weekly note. The dashboard is silent on purpose. Next: replace the 6-digit code with a QR / WhatsApp invite and allow any number of family members (`docs/FAMILY-CONNECT.md`).
 - **AI:** Ollama, then Gemini, then Groq, then Bedrock, then Nudi's offline rules. The AI only suggests and can never approve a payment or remove a rule warning.
 - **Accessibility:** low-vision font, WCAG AAA contrast, large targets, keyboard and screen-reader support. Nudi asks before speaking and stops talking on any click.
 - **Project:** `start.bat` / `start.sh`, tests on GitHub, release workflow, judge-friendly README, AWS SAM template (not deployed yet).
