@@ -221,15 +221,27 @@ def test_dynamo_question_limit_and_retry_use_one_transaction():
     assert transaction.call_count == 4
 
 
-@pytest.mark.parametrize("language, reply", [
-    ("en", "Close this page."),
-    ("kn", "ಈ ಪುಟವನ್ನು ಮುಚ್ಚಿ."),
-    ("hi", "यह पेज बंद कर दीजिए।"),
+@pytest.mark.parametrize("quick, language, reply", [
+    ("yes_fine", "en", "Yes, that's fine."),
+    ("yes_fine", "kn", "ಹೌದು, ಅದು ಸರಿ ಇದೆ."),
+    ("yes_fine", "hi", "हाँ, यह ठीक है।"),
+    ("no_dont", "en", "No, don't do it."),
+    ("no_dont", "kn", "ಬೇಡ, ಅದನ್ನು ಮಾಡಬೇಡಿ."),
+    ("no_dont", "hi", "नहीं, ऐसा मत कीजिए।"),
 ])
-def test_close_page_quick_reply_uses_question_language(client, language, reply):
+def test_quick_replies_use_question_language(client, quick, language, reply):
     _, elder, helper = pair(client)
     body = question(language=language)
     assert client.post("/family/questions", headers=elder, json=body).status_code == 200
     assert client.post(f"/family/questions/{body['id']}/reply", headers=helper, json={
-        "quick": "close_page",
+        "quick": quick,
     }).json()["reply"] == reply
+
+
+def test_payment_only_quick_replies_are_gone(client):
+    _, elder, helper = pair(client)
+    body = question()
+    assert client.post("/family/questions", headers=elder, json=body).status_code == 200
+    url = f"/family/questions/{body['id']}/reply"
+    for old in ("stop_payment", "close_page"):
+        assert client.post(url, headers=helper, json={"quick": old}).status_code == 422

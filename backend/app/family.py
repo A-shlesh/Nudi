@@ -438,21 +438,22 @@ _SECRET_AFTER = re.compile(
 _FAMILY_MARKER = re.compile(r"[\ue010\ue011]")
 
 
+# One-tap replies to her questions. They fit any question, not only payments.
 _QUICK_REPLIES = {
     "wait_call": {
         "en": "Wait, I'll call you.",
         "kn": "ಸ್ವಲ್ಪ ಕಾಯಿರಿ. ನಾನು ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತೇನೆ.",
         "hi": "थोड़ा इंतज़ार कीजिए, अभी फ़ोन आएगा।",
     },
-    "close_page": {
-        "en": "Close this page.",
-        "kn": "ಈ ಪುಟವನ್ನು ಮುಚ್ಚಿ.",
-        "hi": "यह पेज बंद कर दीजिए।",
+    "yes_fine": {
+        "en": "Yes, that's fine.",
+        "kn": "ಹೌದು, ಅದು ಸರಿ ಇದೆ.",
+        "hi": "हाँ, यह ठीक है।",
     },
-    "stop_payment": {
-        "en": "Don't pay. Close this page.",
-        "kn": "ಹಣ ಪಾವತಿಸಬೇಡಿ. ಈ ಪುಟವನ್ನು ಮುಚ್ಚಿ.",
-        "hi": "भुगतान मत कीजिए। यह पेज बंद कर दीजिए।",
+    "no_dont": {
+        "en": "No, don't do it.",
+        "kn": "ಬೇಡ, ಅದನ್ನು ಮಾಡಬೇಡಿ.",
+        "hi": "नहीं, ऐसा मत कीजिए।",
     },
 }
 
@@ -467,7 +468,7 @@ class QuestionIn(BaseModel):
 
 class ReplyIn(BaseModel):
     text: str | None = Field(default=None, max_length=500)
-    quick: Literal["wait_call", "stop_payment", "close_page"] | None = None
+    quick: Literal["wait_call", "yes_fine", "no_dont"] | None = None
 
 
 class CallNumberIn(BaseModel):

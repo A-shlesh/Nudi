@@ -144,13 +144,14 @@ function questionCard(item, draft) {
   const path = "/family/questions/" + encodeURIComponent(item.id) + "/reply";
   const reply = (body) => submitRequest(card, item, path, body, "replySent");
   const opts = element("div", "buttons");
+  // One-tap replies that fit any question; anything else goes in the reply box below.
   const call = button("waitCall", "secondary");
-  const stop = button("stopPayment", "danger");
+  const yes = button("yesFine", "secondary");
+  const no = button("noDont", "danger");
   call.onclick = () => reply({ quick: "wait_call" });
-  stop.onclick = () => reply({ quick: "stop_payment" });
-  const close = button("closePage", "secondary");
-  close.onclick = () => reply({ quick: "close_page" });
-  opts.append(call, stop, close);
+  yes.onclick = () => reply({ quick: "yes_fine" });
+  no.onclick = () => reply({ quick: "no_dont" });
+  opts.append(call, yes, no);
 
   const form = element("form", "reply-form stack");
   const label = element("label", "", t("reply"));
