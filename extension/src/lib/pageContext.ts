@@ -4,6 +4,7 @@
 //   nearbyText() a little of the visible text around it
 // Both go through the privacy filter, and never include what was typed.
 
+import { toggleFor } from "./menus";
 import { redactText } from "./sanitize";
 
 const MAX_SECTION_LENGTH = 200;
@@ -21,9 +22,10 @@ export const SKIP_IN_TEXT = [
   "ins.adsbygoogle", "iframe", "[aria-label*='advert' i]",
 ].join(", ");
 
-const HEADINGS = "h1, h2, h3, h4, h5, h6, [role=heading], legend, caption";
-// The title you click to open a folding menu (common on government sites).
-const MENU_TITLES = "summary, [aria-expanded], [data-toggle=collapse], [data-bs-toggle=collapse]";
+const HEADINGS = "h1, h2, h3, h4, h5, h6, [role=heading]";
+// A legend or caption names only its own form or table, so it counts only as
+// a direct sibling, never from inside an earlier table.
+const BLOCK_TITLES = `${HEADINGS}, legend, caption`;
 
 /** Text of a node without typed values, code or adverts, on one line. */
 export function safeText(node: Element): string {
@@ -32,12 +34,13 @@ export function safeText(node: Element): string {
   return (copy.textContent || "").replace(/\s+/g, " ").trim();
 }
 
-/** The nearest heading or menu title among the earlier siblings of this node. */
+/** The nearest title just before this node: a heading, or the title of its menu. */
 function titleBefore(node: Element): { text: string; isMenu: boolean } | null {
+  const toggle = toggleFor(node);
   for (let sibling = node.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
-    const isMenu = sibling.matches(MENU_TITLES);
-    // The sibling itself, or the last heading inside it.
-    const title = isMenu || sibling.matches(HEADINGS) ? sibling : Array.from(sibling.querySelectorAll(HEADINGS)).pop();
+    if (!sibling.checkVisibility() && node.checkVisibility()) continue; // e.g. a heading in a hidden tab
+    const isMenu = sibling === toggle || sibling.matches("summary");
+    const title = isMenu || sibling.matches(BLOCK_TITLES) ? sibling : Array.from(sibling.querySelectorAll(HEADINGS)).pop();
     const text = title ? safeText(title) : "";
     if (text && text.length <= MAX_TITLE_LENGTH) return { text, isMenu };
   }
@@ -45,42 +48,46 @@ function titleBefore(node: Element): { text: string; isMenu: boolean } | null {
 }
 
 /**
- * The heading or menu title above an element, for example "Contact us", or for
- * a link inside folding menus, "e-Status › Amendment Requests Status".
- * We walk up from the element, looking for a title just before it at each level.
- * Menus sit inside each other, so for a menu title we go up one more level.
+ * The heading or menu title above an element, e.g. "Contact us", or for a link
+ * in folding menus, "e-Status › Amendment Requests Status". We walk up from the
+ * element; menus sit inside each other, so for a menu title we go up once more.
  */
 export function sectionOf(element: HTMLElement, label: string): string {
   const titles: string[] = [];
   for (let node: Element | null = element; node && node !== document.body; node = node.parentElement) {
     const title = titleBefore(node);
     if (!title || title.text === label || titles.includes(title.text)) continue;
+    if (titles.length > 0 && !title.isMenu) break; // above a menu, only an outer menu counts
     titles.unshift(title.text);
     if (!title.isMenu || titles.length === 2) break;
   }
   return redactText(titles.join(" › ")).slice(0, MAX_SECTION_LENGTH);
 }
 
-/**
- * A little of the visible text around an element: the text of the nearest
- * block above it that says more than the element's own words.
- */
+/** A little text around an element: the nearest block above it that says more than its label. */
 export function nearbyText(element: HTMLElement, label: string): string {
+  if (element.parentElement?.closest(SKIP_IN_TEXT)) return ""; // inside a typing area or an advert
   let text = "";
   let node = element.parentElement;
   for (let level = 0; node && node !== document.body && level < 4; level++) {
     text = safeText(node);
-    if (text.length >= label.length + 20) break; // says something more than the label
+    if (text.length >= label.length + 20) break;
     node = node.parentElement;
   }
   // Redact FIRST, then cut, so the result always fits the backend's limit.
   text = redactText(text);
   if (text === label) return "";
   if (text.length <= MAX_NEARBY_LENGTH) return text;
-  // Too long: keep the part around the element, in whole words.
-  const start = Math.max(0, Math.min(text.indexOf(label) - 100, text.length - MAX_NEARBY_LENGTH));
+  return around(text, label);
+}
+
+/** About 300 characters of text around the label, in whole words ("" if the label isn't in it). */
+function around(text: string, label: string): string {
+  const at = text.toLowerCase().indexOf(label.toLowerCase()); // lower case: pages may show it in capitals
+  if (at < 0) return ""; // e.g. an icon button named only by aria-label
+  const start = Math.max(0, Math.min(at - 100, text.length - MAX_NEARBY_LENGTH));
   let part = text.slice(start, start + MAX_NEARBY_LENGTH);
-  if (start > 0) part = part.replace(/^\S*\s/, ""); // drop a word cut in half at the start
-  if (start + MAX_NEARBY_LENGTH < text.length) part = part.replace(/\s\S*$/, ""); // ...and at the end
+  if (start > 0) part = part.replace(/^\S*\s/, ""); // drop a word cut in half
+  if (start + MAX_NEARBY_LENGTH < text.length) part = part.replace(/\s\S*$/, "");
   return part.trim();
 }
