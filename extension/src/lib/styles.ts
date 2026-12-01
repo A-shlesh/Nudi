@@ -256,6 +256,19 @@ export const STYLES = `
   .dialog .btn { width: 100%; min-height: 60px; font-size: 20px; }
   .dialog .privacy-line { margin-top: 16px; }
 
+  /* Close (X) button in the top corner of every Nudi box: big, round, always visible. */
+  .dialog-frame { position: relative; width: min(480px, 100%); }
+  .dialog-frame .dialog { width: 100%; padding-right: 76px; }
+  .close-x {
+    position: absolute; top: 18px; right: 14px; width: 52px; height: 52px; padding: 0; z-index: 1;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    border-radius: 50%; border: 2px solid var(--ink); background: var(--paper); color: var(--ink);
+  }
+  .close-x:hover { background: var(--warn-tint); }
+  .close-x:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .tip { padding-right: 70px; }
+  .tip .close-x { top: 10px; right: 10px; width: 44px; height: 44px; }
+
   /* ================= Side panel version ================= */
   /* In Chrome's side panel Nudi fills the panel instead of floating over the page. */
   .panel.docked {

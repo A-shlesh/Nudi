@@ -19,7 +19,7 @@ import type { ApprovalStatus, Decision, FamilyState, TrustResult } from "../type
 import { addHistory, type HistoryItem } from "./history";
 import { askBackground } from "./messages";
 import { visibleLabel } from "./pageReader";
-import { createOverlayHost, el, iconSpan } from "./ui";
+import { createOverlayHost, el, iconButton, iconSpan } from "./ui";
 import { speak } from "./voice";
 
 // Same lists as backend/app/risk_rules.py. English words are matched as whole
@@ -101,8 +101,13 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
   const dialog = el("div", "dialog");
   dialog.setAttribute("role", "alertdialog");
   dialog.setAttribute("aria-modal", "true");
+  // A close (X) button sits outside the screens below, so every screen has one.
+  // Closing means "do not pay", the same as the No button and Escape.
+  const close = iconButton("close-x", "close", "", "Close. Do not pay.");
+  const frame = el("div", "dialog-frame");
+  frame.append(dialog, close);
   const backdrop = el("div", "backdrop");
-  backdrop.append(dialog);
+  backdrop.append(frame);
   app.append(backdrop);
 
   return new Promise<boolean>((resolve) => {
@@ -136,6 +141,7 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       finish(false);
     };
     document.addEventListener("keydown", onKey, true);
+    close.onclick = () => finish(false);
 
     // ----- the screens inside the dialog -----
 
@@ -408,6 +414,18 @@ function submitLabel(button: HTMLElement | null): string {
   return button ? visibleLabel(button) : "";
 }
 
+/**
+ * True for a link that just opens a web page, such as a search result titled
+ * "Quick Payment". Opening a page spends nothing. Links that open a payment
+ * app (upi://) or run code (#, javascript:) are still checked.
+ */
+function opensWebPage(element: HTMLElement): boolean {
+  if (!(element instanceof HTMLAnchorElement) || !element.getAttribute("href")?.trim()) return false;
+  const url = new URL(element.href, location.href);
+  const samePage = url.origin === location.origin && url.pathname === location.pathname && url.search === location.search;
+  return (url.protocol === "https:" || url.protocol === "http:") && !samePage;
+}
+
 /** Watch every click and every form sent on the page, and stop payments until the user says yes. */
 export function installPageGuard(): void {
   // Forms sent with the Enter key never "click" the Pay button, so watch the send itself.
@@ -445,6 +463,7 @@ export function installPageGuard(): void {
         "button, a, input[type=submit], input[type=button], input[type=image], [role=button]",
       );
       if (!target || target.dataset.nudiApproved === "yes") return;
+      if (opensWebPage(target)) return; // only moves to another page; its Pay button is checked there
 
       const label = visibleLabel(target);
       if (!looksLikePayment(label)) return;

@@ -42,7 +42,8 @@ Reply with ONLY a JSON object in this shape:
  "decision": {{"action": "watch" or "ask_family" or "block", "reasons": ["<one short sentence>"]}}}}
 Rules:
 - At most 5 actions, the most important first. Only ids from the list. Skip ads, cookies, newsletters, social links.
-- is_payment is true for anything that spends money.
+- is_payment is true only when pressing that button itself spends money (Pay, Buy, Checkout, Donate, Recharge).
+  Links to news, notices, lists, forms or other pages are NOT payments, even if they mention posts, fees or jobs.
 - warnings: only real scam or pressure signs you see in the page text (fake urgency, prizes, KYC threats,
   requests for OTP, remote-access apps, hidden extra charges). At most 2. Empty list if none.
 - decision: what to do if the user tries to PAY on this page.
