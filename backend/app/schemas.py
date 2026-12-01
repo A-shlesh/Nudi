@@ -11,6 +11,8 @@ from pydantic import AfterValidator, BaseModel, Field
 AiMode = Literal["ollama", "gemini", "groq", "bedrock", "mock"]
 SpeechLanguage = Literal["en", "kn", "hi"]
 VoiceChoice = Literal["female", "male"]
+# How Nudi decided (C7): its own fixed rules, the AI, or a family member.
+DecidedBy = Literal["rules", "ai", "family"]
 
 
 class PageElement(BaseModel):
@@ -46,7 +48,7 @@ class PageWarning(BaseModel):
 
     level: Literal["info", "caution", "danger"]
     message: str
-    source: Literal["rules", "ai"] = "rules"  # Nudi's own rules, or an extra AI warning
+    source: DecidedBy = "rules"  # Nudi's own rules, an extra AI warning, or family
 
 
 class Decision(BaseModel):
@@ -59,7 +61,7 @@ class Decision(BaseModel):
 
     action: Literal["watch", "ask_family", "block"] = "watch"
     reasons: list[str] = Field(default_factory=list, max_length=3)
-    source: Literal["rules", "ai"] = "rules"
+    source: DecidedBy = "rules"
 
 
 class SimplifyResponse(BaseModel):
@@ -105,6 +107,7 @@ class Clarify(BaseModel):
 class AskResponse(BaseModel):
     answer: str
     mode: AiMode
+    decided_by: Literal["rules", "ai"]  # C7: Nudi's own rules (also offline) or the AI
     element_id: str | None = None  # the element the answer points at (to highlight), if any
     source: str | None = None  # a short quote from the page that the answer is based on
     clarify: Clarify | None = None  # set when Nudi asks back; then element_id and source are None

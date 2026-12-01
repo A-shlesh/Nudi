@@ -83,7 +83,7 @@ def test_ask_requests_the_selected_language_and_keeps_page_labels(client, monkey
     })
     assert result.json() == {
         "answer": "Amendment Requests Status ಅಡಿಯಲ್ಲಿ Bangalore Region ಆಯ್ಕೆ ಮಾಡಿ.",
-        "mode": "gemini", "element_id": "amend", "source": "Amendment Requests Status", "clarify": None,
+        "mode": "gemini", "decided_by": "ai", "element_id": "amend", "source": "Amendment Requests Status", "clarify": None,
     }
 
 

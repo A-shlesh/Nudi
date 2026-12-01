@@ -73,6 +73,7 @@ def test_ai_answer_returns_element_and_source(client, ai):
     assert body == {
         "answer": "Click Bangalore Region under New/Existing RC Request Status.",
         "mode": "gemini",
+        "decided_by": "ai",
         "element_id": "e1",
         "source": "New/Existing RC Request Status",
         "clarify": None,
