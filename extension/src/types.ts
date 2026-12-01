@@ -4,6 +4,8 @@ export interface PageElement {
   id: string;
   kind: "button" | "link" | "input" | "select";
   label: string;
+  section?: string; // nearest heading or menu title above it, e.g. "e-Status › Amendment Requests Status"
+  nearby?: string; // short visible text around it, private data removed
 }
 
 export interface PageSnapshot {
