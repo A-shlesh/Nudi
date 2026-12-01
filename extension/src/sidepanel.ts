@@ -15,7 +15,6 @@
 // small cache (pageCache.ts). "Read this page again" always reads it fresh.
 
 import { createAskBox, type AskBox } from "./lib/askBox";
-import { buildConfused } from "./lib/confused";
 import { buildControls } from "./lib/controls";
 import { applyTextSize } from "./lib/settingsBox";
 import { clearExplain, explainSlot, startExplain } from "./lib/explainCard";
@@ -104,6 +103,11 @@ async function readCurrentPage(): Promise<PageReadResult> {
     await chrome.scripting.executeScript({ target: { tabId: currentTabId! }, files: ["content.js"] });
     return sendToPage<PageReadResult>({ type: "nudi:read" });
   }
+}
+
+/** "Yes, open it" after an answer: run it like one of Nudi's choices (payments still ask first). */
+function openOnPage(element: PageElement): void {
+  sendToPage({ type: "nudi:run", action: { element_id: element.id, label: element.label, is_payment: false } });
 }
 
 /** Show me: send the page's own label and section, so the page can check it is still the same element. */
@@ -238,7 +242,7 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
   );
 
   // 3. Questions (folded)
-  const askBox: AskBox = createAskBox(read.page, (element) => showOnPage(element),
+  const askBox: AskBox = createAskBox(read.page, (element) => showOnPage(element), openOnPage,
     (question, previousQuestion) => sendToPage<PageSnapshot>({ type: "nudi:search", question, previousQuestion }));
   const askFold = buildFold(t("ask.heading"), false);
   askFold.body.append(askBox.element);
@@ -248,27 +252,7 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
   body.append(buildHistorySection(() => analyze({ quiet: true })));
 
   // 5. Family (folded; it opens by itself when someone asks to connect)
-  const family = buildFamilySection(onFamilyChange);
-  body.append(family);
-  const tabId = currentTabId;
-  body.prepend(buildConfused({
-    page: read.page,
-    actions: result.actions,
-    risky: trust?.level === "danger" || result.decision.action === "block" || result.warnings.some((w) => w.level === "danger"),
-    goBack: async () => {
-      if (tabId === null) throw new Error();
-      await chrome.tabs.goBack(tabId);
-    },
-    askFamily: () => {
-      const help = app.querySelector<HTMLButtonElement>(".family-help-button");
-      if (help) {
-        help.click();
-        return;
-      }
-      if (family instanceof HTMLDetailsElement) family.open = true;
-      family.querySelector<HTMLElement>("summary")?.focus();
-    },
-  }));
+  body.append(buildFamilySection(onFamilyChange));
 
   const controls = buildControls({
     app,
@@ -323,6 +307,9 @@ function handleSpoken(said: string, result: SimplifyResponse, trust: TrustResult
     case "close":
       stopSpeaking();
       window.close();
+      break;
+    case "yes":
+      askBox.acceptOpen();
       break;
     case "action":
       if (!askBox.pickChoice(command.index)) sendToPage({ type: "nudi:run", action: result.actions[command.index] });

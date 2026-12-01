@@ -1,14 +1,16 @@
 // "Ask a question": ready-made question buttons plus a question box.
 // The question, the (already cleaned) page and her earlier questions on this
 // website go to the backend. The answer is shown, read aloud, and the button
-// it talks about is highlighted on the page straight away. When several links
-// fit, Nudi asks back with buttons instead (clarifyBox.ts).
+// it talks about is highlighted on the page straight away, and Nudi offers to
+// open it for her (openOffer.ts). When several links fit, Nudi asks back with
+// buttons instead (clarifyBox.ts).
 
 import type { AskResponse, Clarify, ClarifyChoice, PageElement, PageSnapshot, SpeechLanguage } from "../types";
 import { buildClarify } from "./clarifyBox";
 import { decidedByTag } from "./decidedBy";
 import { t } from "./i18n";
 import { askBackground } from "./messages";
+import { buildOpenOffer, canOpen, offerText } from "./openOffer";
 import { redactText } from "./sanitize";
 import { addPanelClose } from "./panelBoxes";
 import { getSettings } from "./settings";
@@ -25,6 +27,8 @@ export interface AskBox {
   choiceCount: () => number;
   /** Pick choice number `index` of Nudi's open question back ("option two"). False if there is none. */
   pickChoice: (index: number) => boolean;
+  /** She said "yes" to "Shall I open it for you?". False if nothing is on offer. */
+  acceptOpen: () => boolean;
 }
 
 /** Highlights a button or link on the page (the side panel sends it to the page). */
@@ -33,6 +37,7 @@ export type PointAt = (element: PageElement) => void;
 export function createAskBox(
   page: PageSnapshot,
   pointAt: PointAt,
+  openOnPage: PointAt,
   searchPage: (question: string, previousQuestion: string) => Promise<PageSnapshot>,
 ): AskBox {
   const wrapper = el("div", "");
@@ -85,13 +90,16 @@ export function createAskBox(
     earlier.append(forget);
   }
 
-  function showAnswer(text: string, language: SpeechLanguage = getSettings().language, result?: AskResponse): void {
+  function showAnswer(
+    text: string, language: SpeechLanguage = getSettings().language, result?: AskResponse, target?: PageElement,
+  ): void {
     answer.hidden = false;
     const content = el("div", "", text);
     content.lang = language;
     answer.replaceChildren(el("div", "answer-who", t("common.says")), content);
     if (result?.source) answer.append(sourceLink(result.source));
     if (result?.decided_by) answer.append(decidedByTag(result.decided_by));
+    if (target && canOpen(target)) answer.append(buildOpenOffer(target, () => openOnPage(target)));
     answer.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "nearest" });
   }
 
@@ -152,10 +160,11 @@ export function createAskBox(
       const target = currentPage.elements.find((e) => e.id === result.element_id);
       if (wrapper.isConnected) {
         askedElements = currentPage.elements;
+        const offer = !result.clarify && target && canOpen(target);
         if (result.clarify) showClarify(result.clarify, result);
-        else showAnswer(result.answer, language, result);
-        // The answer also reads out the choices; not if she switched language meanwhile.
-        if (getSettings().language === language) speak(result.answer, language);
+        else showAnswer(result.answer, language, result, target);
+        // The answer also reads out the choices or the offer; not if she switched language meanwhile.
+        if (getSettings().language === language) speak(offer ? `${result.answer} ${offerText(target)}` : result.answer, language);
         if (target) pointAt(target);
       }
       showMemory(await rememberQuestion(page.url, { question: clean, answer: result.answer, elementId: target?.id ?? null, language }));
@@ -177,7 +186,13 @@ export function createAskBox(
 
   const tip = el("p", "ask-tip", t("ask.tip"));
   wrapper.append(chips, form, answer, earlier, tip);
-  return { element: wrapper, ask, pickChoice, choiceCount: () => openQuestion?.choices.length ?? 0 };
+  function acceptOpen(): boolean {
+    const yes = answer.querySelector<HTMLButtonElement>(".open-offer .btn.primary");
+    yes?.click();
+    return Boolean(yes);
+  }
+
+  return { element: wrapper, ask, pickChoice, acceptOpen, choiceCount: () => openQuestion?.choices.length ?? 0 };
 }
 
 /** "Show source": the words on the page the answer came from, hidden until tapped. */
