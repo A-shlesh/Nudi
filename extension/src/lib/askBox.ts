@@ -1,4 +1,4 @@
-// "Ask a question": ready-made question buttons plus a question box.
+// "Ask a question": a question box.
 // The question, the (already cleaned) page and her earlier questions on this
 // website go to the backend. The answer is shown, read aloud, and the button
 // it talks about is highlighted on the page straight away, and Nudi offers to
@@ -17,8 +17,6 @@ import { getSettings } from "./settings";
 import { forgetSite, historyOf, loadSite, rememberQuestion, type SiteMemory } from "./siteMemory";
 import { el } from "./ui";
 import { speak } from "./voice";
-
-const SUGGESTIONS = ["ask.cost", "ask.due", "ask.safe"] as const;
 
 export interface AskBox {
   element: HTMLElement;
@@ -41,7 +39,6 @@ export function createAskBox(
   searchPage: (question: string, previousQuestion: string) => Promise<PageSnapshot>,
 ): AskBox {
   const wrapper = el("div", "");
-  const chips = el("div", "chips");
 
   const form = el("form", "") as HTMLFormElement;
   const label = el("label", "ask-label", t("ask.label"));
@@ -173,19 +170,13 @@ export function createAskBox(
     }
   }
 
-  for (const key of SUGGESTIONS) {
-    const suggestion = t(key);
-    const chip = el("button", "chip", suggestion);
-    chip.onclick = () => ask(suggestion);
-    chips.append(chip);
-  }
   form.onsubmit = (event) => {
     event.preventDefault(); // do not reload the page
     ask(input.value);
   };
 
   const tip = el("p", "ask-tip", t("ask.tip"));
-  wrapper.append(chips, form, answer, earlier, tip);
+  wrapper.append(form, answer, earlier, tip);
   function acceptOpen(): boolean {
     const yes = answer.querySelector<HTMLButtonElement>(".open-offer .btn.primary");
     yes?.click();
