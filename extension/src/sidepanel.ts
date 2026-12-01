@@ -26,7 +26,9 @@ import { askBackground } from "./lib/messages";
 import { carryGoal, rememberSummary } from "./lib/siteMemory";
 import { basicModeAnswer } from "./lib/offline";
 import { cachePage, getCachedPage, pageKey } from "./lib/pageCache";
-import { buildChoice, buildFix, buildFold, buildHeader, buildVerdict, buildVoiceQuestion } from "./lib/panelParts";
+import { buildFix, buildFold, buildHeader, buildVerdict, buildVoiceQuestion } from "./lib/panelParts";
+import { focusPanelControls, preparePanelBoxes } from "./lib/panelBoxes";
+import { buildChoices, MAX_VISIBLE_CHOICES } from "./lib/panelChoices";
 import { getSettings, loadSettings, saveSettings } from "./lib/settings";
 import { buildSiteCheck } from "./lib/siteCheck";
 import { STYLES } from "./lib/styles";
@@ -95,12 +97,14 @@ function showMessage(title: string, message: string, loading = false): void {
   const box = el("div", "loading");
   box.setAttribute("role", "status");
   const heading = el("div", "loading-title");
+  heading.tabIndex = -1;
   if (loading) heading.append(el("div", "spinner"));
   heading.append(el("span", "", title));
   box.append(heading, el("p", "muted", message));
   if (loading) box.append(el("div", "skeleton"), el("div", "skeleton"), el("div", "skeleton"));
   body.append(explainSlot(), box, buildFamilySection(onFamilyChange));
   panel.append(buildHeader(familySharing), body);
+  preparePanelBoxes(panel);
   app.replaceChildren(panel);
 }
 
@@ -115,7 +119,7 @@ function spokenText(result: SimplifyResponse, trust: TrustResult | null): string
   } else parts.push(t("safety.announceSafe"));
   if (result.actions.length > 0) {
     parts.push(t("choice.intro"));
-    result.actions.forEach((a, i) => parts.push(t("choice.numbered", { number: i + 1, label: a.label })));
+    result.actions.slice(0, MAX_VISIBLE_CHOICES).forEach((a, i) => parts.push(t("choice.numbered", { number: i + 1, label: a.label })));
   }
   return parts.join(" ");
 }
@@ -157,6 +161,7 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
     const question = buildVoiceQuestion(async (readAloud) => {
       await saveSettings({ readAloud });
       question.remove();
+      focusPanelControls();
       app.querySelector(".controls .toggle")?.setAttribute("aria-pressed", String(readAloud));
       if (readAloud) speak(spokenText(result, trust), getSettings().language);
     });
@@ -173,19 +178,12 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
 
   // 1. Choices
   body.append(el("h2", "", t("panel.choices")));
-  const choices = el("ol", "choices");
-  result.actions.forEach((action, index) => {
-    choices.append(
-      buildChoice(
-        action,
-        index,
-        () => sendToPage({ type: "nudi:run", action }),
-        () => showOnPage(read.page.elements.find((e) => e.id === action.element_id), action),
-      ),
-    );
-  });
   if (result.actions.length === 0) body.append(el("p", "muted", t("panel.noChoices")));
-  body.append(choices);
+  else body.append(...buildChoices(
+    result.actions,
+    (action) => sendToPage({ type: "nudi:run", action }),
+    (action) => showOnPage(read.page.elements.find((e) => e.id === action.element_id), action),
+  ));
   // Say who chose these: the AI, or Nudi's own offline rules.
   const provider = PROVIDER_NAMES[result.mode];
   body.append(el("p", "ai-note", provider ? t("panel.choicesHelp", { provider }) : t("panel.choicesOffline")));
@@ -258,6 +256,7 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
   });
 
   panel.append(body, controls);
+  preparePanelBoxes(panel);
   app.replaceChildren(panel);
 }
 

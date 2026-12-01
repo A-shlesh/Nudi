@@ -1,10 +1,9 @@
-// The building blocks of the Nudi side panel: the header, the safety
-// verdict, the big choices, and the "watch out" notices.
-// actionView.ts puts these blocks together.
+// Builds the side panel header, verdict, choices and notices.
 
 import type { Action, Decision, PageWarning, TrustResult } from "../types";
 import { decidedByTag } from "./decidedBy";
 import { t } from "./i18n";
+import { addPanelClose, focusPanelControls } from "./panelBoxes";
 import { el, iconButton, iconSpan, logoSpan } from "./ui";
 
 // ---------- Header ----------
@@ -125,7 +124,7 @@ export function buildChoice(
   onShowMe: () => void,
 ): HTMLElement {
   const item = el("li", "choice");
-  item.style.animationDelay = `${index * 50}ms`;
+  item.style.animationDelay = `${(index % 5) * 30}ms`;
 
   const button = el("button", action.is_payment ? "choice-btn payment" : "choice-btn");
   const text = el("span", "", action.label);
@@ -172,6 +171,10 @@ export function buildFold(title: string, open: boolean, extra = ""): { fold: HTM
 /** A "Remove it for me" card for a sneaky extra. apply() does the fix in the page. */
 export function buildFix(message: string, apply: () => void, onFixed: () => void): HTMLElement {
   const notice = el("div", "notice fix");
+  const dismiss = () => {
+    notice.remove();
+    focusPanelControls();
+  };
   const content = el("div", "");
   content.append(el("div", "notice-title", t("fix.added")), el("div", "", message));
   const button = el("button", "btn primary", t("fix.remove"));
@@ -182,10 +185,13 @@ export function buildFix(message: string, apply: () => void, onFixed: () => void
       iconSpan("checkCircle", 22),
       el("div", "", t("fix.done")),
     );
+    addPanelClose(notice, dismiss);
+    focusPanelControls();
     onFixed();
   };
   content.append(button);
   notice.append(iconSpan("info", 22), content);
+  addPanelClose(notice, dismiss);
   return notice;
 }
 
@@ -204,5 +210,6 @@ export function buildVoiceQuestion(onAnswer: (readAloud: boolean) => void): HTML
   const buttons = el("div", "controls-row");
   buttons.append(yes, no);
   card.append(heading, el("p", "muted", t("settings.changeVoice")), buttons);
+  addPanelClose(card, () => onAnswer(false));
   return card;
 }

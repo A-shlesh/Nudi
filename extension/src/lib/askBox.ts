@@ -10,6 +10,7 @@ import { decidedByTag } from "./decidedBy";
 import { t } from "./i18n";
 import { askBackground } from "./messages";
 import { redactText } from "./sanitize";
+import { addPanelClose } from "./panelBoxes";
 import { getSettings } from "./settings";
 import { forgetSite, historyOf, loadSite, rememberQuestion, type SiteMemory } from "./siteMemory";
 import { el } from "./ui";
@@ -85,7 +86,7 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
     answer.replaceChildren(el("div", "answer-who", t("common.says")), content);
     if (result?.source) answer.append(sourceLink(result.source));
     if (result?.decided_by) answer.append(decidedByTag(result.decided_by));
-    answer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    answer.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "nearest" });
   }
 
   function showClarify(clarify: Clarify, result: AskResponse): void {
@@ -163,11 +164,16 @@ function sourceLink(source: string): HTMLElement {
   const quote = el("blockquote", "answer-quote", source);
   quote.hidden = true;
   toggle.setAttribute("aria-expanded", "false");
-  toggle.onclick = () => {
-    quote.hidden = !quote.hidden;
-    toggle.textContent = t(quote.hidden ? "ask.showSource" : "ask.hideSource");
-    toggle.setAttribute("aria-expanded", String(!quote.hidden));
-  };
+  function setOpen(open: boolean): void {
+    quote.hidden = !open;
+    toggle.textContent = t(open ? "ask.hideSource" : "ask.showSource");
+    toggle.setAttribute("aria-expanded", String(open));
+  }
+  toggle.onclick = () => setOpen(quote.hidden);
+  addPanelClose(quote, () => {
+    setOpen(false);
+    toggle.focus();
+  });
   box.append(toggle, quote);
   return box;
 }
