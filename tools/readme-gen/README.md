@@ -89,6 +89,21 @@ python tools/readme-gen/generate.py
 Options: `--root`, `--readme`, `--problem`. With no `BEDROCK_MODEL_ID` it writes the rules-only
 section, so it works offline.
 
+## Demo page
+
+[`demo/`](demo/) is a plain HTML/CSS/JS page: paste a public GitHub repository and a problem
+statement, and see the detected type, stack and features, with the rendered section next to the
+raw markdown. It uses the same `rules.json` (rules only, no model, nothing leaves the browser
+except the requests to GitHub). Serve the folder and open the page:
+
+```bash
+cd tools/readme-gen
+python -m http.server 8799
+```
+
+Then open http://localhost:8799/demo/. GitHub allows about 60 requests an hour per network
+without signing in; the page says so if the limit is reached.
+
 ## Files
 
 | File | Job |
@@ -100,3 +115,4 @@ section, so it works offline.
 | `merge.py` | Writes only between the markers |
 | `generate.py` | Entry point: detect, write, merge |
 | `publish.sh` | Opens the pull request or commits |
+| `demo/` | The demo page (`index.html`, `demo.css`, `demo.js`, `markdown.js`) |

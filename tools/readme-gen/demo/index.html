@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- Demo page for the README generator: detects a public GitHub repo's type and stack and previews the README section. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>README generator demo</title>
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+  <header class="page-header">
+    <h1>README generator</h1>
+    <p>Paste a public GitHub repository and a problem statement. The rules work out the project type and stack, and write the overview section the Action would add.</p>
+  </header>
+
+  <main>
+    <form id="form" class="card form" novalidate>
+      <label for="repo">Public repository</label>
+      <input id="repo" name="repo" type="url" inputmode="url" autocomplete="off" required
+             placeholder="https://github.com/owner/name" value="https://github.com/A-shlesh/wHack-Nudi">
+      <label for="problem">Problem statement <span class="hint">(optional: we read docs/PROBLEM.md if empty)</span></label>
+      <textarea id="problem" name="problem" rows="5" placeholder="Who has the problem, and what are you building?"></textarea>
+      <button id="go" type="submit">Generate</button>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </form>
+
+    <section id="result" class="result" hidden>
+      <div class="card summary">
+        <h2>Detected</h2>
+        <dl>
+          <dt>Type</dt><dd id="categories" class="chips"></dd>
+          <dt>Built with</dt><dd id="stack" class="chips"></dd>
+          <dt>Features</dt><dd id="features" class="chips"></dd>
+        </dl>
+      </div>
+      <div class="panes">
+        <article class="card pane">
+          <h2>Rendered</h2>
+          <div id="rendered" class="markdown"></div>
+        </article>
+        <article class="card pane">
+          <div class="pane-head">
+            <h2>Markdown</h2>
+            <button id="copy" type="button" class="secondary">Copy</button>
+          </div>
+          <pre id="raw" class="raw" tabindex="0"></pre>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script src="markdown.js"></script>
+  <script src="demo.js"></script>
+</body>
+</html>
