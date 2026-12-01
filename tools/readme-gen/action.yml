@@ -1,0 +1,51 @@
+# Reusable action: refreshes the generated README section and opens a pull request (or commits) when it changes.
+name: README section generator
+description: Keeps a project overview between readme-gen markers in the README, written from the code and a problem statement.
+inputs:
+  problem-statement:
+    description: Path to the problem statement, relative to the repository root.
+    default: docs/PROBLEM.md
+  readme:
+    description: Path to the README to update.
+    default: README.md
+  model:
+    description: AWS Bedrock model ID. Leave empty to write the section from rules only.
+    default: ""
+  aws-region:
+    description: AWS region for Bedrock.
+    default: us-east-1
+  mode:
+    description: "pr opens or updates a pull request; commit pushes straight to the current branch."
+    default: pr
+  branch:
+    description: Branch used for the pull request.
+    default: readme-gen/update
+  token:
+    description: Token used to push and open the pull request.
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5.3.0
+      with:
+        python-version: "3.12"
+    - name: Install the AWS SDK
+      if: inputs.model != ''
+      shell: bash
+      run: pip install --quiet boto3
+    - name: Refresh the README section
+      shell: bash
+      env:
+        BEDROCK_MODEL_ID: ${{ inputs.model }}
+        AWS_REGION: ${{ inputs.aws-region }}
+        README_PATH: ${{ inputs.readme }}
+        PROBLEM_PATH: ${{ inputs.problem-statement }}
+      run: python "$GITHUB_ACTION_PATH/generate.py" --root . --readme "$README_PATH" --problem "$PROBLEM_PATH"
+    - name: Open a pull request or commit
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        README_PATH: ${{ inputs.readme }}
+        MODE: ${{ inputs.mode }}
+        BRANCH: ${{ inputs.branch }}
+      run: bash "$GITHUB_ACTION_PATH/publish.sh"
