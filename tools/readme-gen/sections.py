@@ -68,6 +68,8 @@ def main_languages(counts: Counter) -> str:
 
 def install(project: Project) -> str:
     lines = [f"pip install -r {path}" for path in project.files if PurePosixPath(path).name == "requirements.txt"]
+    if not lines and ("pyproject.toml" in project.files or "setup.py" in project.files):
+        lines.append("pip install .")
     for path in project.files:
         if PurePosixPath(path).name == "package.json":
             folder = str(PurePosixPath(path).parent)
