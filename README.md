@@ -381,7 +381,7 @@ Free for the elder and their family. The plan is to charge the organisations tha
 
 On Windows: `.\tools\commit-hook\install.ps1`. Pass a folder to use it in any other repository. Details in [tools/commit-hook](tools/commit-hook/README.md).
 
-**README generator.** A GitHub Action ([`.github/workflows/readme.yml`](.github/workflows/readme.yml)) that keeps the **Project overview** below up to date. When code in `backend/`, `extension/`, `family-dashboard/`, `tools/` or the [problem statement](docs/PROBLEM.md) changes on main, it detects the project type, stack and features, writes the section between the `readme-gen` markers (the rest of this README is never touched) and opens a pull request. It works with no key; with a Bedrock model set up, the model writes the wording. Any repo can reuse it; see [tools/readme-gen](tools/readme-gen/README.md).
+**README generator.** A GitHub Action ([`.github/workflows/readme.yml`](.github/workflows/readme.yml)) that keeps the **Project overview** below up to date. When code in `backend/`, `extension/`, `family-dashboard/`, `tools/` or the [problem statement](docs/PROBLEM.md) changes on main, it detects the project type, stack and features, writes the section between the `readme-gen` markers (the rest of this README is never touched) and opens a pull request. It works with no key; with a Gemini or Groq key (repository secrets) the AI explains each section in plain words. Any repo can reuse it; see [tools/readme-gen](tools/readme-gen/README.md).
 
 <!-- readme-gen:start -->
 ## Project overview

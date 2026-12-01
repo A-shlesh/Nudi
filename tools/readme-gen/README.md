@@ -15,7 +15,7 @@ before the `## Team`, `## Licence` or `## Contributing` heading (or at the end).
 
 ## How it decides
 
-Rules find the facts; the AI model, when set up, only writes the wording.
+Rules find the facts; the AI model, when a key is set up, only writes the wording.
 
 1. **Stack** from `requirements.txt`, `package.json`, `template.yaml`, `manifest.json`,
    `Dockerfile` and `.github/workflows/`.
@@ -52,33 +52,40 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: A-shlesh/wHack-Nudi/tools/readme-gen@main
+        env:                                  # optional: lets the AI write the wording
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
 ```
 
 | Input | Default | What it does |
 |---|---|---|
 | `problem-statement` | `docs/PROBLEM.md` | Problem statement to read |
-| `readme` | `README.md` | README to update |
-| `model` | empty | AWS Bedrock model ID; empty means rules only |
-| `aws-region` | `us-east-1` | Region for Bedrock |
+| `readme` | `README.md` | README to update; created (title, use case, section) when missing |
 | `mode` | `pr` | `pr` opens or updates a pull request; `commit` pushes to the current branch |
 | `branch` | `readme-gen/update` | Branch for the pull request |
 | `token` | `github.token` | Token used to push and open the pull request |
 
-To use the model, pass the AWS credentials as step `env` from GitHub Secrets
-(`AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY`, or `AWS_BEARER_TOKEN_BEDROCK`). In this repo the
-model ID and region come from the repository variables `BEDROCK_MODEL_ID` and `AWS_REGION`.
+**AI keys (optional).** Add `GEMINI_API_KEY` and/or `GROQ_API_KEY` as repository secrets
+(Settings → Secrets and variables → Actions) and pass them as `env`, as above. Gemini is tried
+first, then Groq; `GEMINI_MODEL`, `GROQ_MODEL` and `TOOLS_AI_ORDER` can be set the same way.
+With no key, or if both fail, the rules-only section is written.
 
 For `mode: pr`, turn on **Settings → Actions → General → Allow GitHub Actions to create and
 approve pull requests**. Pull requests opened with the default token do not start other
 workflows, so close and reopen the pull request to run CI on it.
 
-## What is sent to the model
+## What the AI does
 
-Only the problem statement (first 4,000 characters) and the facts the rules found: file paths,
-stack names, feature names and the rules-only text of each section. No file contents. `.env`
-files, keys and certificates, `samconfig.toml`, databases (`nudi.db`) and binary files are left
-out of the file list entirely. A reply that does not fit (wrong shape, headings, markers) is
-thrown away and the rules-only text is used instead.
+Each section has a short guide (in `sections.py`), for example "the steps a payment goes through,
+as a numbered list" for Transaction flow. The model gets the guide, the facts the rules found and
+the problem statement, and explains them for a new reader. It must keep every command, table and
+file name exactly as found and never invent anything.
+
+**What is sent:** only the problem statement (first 4,000 characters) and those facts: file paths,
+stack names, feature names and the rules-only text. No file contents. `.env` files, keys and
+certificates, `samconfig.toml`, databases (`nudi.db`) and binary files are left out of the file
+list entirely. A reply that does not fit (wrong shape, headings, markers) is thrown away and the
+rules-only text is used instead.
 
 ## Run it locally
 
@@ -86,7 +93,8 @@ thrown away and the rules-only text is used instead.
 python tools/readme-gen/generate.py
 ```
 
-Options: `--root`, `--readme`, `--problem`. With no `BEDROCK_MODEL_ID` it writes the rules-only
+Options: `--root`, `--readme`, `--problem`. Keys come from the environment, or else from `.env`
+or `backend/.env` (only the AI key names are read). With no key it writes the rules-only
 section, so it works offline.
 
 ## Files
