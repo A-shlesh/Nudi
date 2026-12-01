@@ -393,24 +393,26 @@ On Windows: `.\tools\commit-hook\install.ps1`. Pass a folder to use it in any ot
 
 ### Features
 
-- Payment checks before money is spent
-- Website trust check
-- Scam warnings
-- Privacy filter
-- Voice: read aloud and talk
-- Several languages
-- Family sharing
-- Dashboard
-- Clarifying questions
-- Plain-word explanations
-- Works offline
-- History
-- Commit message hook
-- README generator
-- AWS deployment
-- Automated checks on GitHub
+- Payment checks before money is spent: Always asks before any money is spent and blocks payments on scam websites using fixed rules.
+- Website trust check: Checks whether a website is genuine by looking at its age, look-alike names, and https status.
+- Scam warnings: Warns users about scams and dark patterns on cluttered web pages.
+- Privacy filter: Ensures sensitive data like passwords, OTPs, card, and bank details are never read or sent.
+- Voice: read aloud and talk: Explains the page aloud in English, Kannada, or Hindi.
+- Several languages: Supports reading and understanding in English, Kannada, and Hindi.
+- Family sharing: Lets a family member approve a payment or answer a question from their own phone when they are not nearby.
+- Dashboard: Provides an overview for family members to look out for their elderly relatives.
+- Clarifying questions: Helps users understand confusing terms like "KYC", "convenience fee", or "auto-debit".
+- Plain-word explanations: Turns busy pages and complex words into plain explanations on screen and aloud.
+- Works offline: Functions properly even with no internet connection and no AI key.
+- History: Keeps track of past website interactions for the user.
+- Git hook that suggests prefixed commit messages: Helps developers maintain consistent commit messages.
+- GitHub Action that keeps the README overview up to date: Automatically updates project documentation on GitHub.
+- AWS deployment: Supports running and deploying the project on AWS infrastructure.
+- Automated checks on GitHub: Runs automated tests and checks on every change.
 
 ### Architecture
+
+The project integrates a Python backend, a Chrome extension built with TypeScript and JavaScript, and family dashboard components to assist elderly users safely browse and make payments online. The codebase is organized into several directories to separate concerns between extension features, backend logic, and documentation.
 
 | Folder | Files | Mostly |
 |---|---|---|
@@ -420,9 +422,11 @@ On Windows: `.\tools\commit-hook\install.ps1`. Pass a folder to use it in any ot
 | `docs/` | 5 | Markdown |
 | `extension/` | 55 | TypeScript, JavaScript |
 | `family-dashboard/` | 4 | JavaScript, HTML |
-| `tools/` | 26 | Python, Markdown |
+| `tools/` | 31 | Python, Markdown |
 
 ### Install
+
+To get started, make sure you have the required package managers and environments ready, then run the setup commands below:
 
 ```bash
 pip install -r backend/requirements.txt
@@ -431,6 +435,8 @@ pip install -r backend/requirements.txt
 ```
 
 ### Usage
+
+Use the following commands to start up the project, build the extension, watch for changes, typecheck, or package it for use:
 
 ```bash
 ./start.sh
@@ -446,9 +452,13 @@ Older people in India are moving online for electricity bills, banking, governme
 
 ### Transaction flow
 
+When a payment is attempted, it goes through safety checks to protect the user's pension account:
+
 - `extension/src/lib/paymentGuard.ts`
 
 ### Security
+
+User data, privacy, and funds are protected through dedicated domain and security checks, ensuring sensitive information is never exposed:
 
 - `backend/app/domain_trust.py`
 - `backend/app/privacy.py`
@@ -459,16 +469,22 @@ Older people in India are moving online for electricity bills, banking, governme
 
 ### Models
 
+The project supports multiple AI providers and models for explaining and summarising content, which can be selected using specific environment variables:
+
 - Providers: Bedrock, Gemini, Groq, Ollama
 - Chosen with: `BEDROCK_MODEL_ID`, `ELEVENLABS_MODEL_ID`, `GEMINI_MODEL`, `GROQ_MODEL`, `OLLAMA_MODEL`
 
 ### Datasets
 
+The project uses sample snapshot data to assist with testing and demonstration:
+
 - `docs/samples/ahara-snapshot.json`
 
 ### Metrics
 
-- 277 automated tests in 31 files
+Quality and correctness are maintained through a robust suite of automated tests and continuous integration checks:
+
+- 294 automated tests in 33 files
 - Checked on every change by: ci.yml, readme.yml, release.yml
 <!-- readme-gen:end -->
 
