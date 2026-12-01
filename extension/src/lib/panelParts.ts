@@ -3,6 +3,7 @@
 // actionView.ts puts these blocks together.
 
 import type { Action, Decision, PageWarning, TrustResult } from "../types";
+import { t } from "./i18n";
 import { el, iconButton, iconSpan, logoSpan } from "./ui";
 
 // ---------- Header ----------
@@ -11,10 +12,10 @@ import { el, iconButton, iconSpan, logoSpan } from "./ui";
 export function buildHeader(sharing: boolean | null): HTMLElement {
   const header = el("header", "header");
   const wordmark = el("div", "wordmark");
-  wordmark.append(el("div", "wordmark-name", "Nudi"), el("div", "wordmark-sub", "Here to help"));
+  wordmark.append(el("div", "wordmark-name", t("header.name")), el("div", "wordmark-sub", t("header.subtitle")));
   header.append(logoSpan(40), wordmark);
   if (sharing !== null) {
-    const badge = el("div", sharing ? "share-badge on" : "share-badge", sharing ? "Sharing with family: ON" : "Sharing paused");
+    const badge = el("div", sharing ? "share-badge on" : "share-badge", t(sharing ? "header.sharing" : "header.paused"));
     header.append(badge);
   }
   return header;
@@ -35,9 +36,9 @@ function overallLevel(trust: TrustResult | null, warnings: PageWarning[], decisi
 
 /** What happens if the person pays here, in one plain line: every decision is explained. */
 function paymentLine(trust: TrustResult | null, decision: Decision | null, familyName: string | null): string | null {
-  if (trust?.level === "danger" || decision?.action === "block") return "If you try to pay here, Nudi will stop the payment.";
+  if (trust?.level === "danger" || decision?.action === "block") return t("safety.stopsPayment");
   if (decision?.action === "ask_family") {
-    return `If you try to pay here, Nudi will ask you to check with ${familyName ?? "someone you trust"} first.`;
+    return t("safety.checkFirst", { person: familyName ?? t("safety.trustedPerson") });
   }
   return null;
 }
@@ -57,14 +58,14 @@ export function buildVerdict(
   const [title, text] =
     level === "risky"
       ? scamSite
-        ? ["This website looks like a scam", "Do not pay here. Nudi will block payments."]
-        : ["This page looks risky", "Do not share any personal details here."]
+        ? [t("safety.scam"), t("safety.scamHelp")]
+        : [t("safety.risky"), t("safety.riskyHelp")]
       : level === "careful"
-        ? ["Be careful on this page", "Something here needs a second look."]
-        : ["This website looks safe", "I did not find any tricks."];
+        ? [t("safety.careful"), t("safety.carefulHelp")]
+        : [t("safety.safe"), t("safety.safeHelp")];
 
   const verdict = el("section", `verdict ${level}`);
-  verdict.setAttribute("aria-label", "Safety check");
+  verdict.setAttribute("aria-label", t("safety.check"));
   const heading = el("div", "verdict-title");
   heading.setAttribute("tabindex", "-1"); // so we can move keyboard focus here
   heading.append(iconSpan(level === "safe" ? "shield" : "alert", 26), el("span", "", title));
@@ -76,14 +77,14 @@ export function buildVerdict(
   if (trust) {
     const meter = el("div", "meter");
     meter.setAttribute("role", "meter");
-    meter.setAttribute("aria-label", "Website trust score");
+    meter.setAttribute("aria-label", t("safety.score"));
     meter.setAttribute("aria-valuemin", "0");
     meter.setAttribute("aria-valuemax", "100");
     meter.setAttribute("aria-valuenow", String(trust.trust_score));
     const fill = el("div", `meter-fill ${trust.level}`);
     fill.style.width = `${Math.max(4, trust.trust_score)}%`;
     meter.append(fill);
-    verdict.append(meter, el("div", "meter-label", `${trust.domain} · trust ${trust.trust_score} out of 100`));
+    verdict.append(meter, el("div", "meter-label", t("safety.scoreValue", { domain: trust.domain, score: trust.trust_score })));
   }
 
   // "Why?": the website reasons and the page warnings, together, folded.
@@ -98,7 +99,7 @@ export function buildVerdict(
       .map((r): PageWarning => ({ level: decision!.action === "block" ? "danger" : "caution", message: r, source: "ai" })),
   ];
   if (reasons.length > 0) {
-    const why = buildFold(`Why? (${reasons.length})`, false);
+    const why = buildFold(t("safety.why", { count: reasons.length }), false);
     reasons.forEach((r) => why.body.append(buildWarning(r)));
     verdict.append(why.fold);
   }
@@ -121,13 +122,13 @@ export function buildChoice(
   const text = el("span", "", action.label);
   if (action.is_payment) {
     const note = el("span", "choice-note");
-    note.append(iconSpan("lock", 16), el("span", "", "Nudi will check with you before paying"));
+    note.append(iconSpan("lock", 16), el("span", "", t("choice.payment")));
     text.append(note);
   }
   button.append(el("span", "choice-num", String(index + 1)), text);
   button.onclick = onChoose;
 
-  const showMe = iconButton("link-btn", "eye", "Show me where it is", `Show me where "${action.label}" is on the page`);
+  const showMe = iconButton("link-btn", "eye", t("choice.show"), t("choice.showLabel", { label: action.label }));
   showMe.onclick = onShowMe;
 
   item.append(button, showMe);
@@ -142,7 +143,7 @@ export function buildWarning(warning: PageWarning): HTMLElement {
   const notice = el("div", `notice ${warning.level}`);
   const text = el("div", "", warning.message);
   // Warnings from the AI are marked, so it is clear they are a second opinion.
-  if (warning.source === "ai") text.prepend(el("span", "ai-tag", "AI noticed"));
+  if (warning.source === "ai") text.prepend(el("span", "ai-tag", t("safety.detected")));
   notice.append(iconSpan(warning.level === "info" ? "info" : "alert", 22), text);
   return notice;
 }
@@ -164,14 +165,14 @@ export function buildFold(title: string, open: boolean, extra = ""): { fold: HTM
 export function buildFix(message: string, apply: () => void, onFixed: () => void): HTMLElement {
   const notice = el("div", "notice fix");
   const content = el("div", "");
-  content.append(el("div", "notice-title", "Something extra was added for you"), el("div", "", message));
-  const button = el("button", "btn primary", "Remove it for me");
+  content.append(el("div", "notice-title", t("fix.added")), el("div", "", message));
+  const button = el("button", "btn primary", t("fix.remove"));
   button.onclick = () => {
     apply();
     notice.className = "notice done";
     notice.replaceChildren(
       iconSpan("checkCircle", 22),
-      el("div", "", "Done. I removed the extra. Please check the new total."),
+      el("div", "", t("fix.done")),
     );
     onFixed();
   };
@@ -185,15 +186,15 @@ export function buildFix(message: string, apply: () => void, onFixed: () => void
 /** Asked once. Nudi stays silent until the person answers. onAnswer(true) = read aloud. */
 export function buildVoiceQuestion(onAnswer: (readAloud: boolean) => void): HTMLElement {
   const card = el("section", "voice-question");
-  card.setAttribute("aria-label", "Read aloud?");
+  card.setAttribute("aria-label", t("settings.askVoice"));
   const heading = el("div", "voice-question-title");
-  heading.append(iconSpan("speaker", 24), el("span", "", "Would you like me to read things aloud?"));
-  const yes = el("button", "btn primary", "Yes, read aloud");
-  const no = el("button", "btn secondary", "No, thanks");
+  heading.append(iconSpan("speaker", 24), el("span", "", t("settings.offerVoice")));
+  const yes = el("button", "btn primary", t("settings.yesRead"));
+  const no = el("button", "btn secondary", t("settings.noThanks"));
   yes.onclick = () => onAnswer(true);
   no.onclick = () => onAnswer(false);
   const buttons = el("div", "controls-row");
   buttons.append(yes, no);
-  card.append(heading, el("p", "muted", "You can change this any time with the Voice switch below."), buttons);
+  card.append(heading, el("p", "muted", t("settings.changeVoice")), buttons);
   return card;
 }

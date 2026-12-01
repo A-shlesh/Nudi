@@ -166,7 +166,7 @@ export const STYLES = `
   /* ================= Bottom controls ================= */
   .controls { flex: none; padding: 14px 20px 16px; background: var(--paper); border-top: 1px solid var(--line); display: grid; gap: 12px; }
   .controls-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .controls .btn { width: 100%; font-size: 17px; padding: 0 12px; white-space: nowrap; } /* fixed size so the bar never wraps */
+  .controls .btn { width: 100%; font-size: 17px; padding: 6px 12px; overflow-wrap: anywhere; }
   .btn.listening { background: var(--danger); box-shadow: 0 4px 0 #6e0f12; color: #fff; border-color: var(--danger); }
   .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .speech-settings > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }

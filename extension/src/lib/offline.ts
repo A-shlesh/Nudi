@@ -6,6 +6,7 @@
 // The payment guard does not need any of this: it always runs in the page.
 
 import type { Action, Decision, PageElement, PageSnapshot, PageWarning, SimplifyResponse } from "../types";
+import { t } from "./i18n";
 import { looksLikePayment } from "./paymentGuard";
 
 const MAX_CHOICES = 5;
@@ -13,22 +14,22 @@ const ENOUGH_BUTTONS = 3;
 const SKIP_WORDS = ["cookie", "privacy", "terms", "newsletter", "advert", "sponsored", "share", "no, i don't", "no thanks", "search"];
 
 // (phrases to look for, level, message) — same as backend/app/risk_rules.py
-const TEXT_RULES: Array<[string[], PageWarning["level"], string]> = [
+const TEXT_RULES = [
   [["hurry", "only a few left", "offer ends in", "expires in", "last chance", "act now"], "caution",
-    "This page is rushing you. Take your time. Real offers do not disappear in minutes."],
+    "offline.pressure"],
   [["you have won", "lottery", "lucky winner", "claim your prize", "free gift"], "danger",
-    "This looks like a prize scam. You cannot win something you did not enter."],
+    "offline.prize"],
   [["kyc", "account will be blocked", "account suspended", "verify your account immediately"], "danger",
-    "Banks never ask you to update KYC through a link. Call your bank on its official number."],
+    "offline.kyc"],
   [["share otp", "tell us the otp", "enter otp to receive"], "danger",
-    "Never share an OTP to RECEIVE money. An OTP is only for sending money."],
+    "offline.otp"],
   [["remote access", "anydesk", "teamviewer", "quick support"], "danger",
-    "Never install screen-sharing apps because a website or caller tells you to."],
+    "offline.screen"],
   [["protection plan added", "insurance added", "donation added", "tip added"], "caution",
-    "Something extra may have been added to your order. Check the total before paying."],
+    "offline.extra"],
   [["no, i don't want to save", "no thanks, i prefer paying more"], "info",
-    "This page uses guilt words to push you. It is fine to say no."],
-];
+    "offline.guilt"],
+] satisfies Array<[string[], PageWarning["level"], Parameters<typeof t>[0]]>;
 
 function isFormBox(element: PageElement): boolean {
   return element.kind === "input" || element.kind === "select";
@@ -46,8 +47,8 @@ function score(element: PageElement): number {
 function friendlyLabel(element: PageElement): string {
   let clean = element.label.replace(/\s+/g, " ").trim();
   if (clean === clean.toUpperCase()) clean = clean.charAt(0) + clean.slice(1).toLowerCase();
-  if (element.kind === "input") return `Type your ${clean.toLowerCase()}`;
-  if (element.kind === "select") return `Choose: ${clean}`;
+  if (element.kind === "input") return t("choice.type", { label: clean.toLowerCase() });
+  if (element.kind === "select") return t("choice.choose", { label: clean });
   return clean;
 }
 
@@ -63,7 +64,7 @@ function localChoices(page: PageSnapshot): Action[] {
   const choices: Action[] = [];
   for (const element of ranked) {
     const label = element.label.trim();
-    if (!label || !/[a-z]/i.test(label)) continue; // "+91", "→"
+    if (!/\p{L}/u.test(label)) continue; // "+91", "→"
     if (element.kind === "link" && !allowLinks) continue;
     if (SKIP_WORDS.some((word) => label.toLowerCase().includes(word))) continue;
     choices.push({ element_id: element.id, label: friendlyLabel(element), is_payment: looksLikePayment(label) });
@@ -75,8 +76,8 @@ function localChoices(page: PageSnapshot): Action[] {
 function localWarnings(page: PageSnapshot): PageWarning[] {
   const text = `${page.title} ${page.text}`.toLowerCase();
   const warnings: PageWarning[] = [];
-  for (const [phrases, level, message] of TEXT_RULES) {
-    if (phrases.some((phrase) => text.includes(phrase))) warnings.push({ level, message, source: "rules" });
+  for (const [phrases, level, key] of TEXT_RULES) {
+    if (phrases.some((phrase) => text.includes(phrase))) warnings.push({ level, message: t(key), source: "rules" });
   }
   return warnings;
 }

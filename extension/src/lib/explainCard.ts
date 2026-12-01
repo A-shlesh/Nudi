@@ -6,14 +6,16 @@
 // when the panel redraws. It goes away with "Close" or when you switch tabs.
 
 import type { ExplainResponse } from "../types";
+import { t } from "./i18n";
 import { askBackground } from "./messages";
 import { redactText } from "./sanitize";
+import { getSettings } from "./settings";
 import { el } from "./ui";
 import { speak } from "./voice";
 
 interface State {
   quote: string;
-  answer: string;
+  answer: string | null;
   loading: boolean;
 }
 
@@ -28,20 +30,20 @@ function draw(): void {
     return;
   }
   const card = el("section", "explain-card");
-  card.setAttribute("aria-label", "Nudi explains");
-  const answer = el("div", "explain-answer", state.answer);
+  card.setAttribute("aria-label", t("explain.title"));
+  const answer = el("div", "explain-answer", state.loading ? t("explain.wait") : (state.answer ?? t("explain.unavailable")));
   answer.setAttribute("role", "status");
-  const close = el("button", "link-btn", "Close");
+  const close = el("button", "link-btn", t("common.close"));
   close.onclick = clearExplain;
   const top = el("div", "explain-top");
-  top.append(el("div", "answer-who", "You asked about"), close);
+  top.append(el("div", "answer-who", t("explain.question")), close);
   card.append(top, el("blockquote", "answer-quote", state.quote));
   if (state.loading) {
     const waiting = el("div", "waiting small");
     waiting.append(el("div", "spinner"), answer);
     card.append(waiting);
   } else {
-    card.append(el("div", "answer-who", "Nudi says"), answer);
+    card.append(el("div", "answer-who", t("common.says")), answer);
   }
   slot.replaceChildren(card);
 }
@@ -63,18 +65,14 @@ export async function startExplain(text: string, pageTitle: string): Promise<voi
   const clean = redactText(text.trim()).slice(0, 500);
   if (!clean) return;
   const myRun = ++run;
-  state = { quote: clean.length > 160 ? `${clean.slice(0, 160)}…` : clean, answer: "Let me explain…", loading: true };
+  state = { quote: clean.length > 160 ? `${clean.slice(0, 160)}…` : clean, answer: null, loading: true };
   draw();
   slot?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-  let answer: string;
-  try {
-    answer = (await askBackground<ExplainResponse>({ type: "explain", text: clean, pageTitle })).explanation;
-  } catch {
-    answer = "Sorry, I cannot explain right now. Is the Nudi helper server running?";
-  }
+  const result = await askBackground<ExplainResponse>({ type: "explain", text: clean, pageTitle }).catch(() => null);
   if (myRun !== run) return; // closed, or a newer request came in
-  state = { ...state!, answer, loading: false };
+  state = { ...state!, answer: result?.explanation ?? null, loading: false };
   draw();
-  speak(answer);
+  if (result) speak(result.explanation);
+  else speak(t("explain.unavailable"), getSettings().language);
 }

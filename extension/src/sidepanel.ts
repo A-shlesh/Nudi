@@ -20,6 +20,7 @@ import { clearExplain, explainSlot, startExplain } from "./lib/explainCard";
 import { buildFamilySection } from "./lib/familyPanel";
 import { addHistory, applyTrusted, getTrusted } from "./lib/history";
 import { buildHistorySection } from "./lib/historyPanel";
+import { t } from "./lib/i18n";
 import { askBackground } from "./lib/messages";
 import { carryGoal, rememberSummary } from "./lib/siteMemory";
 import { basicModeAnswer } from "./lib/offline";
@@ -86,6 +87,7 @@ function showOnPage(element: PageElement | undefined, action?: Action): void {
 // ---------- Screens ----------
 
 function showMessage(title: string, message: string, loading = false): void {
+  document.documentElement.lang = getSettings().language;
   applyTextSize(app);
   const panel = el("div", "panel docked");
   const body = el("div", "body");
@@ -104,21 +106,23 @@ function showMessage(title: string, message: string, loading = false): void {
 /** What Nudi says when a page opens: short. The verdict, then the choices. */
 function spokenText(result: SimplifyResponse, trust: TrustResult | null): string {
   const parts: string[] = [];
-  if (trust?.level === "danger") parts.push("Warning. This website looks like a scam. Do not pay here.");
-  else if (result.decision.action === "block") parts.push("Warning. This page looks like a scam. Do not pay here.");
-  else if (result.warnings.some((w) => w.level === "danger")) parts.push("Warning. This page looks risky.");
+  if (trust?.level === "danger") parts.push(t("safety.announceScam"));
+  else if (result.decision.action === "block") parts.push(t("safety.announceBlock"));
+  else if (result.warnings.some((w) => w.level === "danger")) parts.push(t("safety.announceRisk"));
   else if (trust?.level === "caution" || result.decision.action === "ask_family" || result.warnings.length > 0) {
-    parts.push("Be careful on this page.");
-  } else parts.push("This website looks safe.");
+    parts.push(t("safety.announceCareful"));
+  } else parts.push(t("safety.announceSafe"));
   if (result.actions.length > 0) {
-    parts.push("You can:");
-    result.actions.forEach((a, i) => parts.push(`${i + 1}, ${a.label}.`));
+    parts.push(t("choice.intro"));
+    result.actions.forEach((a, i) => parts.push(t("choice.numbered", { number: i + 1, label: a.label })));
   }
   return parts.join(" ");
 }
 
 /** basicMode = true when the helper server is off and the answer was made in the browser. */
 function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResult | null, basicMode = false): void {
+  document.documentElement.lang = getSettings().language;
+  document.title = t("header.name");
   applyTextSize(app);
   const panel = el("div", "panel docked");
   panel.append(buildHeader(familySharing));
@@ -131,8 +135,8 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
     const banner = el("div", "basic-banner");
     banner.setAttribute("role", "status");
     banner.append(
-      el("strong", "", "Basic mode: the Nudi helper is off."),
-      el("span", "", " Payments are still checked. The website check, questions and Family need the helper."),
+      el("strong", "", t("panel.basic")),
+      el("span", "", ` ${t("panel.basicHelp")}`),
     );
     body.append(banner);
   }
@@ -146,7 +150,7 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
       await saveSettings({ readAloud });
       question.remove();
       app.querySelector(".controls .toggle")?.setAttribute("aria-pressed", String(readAloud));
-      if (readAloud) speak(spokenText(result, trust));
+      if (readAloud) speak(spokenText(result, trust), getSettings().language);
     });
     body.append(question);
   }
@@ -160,7 +164,7 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
   if (result.mode === "bedrock") body.append(el("p", "summary", result.summary)); // the mock summary adds nothing
 
   // 1. Choices
-  body.append(el("h2", "", "What would you like to do?"));
+  body.append(el("h2", "", t("panel.choices")));
   const choices = el("ol", "choices");
   result.actions.forEach((action, index) => {
     choices.append(
@@ -172,12 +176,13 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
       ),
     );
   });
-  if (result.actions.length === 0) body.append(el("p", "muted", "I could not find clear actions on this page."));
+  if (result.actions.length === 0) body.append(el("p", "muted", t("panel.noChoices")));
   body.append(choices);
   // Say who chose these: the AI, or Nudi's own offline rules.
-  body.append(el("p", "ai-note", AI_NAMES[result.mode] ? `Choices picked with help from ${AI_NAMES[result.mode]}.` : "Choices picked by Nudi's offline rules."));
+  const provider = AI_NAMES[result.mode];
+  body.append(el("p", "ai-note", provider ? t("panel.choicesHelp", { provider }) : t("panel.choicesOffline")));
   // Some websites change without reloading (or were still loading): let the person ask again.
-  const readAgain = el("button", "link-btn", "Read this page again");
+  const readAgain = el("button", "link-btn", t("panel.readAgain"));
   readAgain.onclick = () => analyze({ fresh: true });
   body.append(readAgain);
 
@@ -188,7 +193,7 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
         message,
         () => sendToPage({ type: "nudi:fix", index }),
         () => {
-          speak("Done. I removed the extra. Please check the new total.");
+          speak(t("fix.done"), getSettings().language);
           setTimeout(() => analyze({ quiet: true, fresh: true }), 2000); // the page changed: read it again
         },
       ),
@@ -197,7 +202,7 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
 
   // 3. Questions (folded)
   const askBox: AskBox = createAskBox(read.page, (element) => showOnPage(element));
-  const askFold = buildFold("Ask a question", false);
+  const askFold = buildFold(t("ask.heading"), false);
   askFold.body.append(askBox.element);
   body.append(askFold.fold);
 
@@ -210,6 +215,12 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
   const controls = buildControls({
     app,
     readText: () => spokenText(result, trust),
+    onLanguageChange: () => {
+      render(read, basicMode ? basicModeAnswer(read.page) : result, trust, basicMode);
+      const selector = app.querySelector<HTMLSelectElement>("#nudi-answer-language");
+      selector?.closest("details")?.setAttribute("open", "");
+      selector?.focus({ preventScroll: true });
+    },
     onHeard: (said) => {
       askFold.fold.open = true; // so a spoken question's answer is visible
       handleSpoken(said, result, askBox);
@@ -257,7 +268,7 @@ function handleSpoken(said: string, result: SimplifyResponse, askBox: AskBox): v
     case "pay": {
       const payment = result.actions.find((a) => a.is_payment);
       if (payment) sendToPage({ type: "nudi:run", action: payment });
-      else speak("I cannot find a payment button on this page.");
+      else speak(t("panel.noPayment"), getSettings().language);
       break;
     }
     case "ask":
@@ -312,7 +323,7 @@ async function analyze({ quiet = false, fresh = false } = {}): Promise<void> {
   const loading = quiet
     ? undefined
     : window.setTimeout(() => {
-        if (myRun === analyzing) showMessage("Reading this page…", "One moment. I am making it simple for you.", true);
+        if (myRun === analyzing) showMessage(t("panel.reading"), t("panel.readingHelp"), true);
       }, 250);
 
   let read: PageReadResult;
@@ -320,7 +331,7 @@ async function analyze({ quiet = false, fresh = false } = {}): Promise<void> {
     read = await readCurrentPage();
   } catch {
     window.clearTimeout(loading);
-    showMessage("Nudi cannot help on this page", "Chrome does not let extensions work on its own pages. Open a normal website.");
+    showMessage(t("panel.unsupported"), t("panel.unsupportedHelp"));
     return;
   }
 
@@ -368,7 +379,7 @@ async function analyze({ quiet = false, fresh = false } = {}): Promise<void> {
     // Speak once per page (not again after a fix refresh).
     if (!quiet && read.page.url !== lastSpokenUrl) {
       lastSpokenUrl = read.page.url;
-      speak(spokenText(result, trust));
+      speak(spokenText(result, trust), getSettings().language);
     }
   } catch {
     // The helper server is off: still help, with the simple rules inside the browser.
@@ -379,7 +390,7 @@ async function analyze({ quiet = false, fresh = false } = {}): Promise<void> {
     render(read, result, null, true);
     if (!quiet && read.page.url !== lastSpokenUrl) {
       lastSpokenUrl = read.page.url;
-      speak(spokenText(result, null));
+      speak(spokenText(result, null), getSettings().language);
     }
   }
 }
