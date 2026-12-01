@@ -9,6 +9,7 @@ import { sectionOf } from "./pageContext";
 import { findElement, isFormField, isVisible, labelOf, readPage, visibleLabel } from "./pageReader";
 import { clickApproved, confirmPayment, looksLikePayment } from "./paymentGuard";
 import { closeSpotlight, spotlight } from "./spotlight";
+import { t } from "./i18n";
 import { speak } from "./voice";
 
 const MENU_OPEN_MS = 500; // folding menus take about this long to open
@@ -20,14 +21,14 @@ export async function runAction(action: Action): Promise<void> {
   // Choice labels are reworded ("Type your name"), so trust the id; match by label only if it is gone.
   const target = findElement(action.element_id) ?? matchByLabel(action.label);
   if (!target) {
-    speak(`Sorry, I cannot find "${action.label}" on the page any more.`);
+    speak(t("show.notFound", { label: action.label }));
     return;
   }
 
   if (isFormField(target)) {
-    spotlight(target, `Type here: ${action.label}`);
+    spotlight(target, t("show.typeHere", { label: action.label }));
     target.focus();
-    speak(`Please type here: ${action.label}`);
+    speak(t("show.pleaseType", { label: action.label }));
     return;
   }
 
@@ -37,10 +38,10 @@ export async function runAction(action: Action): Promise<void> {
   if (isPayment) {
     const yes = await confirmPayment(visibleLabel(target) || action.label);
     if (!yes) {
-      speak("Okay, I stopped. No money was spent.");
+      speak(t("pay.stoppedOk"));
       return;
     }
-    speak("Okay. Going ahead.");
+    speak(t("pay.goingAhead"));
     clickApproved(target);
     return;
   }
@@ -48,25 +49,25 @@ export async function runAction(action: Action): Promise<void> {
   // A link in a closed menu: open the menu and show it first, so she learns where it lives.
   if (!isVisible(target)) {
     if (!(await openMenusAround(target))) return tellWhere(target, action.label);
-    spotlight(target, `Opening "${action.label}"`);
+    spotlight(target, t("show.opening", { label: action.label }));
     await wait(SHOW_BEFORE_CLICK_MS);
     closeSpotlight();
   }
 
   // Not a payment: a plain click. The page-wide guard still checks it, as a backup.
-  speak(`Okay. ${action.label}.`);
+  speak(t("show.okay", { label: action.label }));
   target.click();
 }
 
 export async function showMe(elementId: string, label: string, section?: string): Promise<void> {
   const target = locate(elementId, label, section);
   if (!target) {
-    speak(`Sorry, I cannot find "${label}" on this page now. The page may have changed.`);
+    speak(t("show.gone", { label }));
     return;
   }
   if (isVisible(target) || (await openMenusAround(target))) {
-    spotlight(target, `This is "${label}"`);
-    speak(`Here it is: ${label}`);
+    spotlight(target, t("show.this", { label }));
+    speak(t("show.here", { label }));
   } else {
     tellWhere(target, label);
   }
@@ -104,6 +105,6 @@ async function openMenusAround(target: HTMLElement): Promise<boolean> {
 
 /** Say which menus to tap, when Nudi cannot open them itself. */
 function tellWhere(target: HTMLElement, label: string): void {
-  const where = sectionOf(target, label).split(" › ").join(", then ");
-  speak(where ? `"${label}" is in a closed menu. Tap ${where}, then ${label}.` : `Sorry, I cannot show "${label}" right now.`);
+  const where = sectionOf(target, label).split(" › ").join(t("show.then"));
+  speak(where ? t("show.menu", { label, where }) : t("show.cannot", { label }));
 }

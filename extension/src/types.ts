@@ -95,6 +95,7 @@ export interface TrustRequest {
   has_login: boolean;
   demo_domain: string | null; // only used on localhost demo pages
   demo_age_days: number | null;
+  language?: SpeechLanguage; // the language of the reasons
 }
 
 // ---------- Family Link ----------
@@ -114,9 +115,9 @@ export type ApprovalStatus = "pending" | "approved" | "blocked";
 // ---------- Messages to the background worker ----------
 
 export type BackgroundRequest =
-  | { type: "simplify"; page: PageSnapshot }
+  | { type: "simplify"; page: PageSnapshot; language?: SpeechLanguage }
   | { type: "ask"; question: string; page: PageSnapshot; language?: SpeechLanguage; history?: AskHistoryItem[] }
-  | { type: "explain"; text: string; pageTitle: string }
+  | { type: "explain"; text: string; pageTitle: string; language?: SpeechLanguage }
   | { type: "trust"; request: TrustRequest }
   | { type: "speak"; text: string; language?: SpeechLanguage; voice?: VoiceChoice }
   | { type: "health" }
