@@ -230,6 +230,11 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
       await chrome.tabs.goBack(tabId);
     },
     askFamily: () => {
+      const help = app.querySelector<HTMLButtonElement>(".family-help-button");
+      if (help) {
+        help.click();
+        return;
+      }
       if (family instanceof HTMLDetailsElement) family.open = true;
       family.querySelector<HTMLElement>("summary")?.focus();
     },
