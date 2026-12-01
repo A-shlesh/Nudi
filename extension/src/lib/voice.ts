@@ -69,8 +69,8 @@ document.addEventListener(
   true, // "capture": runs before the button's own action, which may start a new sentence
 );
 
-// Prefer a clear voice within the local or online voices available. Keeping
-// local voices first also works when the device has lost internet access.
+// Clearest voices first. Chrome's "Google" voices sound the most natural but
+// need internet, so offline we only use voices installed on the computer.
 const PREFERRED_VOICES = [
   "Google UK English Female",
   "Google US English",
@@ -84,7 +84,7 @@ const PREFERRED_VOICES = [
 function pickVoice(language: SpeechLanguage): SpeechSynthesisVoice | null {
   const matching = speechSynthesis.getVoices().filter((voice) => voice.lang.toLowerCase().split("-")[0] === language);
   const local = matching.filter((voice) => voice.localService);
-  const voices = local.length ? local : matching;
+  const voices = navigator.onLine === false && local.length ? local : matching;
   for (const name of language === "en" ? PREFERRED_VOICES : []) {
     const voice = voices.find((v) => v.name.startsWith(name));
     if (voice) return voice;
