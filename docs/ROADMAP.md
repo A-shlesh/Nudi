@@ -168,8 +168,15 @@ We do **not** write code before the hackathon. The prototype on `main` (tag `v1.
   - Never anything with money, and never typing into private fields (passwords, OTPs, card or bank details). Those stay her own taps, and the payment check still runs.
   - The family is told what was done.
   - Agents do things *for* a person; this helps her do it herself, one step at a time.
+- **Ask family anytime.** Ajji can reach her family from Nudi at any moment, not only before a payment.
+  - A big **Ask family** button is always visible in the side panel. She types or says her question, for example "What is this page asking me?".
+  - The question reaches the family dashboard on Sushant's phone. His reply shows in the side panel and is read aloud.
+  - A **Call** option rings Sushant's phone when typing is too hard.
+  - She chooses what to share. Nudi adds only the website name and the plain-words summary of the page, never what she typed, and nothing is sent unless she taps Send.
+  - If nobody answers in a few minutes, Nudi tells her it's fine to wait, and to stop if the page is about money.
 - **A better family dashboard.** Make it easier for Sushant to understand at a glance and act quickly:
-  - one clear "needs you now" area for approvals, with the amount, the website and Nudi's reasons in plain words
+  - one clear "needs you now" area for approvals and Ajji's questions, with the amount, the website and Nudi's reasons in plain words
+  - replying to Ajji's questions from the dashboard, with quick answers such as "Wait, I'll call you" or "Don't pay, close this page"
   - phone notifications for approval requests, instead of keeping the page open
   - a simple history: what Nudi stopped, what was approved, and money saved
   - more than one family member, so someone else can answer when Sushant is busy
