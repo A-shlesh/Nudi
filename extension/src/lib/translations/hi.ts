@@ -118,7 +118,7 @@ export const hi = {
   "history.warnAgain": "फिर चेतावनी दें",
   "history.trustedAt": "सुरक्षित बताया: {person}, {date}",
   "history.clear": "यह सूची मिटाएँ",
-  "history.private": "यह सूची इसी कंप्यूटर पर रहती है। इसे किसी को नहीं भेजा जाता।",
+  "history.private": "परिवार के साथ साझा करना चालू हो, तो आपका परिवार भी यह सूची देख सकता है।",
   "family.sharedTitle": "मेरा परिवार क्या देख सकता है?",
   "family.sharedTask": "जब आप नुडी के साथ कोई काम शुरू करते हैं",
   "family.sharedScam": "जब नुडी धोखाधड़ी की चेतावनी देती है",

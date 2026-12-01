@@ -52,7 +52,10 @@ function buildVoiceToggle(): HTMLElement {
 }
 
 /** The Settings button and its box (hidden until the button is tapped). */
-export function buildSettings(app: HTMLElement, onLanguageChange: () => void): { button: HTMLElement; box: HTMLElement } {
+/** extra: more parts to show at the end of Settings (the "What Nudi stopped" list). */
+export function buildSettings(
+  app: HTMLElement, onLanguageChange: () => void, extra?: HTMLElement,
+): { button: HTMLElement; box: HTMLElement } {
   const button = iconButton("btn secondary settings-btn", "sliders", "", t("settings.title"));
   button.setAttribute("aria-expanded", "false");
 
@@ -65,6 +68,7 @@ export function buildSettings(app: HTMLElement, onLanguageChange: () => void): {
   const row = el("div", "settings-row");
   row.append(buildTextSize(app), buildVoiceToggle());
   box.append(el("h2", "settings-title", t("settings.title")), row, buildLanguagePicker(onLanguageChange));
+  if (extra) box.append(extra);
 
   const show = (open: boolean) => {
     box.hidden = !open;

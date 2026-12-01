@@ -7,6 +7,7 @@ import type { ApprovalReply, ApprovalStatus, BackgroundRequest, FamilyEvent, Fam
 import { getJson, postForJson } from "./api";
 import { redactFamilyText } from "./sanitize";
 import { cachedSafety, DEFAULT_SAFETY, SAFETY_KEY } from "./safetySettings";
+import { getHistory } from "./history";
 
 // Each backend gets its own family.
 const STORAGE_KEY = BACKEND_URL === "http://localhost:8787" ? "nudiFamilyConnect" : `nudiFamilyConnect:${BACKEND_URL}`;
@@ -49,11 +50,30 @@ function withServer(state: FamilyState, server: ServerState): Promise<FamilyStat
   });
 }
 
+// The last "What Nudi stopped" list sent, per family, so the same list is not sent again.
+const HISTORY_SENT_KEY = "nudiHistorySent";
+
+/** Share the "What Nudi stopped" list with the family (sharing must be on). Only domains, amounts and reasons. */
+async function syncHistory(state: FamilyState): Promise<void> {
+  if (!canShare(state)) return;
+  const items = (await getHistory()).map((item) => ({
+    ...item, reasons: item.reasons.map(redactFamilyText),
+  }));
+  const fingerprint = `${state.familyId}:${JSON.stringify(items)}`;
+  const sent = await chrome.storage.local.get(HISTORY_SENT_KEY);
+  if (sent[HISTORY_SENT_KEY] === fingerprint) return;
+  await postForJson("/family/history", { items }, state.elderToken!);
+  await chrome.storage.local.set({ [HISTORY_SENT_KEY]: fingerprint });
+}
+
 /** Ask the backend who is connected or waiting. */
 async function refresh(state: FamilyState): Promise<FamilyState> {
   if (!state.elderToken) return state;
   try {
-    return await withServer(state, await getJson<ServerState>("/family/state", state.elderToken, AbortSignal.timeout(2500)));
+    const fresh = await withServer(state, await getJson<ServerState>("/family/state", state.elderToken, AbortSignal.timeout(2500)));
+    // A family member who joined later also sees the history from before.
+    syncHistory(fresh).catch(() => {});
+    return fresh;
   } catch (error) {
     // 401: this family no longer exists on the backend, so start fresh next time.
     if (String(error).includes("401")) return save({ ...DEFAULT_STATE, elderName: state.elderName });
@@ -154,6 +174,10 @@ export async function handleFamily(request: BackgroundRequest): Promise<unknown>
       await postForJson("/family/sharing", { on: request.on }, state.elderToken ?? "");
       return save({ ...state, sharingOn: request.on });
     }
+
+    case "family:history":
+      await syncHistory(state).catch(() => {});
+      return true;
 
     case "family:event":
       if (!canShare(state)) return { stored: false };

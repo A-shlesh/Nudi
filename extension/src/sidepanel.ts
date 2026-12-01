@@ -271,15 +271,14 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
   askFold.body.append(askBox.element);
   body.append(askFold.fold);
 
-  // 4. What Nudi stopped (folded; kept on this computer only)
-  body.append(buildHistorySection(() => analyze({ quiet: true })));
-
-  // 5. Family (folded; it opens by itself when someone asks to connect)
+  // 4. Family (folded; it opens by itself when someone asks to connect)
   body.append(buildFamilySection(onFamilyChange));
 
   const controls = buildControls({
     app,
     readText: () => spokenText(result, trust),
+    // "What Nudi stopped" lives in Settings: it is mainly for the family (they see it on their dashboard).
+    settingsExtra: buildHistorySection(() => analyze({ quiet: true })),
     onLanguageChange: async () => {
       render(read, basicMode ? basicModeAnswer(read.page) : result, trust, basicMode);
       reopenLanguagePicker();

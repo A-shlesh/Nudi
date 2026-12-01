@@ -1,5 +1,6 @@
-// Two small lists Nudi keeps ON THIS COMPUTER ONLY (chrome.storage.local).
-// Nothing here is sent anywhere.
+// Two small lists Nudi keeps on this computer (chrome.storage.local).
+// When family sharing is on, the History list is also shared with the family
+// dashboard (familyClient.ts, syncHistory), so a family member who joins later sees it too.
 //
 //   History        "What Nudi stopped": each scam website seen, each payment
 //                  stopped, each "pay anyway", with the reasons and a risk level,
@@ -8,6 +9,12 @@
 //                  person themself on a "Be careful" website). Nudi stops warning there.
 
 import type { TrustResult } from "../types";
+import { askBackground } from "./messages";
+
+/** Let the family see the new list (only if sharing is on; the background checks). */
+function shareHistory(): void {
+  askBackground({ type: "family:history" }).catch(() => {});
+}
 
 // ---------- History ----------
 
@@ -48,10 +55,12 @@ export async function addHistory(item: Omit<HistoryItem, "at">): Promise<void> {
   if (item.what === "scam_site" && repeat) return;
   const reasons = item.reasons.slice(0, 4).map((r) => r.slice(0, 200));
   await chrome.storage.local.set({ [HISTORY_KEY]: [{ ...item, reasons, at: Date.now() }, ...items].slice(0, MAX_ITEMS) });
+  shareHistory();
 }
 
 export async function clearHistory(): Promise<void> {
   await chrome.storage.local.remove(HISTORY_KEY);
+  shareHistory();
 }
 
 // ---------- Trusted sites ----------

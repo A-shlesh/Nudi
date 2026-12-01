@@ -508,6 +508,43 @@ def _shared_text(text: str) -> str:
     return result
 
 
+# ---------------------------------------------------------------------------
+# "What Nudi stopped": the list kept in Ajji's browser, shared with the family
+# ---------------------------------------------------------------------------
+
+
+class HistoryItemIn(BaseModel):
+    at: int = Field(ge=0)  # time in milliseconds, as the browser keeps it
+    site: str = Field(min_length=1, max_length=253)
+    what: Literal["scam_site", "stopped", "family_no", "paid_anyway"]
+    risk: Literal["danger", "caution"]
+    amount: str | None = Field(default=None, max_length=40)
+    reasons: list[str] = Field(default_factory=list, max_length=4)
+
+
+class HistoryIn(BaseModel):
+    items: list[HistoryItemIn] = Field(max_length=30)
+
+
+@router.post("/family/history")
+def share_history(body: HistoryIn, family: dict = Depends(elder_family)):
+    """Replace the shared copy with her latest list, so a helper who joins later sees it too."""
+    _require_sharing(family)
+    items = []
+    for item in body.items:
+        try:
+            site = item.site if item.site == "localhost" else _clean_site(item.site)
+        except HTTPException:
+            continue  # not a plain website name: leave it out
+        items.append(item.model_dump() | {
+            "site": site,
+            "amount": _shared_text(item.amount) if item.amount else None,
+            "reasons": [_shared_text(reason)[:200] for reason in item.reasons],
+        })
+    _edit(family["family_id"], lambda fresh: fresh.update(history=items))
+    return {"stored": len(items)}
+
+
 def _require_sharing(family: dict) -> None:
     if not _sharing(family):
         raise HTTPException(409, "Family sharing is not on.")
@@ -789,6 +826,7 @@ def feed(family_id: str, me: Helper = Depends(helper_family)):
             for icon, text in [describe(e, elder, me.name)]
         ],
         "summary": weekly_summary(events),
+        "stopped": family.get("history", []) if family["sharing_on"] else [],
     }
 
 
