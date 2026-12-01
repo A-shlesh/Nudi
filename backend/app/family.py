@@ -570,6 +570,8 @@ def reply_to_question(question_id: str, body: ReplyIn, me: Helper = Depends(help
     if not reply.replace("[hidden]", "").strip():
         raise HTTPException(422, "Enter a reply without private details.")
     item.update(reply=reply, replied_at=_now(), replied_by=me.name)
+    if body.quick:
+        item["quick"] = body.quick  # Nudi offers to close the page after "No, don't do it".
     if not db.reply_to_question(family_id, item):
         raise HTTPException(409, "This question already has a reply.")
     _touch(me)

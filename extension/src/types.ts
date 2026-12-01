@@ -147,6 +147,7 @@ export interface FamilyQuestion {
   reply: string | null;
   replied_at?: number;
   replied_by?: string;
+  quick?: "wait_call" | "yes_fine" | "no_dont"; // set when family tapped a one-tap reply
 }
 
 export interface FamilyInbox {

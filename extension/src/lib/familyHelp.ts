@@ -121,11 +121,24 @@ export function buildFamilyHelp(openSettings: () => void) {
     });
   }
 
+  /** Family said "No, don't do it" about the website she is on now: offer to close it. */
+  function closeOffer(question: FamilyQuestion): HTMLElement | null {
+    if (question.quick !== "no_dont" || !question.site || question.site !== page.site) return null;
+    const box = el("div", "open-offer");
+    const yes = el("button", "btn primary", t("familyHelp.closeYes"));
+    yes.onclick = async () => {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (tab?.id !== undefined) await chrome.tabs.remove(tab.id).catch(() => {});
+    };
+    box.append(el("p", "open-offer-question", t("familyHelp.closeOffer")), yes);
+    return box;
+  }
+
   function renderInbox() {
     const now = Date.now();
     const recent = [...questions].sort((a, b) => (b.replied_at ?? b.at) - (a.replied_at ?? a.at)).slice(0, 5);
     const late = (question: FamilyQuestion) => !question.reply && now - question.at * 1000 >= WAIT_MS;
-    const key = JSON.stringify([t("familyHelp.recent"), recent, recent.map(late)]);
+    const key = JSON.stringify([t("familyHelp.recent"), recent, recent.map(late), page.site]);
     if (key === lastDraw) return;
     lastDraw = key;
     inbox.replaceChildren();
@@ -146,6 +159,8 @@ export function buildFamilyHelp(openSettings: () => void) {
         hear.onclick = () => readReply(question);
         const who = question.replied_by ? t("familyHelp.replyFrom", { person: question.replied_by }) : t("familyHelp.familyReply");
         card.append(el("strong", "", who), reply, hear);
+        const offer = closeOffer(question);
+        if (offer) card.append(offer);
       }
       inbox.append(card);
     }
@@ -296,7 +311,10 @@ export function buildFamilyHelp(openSettings: () => void) {
     entrance,
     dialog,
     render,
-    setPage: (value: FamilyPage) => { page = value; },
+    setPage: (value: FamilyPage) => {
+      page = value;
+      render(); // the "close this page" offer depends on which website is open
+    },
     setState: (value: FamilyState) => {
       const changed = state?.familyId !== value.familyId || state?.status !== value.status;
       if (state?.familyId && state.familyId !== value.familyId) {
