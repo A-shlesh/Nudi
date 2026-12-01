@@ -8,6 +8,8 @@ import { buildSpeechSettings } from "./speechSettings";
 import { el, iconButton, iconSpan } from "./ui";
 import { speakAlways, stopSpeaking, watchSpeaking } from "./voice";
 
+const LISTEN_LOCALES = { en: "en-IN", kn: "kn-IN", hi: "hi-IN" };
+
 export interface ControlsOptions {
   app: HTMLElement; // the panel's root box, where the text size is applied
   readText: () => string; // what "Read aloud" should say
@@ -51,7 +53,6 @@ export function buildControls(options: ControlsOptions): HTMLElement {
     talk.classList.add("listening");
     setLabel(talk, iconSpan("mic"), t("settings.listening"));
     listenOnce(
-      language,
       (said) => {
         if (talk.isConnected && getSettings().language === language) options.onHeard(said);
       },
@@ -65,6 +66,7 @@ export function buildControls(options: ControlsOptions): HTMLElement {
         speakAlways(t("settings.microphone", {}, language), language);
         chrome.tabs.create({ url: chrome.runtime.getURL("mic-permission.html") });
       },
+      LISTEN_LOCALES[language],
     );
   };
 

@@ -1,8 +1,5 @@
 // Runs one browser speech-recognition session in the selected language.
 
-import type { SpeechLanguage } from "../types";
-
-const LOCALES = { en: "en-IN", kn: "kn-IN", hi: "hi-IN" };
 
 interface Recognition {
   lang: string;
@@ -32,10 +29,10 @@ let active: Recognition | null = null;
  * listening stops (after speech, silence, an error, or stopListening()).
  */
 export function listenOnce(
-  language: SpeechLanguage,
   onText: (text: string) => void,
   onDone: () => void,
-  onBlocked: () => void = () => {}, // the microphone was not allowed
+  onBlocked: () => void = () => {},
+  language = "en-IN",
 ): void {
   const RecognitionClass = getRecognitionClass();
   if (!RecognitionClass) {
@@ -44,7 +41,7 @@ export function listenOnce(
   }
   stopListening();
   const recognition = new RecognitionClass();
-  recognition.lang = LOCALES[language];
+  recognition.lang = language;
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
   recognition.onresult = (event) => {
