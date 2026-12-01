@@ -275,7 +275,8 @@ def join(body: JoinRequest):
         family = _edit(family_id, change)
     except HTTPException as error:
         raise expired if error.status_code == 404 else error
-    return {"family_id": family_id, "helper_token": tokens[0], "elder_name": family["elder_name"]}
+    # change() runs again if DynamoDB saw a conflict: only the last token was saved.
+    return {"family_id": family_id, "helper_token": tokens[-1], "elder_name": family["elder_name"]}
 
 
 @router.get("/family/state")

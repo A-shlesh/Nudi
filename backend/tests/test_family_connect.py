@@ -236,6 +236,22 @@ def test_one_invite_used_twice_at_once_lets_only_one_in(client):
     assert len(helpers(client, elder)) == 1
 
 
+def test_join_after_a_retried_save_gives_the_saved_token(client, monkeypatch):
+    # DynamoDB runs change() again after a conflict; the token returned must be the one saved.
+    _, elder = start(client)
+    secret = invite(client, elder)
+    db = family.storage()
+    save = db.update_family
+
+    def retry_once(family_id, change):
+        change(db.get_family(family_id))  # a first try that loses the conflict and is thrown away
+        return save(family_id, change)
+
+    monkeypatch.setattr(db, "update_family", retry_once)
+    token = client.post("/family/join", json={"invite": secret, "name": "Priya"}).json()["helper_token"]
+    assert client.get("/family/me", headers=bearer(token)).status_code == 200
+
+
 def test_demo_family_is_not_made_on_lambda(monkeypatch):
     import importlib
 
