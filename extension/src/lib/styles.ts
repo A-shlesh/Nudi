@@ -69,20 +69,6 @@ export const STYLES = `
 
   .body { flex: 1; overflow-y: auto; padding: 20px 20px 28px; overflow-wrap: anywhere; }
   .body h2 { font-size: calc(21px * var(--scale)); font-weight: 700; margin: 30px 0 12px; line-height: 1.25; }
-  .confused { margin-bottom: 16px; }
-  .confused-trigger { width: 100%; }
-  .confused-dialog {
-    width: min(390px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
-    padding: 18px; border: 2px solid var(--brand); border-radius: 12px; color: var(--ink);
-    background: var(--paper); overflow-wrap: anywhere; animation: fade-up 0.2s ease both;
-  }
-  .confused-dialog::backdrop { background: rgb(26 26 26 / 48%); }
-  .body .confused-dialog h2 { margin: 0 48px 12px 0; }
-  .confused-recap p { margin: 0 0 12px; }
-  .confused-actions { display: grid; gap: 12px; }
-  .confused-actions button { min-width: 0; }
-  .confused-dialog > .muted { margin: 10px 0 0; }
-  .confused-dialog > .muted:empty { display: none; }
   .summary { margin: 18px 0 0; }
   .muted { color: var(--ink-2); }
 
@@ -213,6 +199,8 @@ export const STYLES = `
     margin-top: 14px; padding: 14px 16px; border-radius: 10px; background: var(--paper);
     border: 1px solid var(--line); border-left: 6px solid var(--brand); animation: fade-up 0.25s ease both;
   }
+  .open-offer { margin-top: 12px; }
+  .open-offer-question { margin: 0 0 8px; font-weight: 700; }
   .answer-who { font-size: 14px; font-weight: 700; color: var(--brand); text-transform: none; margin-bottom: 2px; }
 
   /* ================= Bottom controls ================= */

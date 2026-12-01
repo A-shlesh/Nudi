@@ -1,18 +1,6 @@
 // English side-panel copy and the message keys shared by all three languages.
 
 export const en = {
-  "confused.title": "I’m confused",
-  "confused.goal": "You wanted to: {goal}",
-  "confused.noGoal": "You haven’t told me what you want to do here yet.",
-  "confused.page": "You’re on: {page}",
-  "confused.noPage": "This page has no title.",
-  "confused.next": "Next, look for “{label}” on this page.",
-  "confused.askNext": "Next, open Ask a question and tell me what you want to find.",
-  "confused.stop": "Stop here for now. Ask someone you trust to check this page with you.",
-  "confused.hear": "Hear it again",
-  "confused.back": "Go back",
-  "confused.family": "Ask family",
-  "confused.noBack": "There’s no previous page to go back to.",
   "common.cancel": "Cancel",
   "common.close": "Close",
   "common.family": "Family",
@@ -107,6 +95,9 @@ export const en = {
   "ask.forgot": "Done. I forgot your questions on this website.",
   "ask.unavailable": "Sorry, I cannot answer right now. Is the Nudi helper server running?",
   "ask.tip": 'Tip: select confusing words on the page, right-click, and choose "Explain this with Nudi".',
+  "ask.openOffer": "Shall I open “{label}” for you?",
+  "ask.openYes": "Yes, open it",
+  "ask.openNo": "No, thanks",
   "ask.showSource": "Show source",
   "ask.hideSource": "Hide source",
   "explain.title": "Nudi explains",
