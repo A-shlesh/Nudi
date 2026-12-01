@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from classify import PREFIXES, classify, guess_code_prefix  # noqa: E402
+from classify import PREFIXES, SUPPORTING, classify, guess_code_prefix  # noqa: E402
 from describe import describe  # noqa: E402
 from shared import ai  # noqa: E402
 from shared.safe_files import is_safe  # noqa: E402
@@ -51,9 +50,19 @@ def offline_description(changes) -> str:
         return f"{verb} {paths[0] if len(paths[0]) <= 40 else PurePosixPath(paths[0]).name}"
     if len(paths) == 2:
         return f"{verb} {PurePosixPath(paths[0]).name} and {PurePosixPath(paths[1]).name}"
-    folder = os.path.commonpath([str(PurePosixPath(path).parent) for path in paths])
-    where = f" in {folder}" if folder not in ("", ".") else ""
+    folder = common_folder(paths)
+    where = f" in {folder}" if folder else ""
     return f"{verb} {len(paths)} files{where}"
+
+
+def common_folder(paths: list[str]) -> str:
+    """The folder all paths share, always written with "/", or "" if none."""
+    shared = []
+    for parts in zip(*(PurePosixPath(path).parent.parts for path in paths)):
+        if len(set(parts)) != 1:
+            break
+        shared.append(parts[0])
+    return "/".join(shared)
 
 
 def ai_prompt(changes, diff: str, prefix: str | None) -> str:
@@ -83,7 +92,8 @@ def ask_model(changes, diff: str, prefix: str | None) -> tuple[str | None, str |
 def choose_prefix(result, changes, diff: str, model_prefix: str | None) -> tuple[str, str]:
     if result.prefix:
         return result.prefix, "the file rules"
-    if model_prefix:
+    # Docs and tests only lead when they are all that changed, so the model may not pick them for code.
+    if model_prefix and model_prefix not in SUPPORTING:
         return model_prefix, "the AI model, from the diff"
     unclear = [change for change in changes if change.path in result.main_files]
     return guess_code_prefix(unclear, diff), "a best guess; no rule covers this code"

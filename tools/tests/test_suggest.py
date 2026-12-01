@@ -8,7 +8,7 @@ import pytest
 
 import suggest
 from shared.safe_files import is_safe, redact
-from staged import Change
+from staged import Change, safe_diff, staged_changes
 
 
 def git(repo, *args):
@@ -93,6 +93,26 @@ def test_private_and_binary_files_are_never_sent():
 def test_redacts_key_like_text():
     text = redact('GEMINI_API_KEY = "AIzaSyA1234567890abcdefghijklmnopqrstu"\nkey AKIAABCDEFGHIJKLMNOP')
     assert "AIza" not in text and "AKIA" not in text
+
+
+def test_redacts_quoted_keys_and_whole_private_keys():
+    text = redact('{"api_key": "abcd1234efgh5678"}\n-----BEGIN RSA PRIVATE KEY-----\nMIIEsecretbody\n-----END RSA PRIVATE KEY-----')
+    assert "abcd1234" not in text and "MIIEsecretbody" not in text
+
+
+def test_env_files_with_a_name_are_private():
+    assert not is_safe("config/prod.env")
+
+
+def test_file_renamed_from_a_private_one_is_never_sent(repo):
+    (repo / ".env").write_text("TOKEN=abcdefgh12345678\n")
+    git(repo, "add", ".env")
+    git(repo, "commit", "-q", "-m", "env")
+    git(repo, "mv", ".env", "notes.txt")
+    changes = staged_changes()
+    assert changes[0].old_path == ".env"
+    assert safe_diff(changes) == ""
+
 
 
 def test_offline_description_names_the_shared_folder():
