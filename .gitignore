@@ -12,6 +12,8 @@ venv/
 # Node / build output
 node_modules/
 extension/dist/
+# Saved backend address for extension builds (see README, Deploy to AWS)
+extension/backend-url.txt
 
 # OS / editor
 .DS_Store
