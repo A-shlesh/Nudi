@@ -2,10 +2,13 @@
 
 import { language, locale, setLanguage, t } from "./i18n.js";
 
+import { dashboardSafety } from "./safety.js";
+
 const POLL_MS = 3000;
 const SESSION_KEY = "nudiFamilyDashboard";
 const LANGUAGE_KEY = "nudiFamilyDashboardLanguage";
 const $ = (id) => document.getElementById(id);
+const safety = dashboardSafety($("safety-settings"), api);
 
 function element(tag, className = "", text = "") {
   const node = document.createElement(tag);
@@ -52,6 +55,7 @@ function show(screen, moveFocus = false) {
 function disconnect(message) {
   session = null;
   feed = null;
+  void safety.refresh(null);
   lastFeed = "";
   lastPhone = "";
   digestKey = "";
@@ -66,10 +70,10 @@ function disconnect(message) {
   show("start-screen", true);
 }
 
-async function api(path, body, current = session) {
+async function api(path, body, current = session, method = body === undefined ? "GET" : "POST") {
   const headers = { "Content-Type": "application/json" };
   if (current?.token) headers.Authorization = "Bearer " + current.token;
-  const options = body === undefined ? { headers } : { headers, method: "POST", body: JSON.stringify(body) };
+  const options = { headers, method, body: body === undefined ? undefined : JSON.stringify(body) };
   const result = await fetch(path, options);
   if (result.status === 401 && current && current === session) disconnect("disconnected");
   return result;
@@ -314,6 +318,7 @@ async function refresh() {
       $("action-feedback").textContent = "";
     }
     show("feed-screen");
+    void safety.refresh(current);
   } catch {
     if (current !== session) return;
     const status = activeScreen === "feed-screen" ? $("action-feedback") : $("wait-title");
@@ -381,6 +386,7 @@ $("language").value = load(LANGUAGE_KEY) || "en";
 setLanguage($("language").value);
 $("language").onchange = (event) => {
   setLanguage(event.target.value);
+  safety.draw();
   save(LANGUAGE_KEY, language);
   if (feed) drawFeed();
   else if (session) void refresh();

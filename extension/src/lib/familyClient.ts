@@ -3,8 +3,9 @@
 // Form values, credentials and full page URLs are kept out of these messages.
 
 import { BACKEND_URL } from "../config";
-import type { ApprovalReply, ApprovalStatus, BackgroundRequest, FamilyEvent, FamilyHelper, FamilyInbox, FamilyInvite, FamilyQuestion, FamilyState } from "../types";
+import type { ApprovalReply, ApprovalStatus, BackgroundRequest, FamilyEvent, FamilyHelper, FamilyInbox, FamilyInvite, FamilyQuestion, FamilySafety, FamilyState, SafetyChoice } from "../types";
 import { getJson, postForJson } from "./api";
+import { SAFETY_KEY, EMPTY_SAFETY, cachedSafety } from "./safetyState";
 import { redactFamilyText } from "./sanitize";
 
 // Each backend gets its own family.
@@ -79,10 +80,52 @@ async function elderCall(state: FamilyState, method: string, path: string, body?
   return withServer(state, (await response.json()) as ServerState);
 }
 
+let safetyQueue: Promise<unknown> = Promise.resolve();
+let pendingSafetyRead: Promise<FamilySafety> | undefined;
+
+function syncSafety(choice?: SafetyChoice, accept?: boolean): Promise<FamilySafety> {
+  if (!choice && pendingSafetyRead) return pendingSafetyRead;
+  const task = safetyQueue.then(async () => {
+    const { elderToken } = await load();
+    let result = EMPTY_SAFETY;
+    if (elderToken) {
+      try {
+        const operation = choice ? (accept ? "/accept" : "/decline") : "";
+        const response = await fetch(`${BACKEND_URL}/family/safety${operation}`, {
+          method: choice ? "POST" : "GET",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${elderToken}` },
+          body: choice ? JSON.stringify(choice) : undefined,
+          signal: AbortSignal.timeout(4000),
+        });
+        if (!response.ok) throw new Error("Safety settings unavailable");
+        result = await response.json() as FamilySafety;
+      } catch (error) {
+        if (choice) throw error;
+        return cachedSafety();
+      }
+    }
+    await chrome.storage.local.set({ [SAFETY_KEY]: result });
+    return result;
+  });
+  safetyQueue = task.catch(() => {});
+  if (!choice) {
+        const read = task.finally(() => { if (pendingSafetyRead === read) pendingSafetyRead = undefined; });
+    pendingSafetyRead = read;
+    return read;
+  }
+  pendingSafetyRead = undefined;
+  return task;
+}
+
 export async function handleFamily(request: BackgroundRequest): Promise<unknown> {
   let state = await load();
 
   switch (request.type) {
+    case "family:safety":
+      return syncSafety();
+
+    case "family:safety-choice":
+      return syncSafety(request.choice, request.accept);
     case "family:state":
       return refresh(state);
 

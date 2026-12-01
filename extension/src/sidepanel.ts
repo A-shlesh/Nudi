@@ -31,6 +31,7 @@ import { buildFix, buildFold, buildHeader, buildVerdict, buildVoiceQuestion } fr
 import { focusPanelControls, preparePanelBoxes } from "./lib/panelBoxes";
 import { buildChoices, MAX_VISIBLE_CHOICES } from "./lib/panelChoices";
 import { redactFamilyText } from "./lib/sanitize";
+import { buildSafetySuggestions } from "./lib/safetySuggestions";
 import { getSettings, loadSettings, saveSettings } from "./lib/settings";
 import { buildSiteCheck } from "./lib/siteCheck";
 import { STYLES } from "./lib/styles";
@@ -252,7 +253,7 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
   body.append(buildHistorySection(() => analyze({ quiet: true })));
 
   // 5. Family (folded; it opens by itself when someone asks to connect)
-  body.append(buildFamilySection(onFamilyChange));
+  body.append(buildSafetySuggestions(), buildFamilySection(onFamilyChange));
 
   const controls = buildControls({
     app,

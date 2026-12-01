@@ -117,3 +117,8 @@ textarea { display: block; min-height: 5.25rem; resize: vertical; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .btn:active { transform: none; }
 }
+
+.safety-fields { min-inline-size: 0; border: 0; padding: 0; margin: 0; }
+.safety-blocks:empty { display: none; }
+.safety-blocks li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+#safety-limit-active:empty { display: none; }

@@ -88,6 +88,26 @@
         </details>
       </section>
 
+      <details id="safety-settings" class="settings">
+        <summary data-text="safetySettings"></summary>
+        <fieldset class="stack safety-fields">
+          <form id="safety-block-form" class="stack">
+            <label for="safety-domain" data-text="safetyDomain"></label>
+            <input id="safety-domain" maxlength="253" placeholder="example.com" autocapitalize="off" required />
+            <button class="btn secondary" type="submit" data-text="safetyAdd"></button>
+          </form>
+          <ul id="safety-blocks" class="events safety-blocks"></ul>
+          <form id="safety-limit-form" class="stack">
+            <label for="safety-amount" data-text="safetyLimit"></label>
+            <input id="safety-amount" type="number" inputmode="numeric" min="100" max="1000000" step="1" required />
+            <button class="btn secondary" type="submit" data-text="safetySet"></button>
+          </form>
+          <p id="safety-limit-current"></p>
+          <p id="safety-limit-active" class="muted"></p>
+          <button id="safety-remove-limit" class="btn secondary" type="button" data-text="safetyRemoveLimit" hidden></button>
+        </fieldset>
+        <p id="safety-feedback" class="feedback" role="status"></p>
+      </details>
       <details class="settings">
         <summary data-text="callSettings"></summary>
         <form id="phone-form" class="stack">

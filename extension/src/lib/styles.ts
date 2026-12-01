@@ -465,6 +465,11 @@ export const STYLES = `
   .history-fine { margin: 8px 0 0; font-weight: 700; color: var(--safe); }
   .history-heading { margin: 18px 0 8px; font-size: calc(18px * var(--scale)); }
 
+  .safety-cover .btn { margin-top: 16px; }
+  .safety-suggestions[hidden] { display: none; }
+  .safety-suggestions .safety-suggestion { display: block; }
+  .safety-suggestion .muted:empty { display: none; }
+
   @keyframes fade-up { from { opacity: 0; transform: translateY(6px); } }
 
   @media (prefers-reduced-motion: reduce) {

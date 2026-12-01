@@ -154,6 +154,14 @@ export interface FamilyInbox {
   calls: { name: string; number: string }[]; // the person who answered last comes first
 }
 
+export interface FamilySafety {
+  blocked_sites: { site: string; status: "active" | "suggested"; revision: string }[];
+  spending_limit: { amount: number; status: "active" | "suggested"; revision: string } | null;
+  active_limit: number | null;
+}
+
+export type SafetyChoice = { kind: "block"; site: string; revision: string } | { kind: "limit"; revision: string };
+
 export type ApprovalStatus = "pending" | "approved" | "blocked";
 export interface ApprovalReply {
   status: ApprovalStatus;
@@ -173,6 +181,8 @@ export type BackgroundRequest =
   | { type: "health" }
   | { type: "voice:claim"; id: string }
   | { type: "family:state" }
+  | { type: "family:safety" }
+  | { type: "family:safety-choice"; choice: SafetyChoice; accept: boolean }
   | { type: "family:invite"; elderName: string }
   | { type: "family:answer"; helperId: string; allow: boolean }
   | { type: "family:remove"; helperId: string }

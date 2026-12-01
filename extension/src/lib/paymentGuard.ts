@@ -15,9 +15,11 @@
 // seconds. Phone scammers say "just click through the warning"; the pause
 // gives the person time to think, and the family is told afterwards.
 
-import type { ApprovalReply, Decision, FamilyState, TrustResult } from "../types";
+import type { ApprovalReply, Decision, FamilySafety, FamilyState, TrustResult } from "../types";
 import { addHistory, type HistoryItem } from "./history";
 import { t } from "./i18n";
+import { blockedSite } from "./safetyNet";
+import { cachedSafety, SAFETY_KEY } from "./safetyState";
 import { askBackground } from "./messages";
 import { visibleLabel } from "./pageReader";
 import { createOverlayHost, el, iconButton, iconSpan } from "./ui";
@@ -88,10 +90,19 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
   if (dialogOpen) return false;
   dialogOpen = true;
 
-  const family = await askBackground<FamilyState>({ type: "family:state" }).catch(() => null);
+  const [family, safety] = await Promise.all([
+    askBackground<FamilyState>({ type: "family:state" }).catch(() => null),
+    askBackground<FamilySafety>({ type: "family:safety" }).catch(() => cachedSafety()),
+  ]);
   const familyReady = family?.status === "paired" && family.sharingOn;
   let familyName = family?.familyName ?? t("family.yours"); // becomes the person who answered
+  if (blockedSite(safety)) {
+    dialogOpen = false;
+    return false;
+  }
   const amount = findAmount(actionLabel);
+  const rupees = amountToNumber(amount);
+  const overLimit = safety.active_limit !== null && rupees !== null && rupees > safety.active_limit;
   const site = pageTrust?.domain ?? location.hostname;
 
   const { host, app } = createOverlayHost("nudi-confirm");
@@ -110,13 +121,17 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     let polling: number | undefined;
     const timers: number[] = []; // countdown and hold timers, stopped when the dialog closes
-    const mode = paymentMode();
+    const pageMode = paymentMode();
+    const mode = overLimit && pageMode === "watch" ? "ask_family" : pageMode;
     const reasons = riskReasons();
+    if (overLimit) reasons.unshift(t("safety.familyLimitReached", { amount: safety.active_limit! }));
     const risk: HistoryItem["risk"] = mode === "block" ? "danger" : "caution";
     let familySaidNo = false;
 
     /** how: "normal" (Yes or No), or "anyway" (paid after the slow override). */
     const finish = (paid: boolean, how: "normal" | "anyway" = "normal") => {
+      if (!dialog.isConnected) return;
+      chrome.storage.local.onChanged.removeListener(onSafetyChange);
       dialogOpen = false;
       window.clearInterval(polling);
       timers.forEach((t) => window.clearInterval(t));
@@ -130,6 +145,15 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       if (what) addHistory({ site, what, risk, amount, reasons }).catch(() => {});
       resolve(paid);
     };
+
+    function onSafetyChange(changes: Record<string, chrome.storage.StorageChange>): void {
+      const next = changes[SAFETY_KEY]?.newValue as FamilySafety | undefined;
+      if (!next) return;
+      const lowered = next.active_limit !== null &&
+        (safety.active_limit === null || next.active_limit < safety.active_limit);
+      if (blockedSite(next) || (lowered && rupees !== null && rupees > next.active_limit!)) finish(false);
+    }
+    chrome.storage.local.onChanged.addListener(onSafetyChange);
 
     // Escape means "No". stopPropagation so Escape does not ALSO close other Nudi parts.
     const onKey = (event: KeyboardEvent) => {
@@ -219,7 +243,7 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       const what = t(pageTrust?.level === "danger" ? "pay.scamSite" : "pay.scamPage");
       const lead = t(familyReady ? "pay.blockedFamily" : "pay.blocked", { what, person: familyName });
       if (familyReady) buttons.append(askFamilyButton(false));
-      buttons.append(payAnywayLink());
+      if (!overLimit) buttons.append(payAnywayLink());
 
       dialog.className = "dialog blocked";
       dialog.replaceChildren(title, el("p", "", lead), amountBox(), reasonList(), buttons, privacyLine());
@@ -236,8 +260,8 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
       const buttons = el("div", "dialog-buttons");
       buttons.append(no);
       if (familyReady) buttons.append(askFamilyButton(false));
-      buttons.append(payAnywayLink());
-      const lead = t(familyReady ? "pay.worryFamily" : "pay.worry", { person: familyName });
+      if (!overLimit) buttons.append(payAnywayLink());
+      const lead = overLimit ? reasons[0] : t(familyReady ? "pay.worryFamily" : "pay.worry", { person: familyName });
 
       dialog.className = "dialog";
       dialog.replaceChildren(title, el("p", "", lead), amountBox(), reasonList(), buttons, privacyLine());

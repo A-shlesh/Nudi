@@ -12,6 +12,8 @@ import { runAction, showMe } from "./lib/pageActions";
 import { findFixes } from "./lib/fixes";
 import { pageHasLogin, readDemoDomain, readPage } from "./lib/pageReader";
 import { amountToNumber, findAmount, installPageGuard, looksLikePayment, setPageTrust } from "./lib/paymentGuard";
+import { blockedSite, installSafetyCover } from "./lib/safetyNet";
+import { cachedSafety } from "./lib/safetyState";
 import { loadSettings } from "./lib/settings";
 import { dismissSpotlight, isSpotlightOpen } from "./lib/spotlight";
 import type { PageReadResult, PageSnapshot, TabRequest } from "./types";
@@ -21,7 +23,7 @@ const nudiWindow = window as typeof window & { nudiReady?: boolean };
 
 if (!nudiWindow.nudiReady) {
   nudiWindow.nudiReady = true;
-  loadSettings();
+  installSafetyCover(loadSettings());
   chrome.storage.local.onChanged.addListener((changes) => {
     if (changes.nudiSettings) void loadSettings();
   });
@@ -56,7 +58,7 @@ if (!nudiWindow.nudiReady) {
         sendResponse(readPage(request.question, request.previousQuestion));
         break;
       case "nudi:run":
-        runAction(request.action);
+        void cachedSafety().then((state) => { if (!blockedSite(state)) void runAction(request.action); });
         sendResponse(true);
         break;
       case "nudi:show-me":
