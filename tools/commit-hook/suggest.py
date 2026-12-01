@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from classify import PREFIXES, classify, guess_code_prefix  # noqa: E402
+from describe import describe  # noqa: E402
 from shared import ai  # noqa: E402
 from shared.safe_files import is_safe  # noqa: E402
 from staged import safe_diff, staged_changes  # noqa: E402
@@ -21,9 +22,9 @@ AI_TIMEOUT = 12
 SYSTEM = (
     "You write the summary line of a git commit. Reply with JSON only: "
     '{"prefix": "<prefix>", "description": "<summary>"}. '
-    "The summary says what the change does, in plain words, imperative mood, lower case first word, "
-    "no full stop, at most 60 characters. Prefixes: "
-    + "; ".join(f"{name} = {meaning}" for name, meaning in PREFIXES.items())
+    "The summary says what the change does for the project, in plain words, imperative mood, lower case "
+    "first word, no full stop, at most 60 characters, like 'add google login' or 'resolve API timeout issue'. "
+    "Prefixes: " + "; ".join(f"{name} = {meaning}" for name, meaning in PREFIXES.items())
 )
 
 
@@ -62,9 +63,9 @@ def ai_prompt(changes, diff: str, prefix: str | None) -> str:
 
 
 def clean_description(value) -> str | None:
-    if not isinstance(value, str):
+    if not isinstance(value, str) or not value.strip():
         return None
-    text = value.strip().splitlines()[0].strip().rstrip(".") if value.strip() else ""
+    text = value.strip().splitlines()[0].strip().rstrip(".")
     lowered = text.lower()
     if not text or "co-author" in lowered or "generated" in lowered:
         return None
@@ -72,26 +73,43 @@ def clean_description(value) -> str | None:
 
 
 def ask_model(changes, diff: str, prefix: str | None) -> tuple[str | None, str | None]:
-    reply = ai.ask_json(SYSTEM, ai_prompt(changes, diff, prefix), max_tokens=120, timeout=AI_TIMEOUT)
+    reply = ai.ask_json(SYSTEM, ai_prompt(changes, diff, prefix), max_tokens=200, timeout=AI_TIMEOUT)
     if not reply:
         return None, None
     suggested = reply.get("prefix") if reply.get("prefix") in PREFIXES else None
     return suggested, clean_description(reply.get("description"))
 
 
+def choose_prefix(result, changes, diff: str, model_prefix: str | None) -> tuple[str, str]:
+    if result.prefix:
+        return result.prefix, "the file rules"
+    if model_prefix:
+        return model_prefix, "the AI model, from the diff"
+    unclear = [change for change in changes if change.path in result.main_files]
+    return guess_code_prefix(unclear, diff), "a best guess; no rule covers this code"
+
+
 def build_message(changes, diff: str) -> str:
     result = classify(changes)
     model_prefix, description = ask_model(changes, diff, result.prefix) if ai.is_configured() else (None, None)
-    unclear = [change for change in changes if change.path in result.unclear]
-    prefix = result.prefix or model_prefix or guess_code_prefix(unclear, diff)
-    description = description or offline_description(changes)
+    prefix, reason = choose_prefix(result, changes, diff, model_prefix)
+    description = description or describe(prefix, result.main_files, diff) or offline_description(changes)
     subject = f"{prefix}: {description}"[:SUBJECT_LIMIT]
-    return subject + body(result.others, prefix)
+    return subject + body(result.others, prefix) + note(prefix, reason)
 
 
 def body(others: dict[str, list[str]], main: str) -> str:
     lines = [f"- {prefix}: {short_list(paths)}" for prefix, paths in sorted(others.items()) if prefix != main]
     return "\n\nAlso in this commit:\n" + "\n".join(lines) if lines else ""
+
+
+def note(prefix: str, reason: str) -> str:
+    # Lines starting with # are removed by git, so this help never ends up in the commit.
+    alternatives = ", ".join(name for name in PREFIXES if name != prefix)
+    return (
+        f"\n\n# Suggested '{prefix}' using {reason}. Edit anything above, or empty it to cancel."
+        f"\n# Other prefixes: {alternatives}\n"
+    )
 
 
 def run(message_file: str, source: str) -> None:
@@ -103,7 +121,7 @@ def run(message_file: str, source: str) -> None:
     if not changes:
         return
     message = build_message(changes, safe_diff(changes))
-    path.write_text(f"{message}\n{current}", encoding="utf-8")
+    path.write_text(f"{message}{current}", encoding="utf-8")
 
 
 def main(argv: list[str]) -> int:

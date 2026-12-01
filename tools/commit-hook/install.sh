@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
-# Turns on the commit message hook for this clone. Run once from anywhere inside the repository.
+# Turns on the commit message hook. No argument: this repository. With a path: any other repository on this computer.
 set -e
-root="$(git rev-parse --show-toplevel)"
-chmod +x "$root/tools/commit-hook/hooks/prepare-commit-msg"
-git -C "$root" config core.hooksPath tools/commit-hook/hooks
-echo "Commit hook is on. Turn it off with: git config --unset core.hooksPath"
+hooks="$(cd "$(dirname "${BASH_SOURCE[0]}")/hooks" && pwd)"
+target="$(git -C "${1:-.}" rev-parse --show-toplevel)"
+chmod +x "$hooks/prepare-commit-msg"
+if [ "$target" = "$(git -C "$hooks" rev-parse --show-toplevel)" ]; then
+  git -C "$target" config core.hooksPath tools/commit-hook/hooks
+else
+  git -C "$target" config core.hooksPath "$hooks"
+fi
+echo "Commit hook is on for $target. Turn it off there with: git config --unset core.hooksPath"

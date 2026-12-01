@@ -1,4 +1,4 @@
-"""Small AWS Bedrock helper for the repository tools. Returns None whenever no model is set up or the call fails."""
+"""One small AI helper for the repository tools: tries Gemini, then Groq, and returns None when neither answers."""
 
 from __future__ import annotations
 
@@ -7,45 +7,49 @@ import os
 import re
 import sys
 
+from shared import keys, providers
+
 PROMPT_LIMIT = 16000
+DEFAULT_ORDER = "gemini,groq"
+_loaded = False
+
+
+def order() -> list[str]:
+    global _loaded
+    if not _loaded:
+        keys.load()
+        _loaded = True
+    if os.environ.get("TOOLS_AI", "").lower() == "off":
+        return []
+    names = os.environ.get("TOOLS_AI_ORDER", DEFAULT_ORDER).replace(" ", "").split(",")
+    return [name for name in names if name in providers.CALLS and providers.is_ready(name)]
 
 
 def is_configured() -> bool:
-    if os.environ.get("TOOLS_AI", "").lower() == "off":
-        return False
-    if not os.environ.get("BEDROCK_MODEL_ID"):
-        return False
-    keys = ("AWS_BEARER_TOKEN_BEDROCK", "AWS_ACCESS_KEY_ID", "AWS_PROFILE")
-    return any(os.environ.get(key) for key in keys)
+    return bool(order())
+
+
+def describe() -> str:
+    names = order()
+    return f"the AI model ({names[0]})" if names else "rules only (no AI key set up)"
 
 
 def ask(system: str, prompt: str, max_tokens: int = 400, timeout: int = 20) -> str | None:
-    if not is_configured():
-        return None
-    try:
-        import boto3
-        from botocore.config import Config
-    except ImportError:
-        print("AI skipped: boto3 is not installed.", file=sys.stderr)
-        return None
-    try:
-        client = boto3.client(
-            "bedrock-runtime",
-            region_name=os.environ.get("AWS_REGION", "us-east-1"),
-            config=Config(connect_timeout=5, read_timeout=timeout, retries={"max_attempts": 1}),
-        )
-        response = client.converse(
-            modelId=os.environ["BEDROCK_MODEL_ID"],
-            system=[{"text": system}],
-            messages=[{"role": "user", "content": [{"text": prompt[:PROMPT_LIMIT]}]}],
-            inferenceConfig={"maxTokens": max_tokens, "temperature": 0.2},
-        )
-    # Any failure (network, credentials, quota) falls back to the offline rules.
-    except Exception as error:
-        print(f"AI skipped: {type(error).__name__}.", file=sys.stderr)
-        return None
-    blocks = response["output"]["message"]["content"]
-    return next((block["text"] for block in blocks if "text" in block), None)
+    for name in order():
+        try:
+            text = providers.CALLS[name](system, prompt[:PROMPT_LIMIT], max_tokens, timeout)
+        # Any failure (network, key, quota) moves on to the next service, then to the offline rules.
+        except Exception as error:
+            print(f"AI skipped {name}: {reason(error)}.", file=sys.stderr)
+            continue
+        if text.strip():
+            return text
+    return None
+
+
+def reason(error: Exception) -> str:
+    code = getattr(error, "code", None)
+    return f"HTTP {code}" if isinstance(code, int) else type(error).__name__
 
 
 def ask_json(system: str, prompt: str, max_tokens: int = 400, timeout: int = 20) -> dict | None:

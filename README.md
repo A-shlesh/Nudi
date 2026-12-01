@@ -373,13 +373,13 @@ Free for the elder and their family. The plan is to charge the organisations tha
 
 ## Repository tools
 
-**Commit message hook.** Suggests a message like `scribble: update the roadmap` from what you staged, ready to edit in your editor. Rules pick the prefix (`whack`, `unbreak`, `polish`, `brainwave`, `experiment`, `blueprint`, `scribble`, `tune`, `checkpoint`); an optional Bedrock model writes the description, and with no key it still works offline. Install once per clone:
+**Commit message hook.** Suggests a message like `scribble: update the roadmap` from what you staged, ready to edit in your editor. Rules pick the prefix (`whack`, `unbreak`, `polish`, `brainwave`, `experiment`, `blueprint`, `scribble`, `tune`, `checkpoint`) and the description comes from the diff itself (`whack: add google login`). With a Gemini or Groq key (the same ones in `backend/.env`) the AI writes it instead; with no key it still works offline. Install once per clone:
 
 ```bash
 ./tools/commit-hook/install.sh
 ```
 
-On Windows: `.\tools\commit-hook\install.ps1`. Details in [tools/commit-hook](tools/commit-hook/README.md).
+On Windows: `.\tools\commit-hook\install.ps1`. Pass a folder to use it in any other repository. Details in [tools/commit-hook](tools/commit-hook/README.md).
 
 **README generator.** A GitHub Action ([`.github/workflows/readme.yml`](.github/workflows/readme.yml)) that keeps the **Project overview** below up to date. When code in `backend/`, `extension/`, `family-dashboard/`, `tools/` or the [problem statement](docs/PROBLEM.md) changes on main, it detects the project type, stack and features, writes the section between the `readme-gen` markers (the rest of this README is never touched) and opens a pull request. It works with no key; with a Bedrock model set up, the model writes the wording. Any repo can reuse it; see [tools/readme-gen](tools/readme-gen/README.md).
 
