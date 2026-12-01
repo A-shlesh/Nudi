@@ -387,7 +387,7 @@ On Windows: `.\tools\commit-hook\install.ps1`. Pass a folder to use it in any ot
 <!-- readme-gen:start -->
 ## Project overview
 
-**Type:** Web app, Fintech, AI / ML  
+**Type:** Web app, Fintech, AI / ML, Developer tool  
 **Built with:** Python, AWS SDK (boto3), FastAPI, httpx, Mangum, Chrome extension, Node.js, esbuild, TypeScript, AWS SAM, GitHub Actions
 
 <sub>This section is refreshed automatically when the code changes. Edit the rest of the README by hand.</sub>
@@ -416,11 +416,11 @@ On Windows: `.\tools\commit-hook\install.ps1`. Pass a folder to use it in any ot
 | Folder | Files | Mostly |
 |---|---|---|
 | `.github/` | 3 | YAML |
-| `backend/` | 64 | Python |
+| `backend/` | 67 | Python |
 | `demo/` | 3 | HTML |
-| `docs/` | 5 | Markdown |
-| `extension/` | 56 | TypeScript, JavaScript |
-| `family-dashboard/` | 4 | JavaScript, HTML |
+| `docs/` | 7 | Markdown |
+| `extension/` | 60 | TypeScript, JavaScript |
+| `family-dashboard/` | 5 | JavaScript, HTML |
 | `tools/` | 38 | Python, JavaScript |
 
 ### Install
@@ -469,8 +469,26 @@ Older people in India are moving online for electricity bills, banking, governme
 
 ### Metrics
 
-- 314 automated tests in 34 files
+- 332 automated tests in 35 files
 - Checked on every change by: ci.yml, readme.yml, release.yml
+
+### Commands
+
+```bash
+./start.sh
+(cd extension && npm run build)
+(cd extension && npm run watch)
+(cd extension && npm run typecheck)
+(cd extension && npm run package)
+```
+
+### Integrations
+
+- `.github/workflows/ci.yml`
+- `.github/workflows/readme.yml`
+- `.github/workflows/release.yml`
+- `tools/readme-gen/action.yml`
+- `tools/commit-hook/hooks/`
 <!-- readme-gen:end -->
 
 ## Team

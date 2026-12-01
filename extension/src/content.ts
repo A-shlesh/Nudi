@@ -7,12 +7,16 @@
 //   nudi:set-trust  remember the website's trust result and Nudi's decision for the payment guard
 // The payment guard is always on: it stops ANY "Pay" click to ask first.
 
+import { BACKEND_URL } from "./config";
 import { askBackground } from "./lib/messages";
 import { runAction, showMe } from "./lib/pageActions";
 import { findFixes } from "./lib/fixes";
 import { pageHasLogin, readDemoDomain, readPage } from "./lib/pageReader";
 import { amountToNumber, findAmount, installPageGuard, looksLikePayment, setPageTrust } from "./lib/paymentGuard";
 import { loadSettings } from "./lib/settings";
+import { blockedSite, installSafetyNet, safetySite } from "./lib/safetyNet";
+import { createOverlayHost } from "./lib/ui";
+import { showReport } from "./lib/reportSite";
 import { dismissSpotlight, isSpotlightOpen } from "./lib/spotlight";
 import type { PageReadResult, PageSnapshot, TabRequest } from "./types";
 
@@ -25,7 +29,12 @@ if (!nudiWindow.nudiReady) {
   chrome.storage.local.onChanged.addListener((changes) => {
     if (changes.nudiSettings) void loadSettings();
   });
-  installPageGuard();
+  const ownDashboard = location.origin === BACKEND_URL && /^\/dashboard\/?$/.test(location.pathname);
+  // A domain shown in a dashboard button can contain words such as "pay".
+  if (!ownDashboard) {
+    installPageGuard();
+    installSafetyNet();
+  }
 
   // Escape closes the "Show me" spotlight. (The payment question handles its own Escape.)
   document.addEventListener("keydown", (event) => {
@@ -56,15 +65,21 @@ if (!nudiWindow.nudiReady) {
         sendResponse(readPage(request.question, request.previousQuestion));
         break;
       case "nudi:run":
-        runAction(request.action);
+        if (!blockedSite()) runAction(request.action);
+        sendResponse(!blockedSite());
+        break;
+      case "nudi:report": {
+        const { host, app } = createOverlayHost("nudi-site-report");
+        showReport(app, safetySite(), () => host.remove());
         sendResponse(true);
         break;
+      }
       case "nudi:show-me":
         showMe(request.elementId, request.label, request.section);
         sendResponse(true);
         break;
       case "nudi:fix": {
-        const fix = fixes[request.index];
+        const fix = blockedSite() ? undefined : fixes[request.index];
         if (fix) {
           fix.apply();
           const saved = amountToNumber(findAmount(fix.message)) ?? 0;

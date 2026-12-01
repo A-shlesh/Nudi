@@ -70,6 +70,22 @@ const words = {
   saveNumber: ["Save phone number", "ಫೋನ್ ಸಂಖ್ಯೆ ಉಳಿಸಿ", "फ़ोन नंबर सहेजें"],
   phoneSaved: ["Phone number updated.", "ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ.", "फ़ोन नंबर अपडेट हो गया।"],
   disconnect: ["Disconnect this phone", "ಈ ಫೋನ್‌ನ ಸಂಪರ್ಕ ಕಡಿತಗೊಳಿಸಿ", "यह फ़ोन डिस्कनेक्ट करें"],
+  safetySettings: ["Safety settings","ಸುರಕ್ಷತಾ ಆಯ್ಕೆಗಳು","सुरक्षा सेटिंग"],
+  safetyConsent: ["New blocks and lower limits take effect after your family member accepts them.","ಹೊಸ ನಿರ್ಬಂಧಗಳು ಮತ್ತು ಕಡಿಮೆ ಮಿತಿಗಳು ನಿಮ್ಮ ಕುಟುಂಬದ ಸದಸ್ಯರು ಒಪ್ಪಿದ ನಂತರ ಜಾರಿಗೆ ಬರುತ್ತವೆ.","नई रोक और कम सीमा आपके परिवार के सदस्य की सहमति के बाद लागू होती हैं।"],
+  safetySite: ["Website domain","ವೆಬ್‌ಸೈಟ್ ಡೊಮೇನ್","वेबसाइट का डोमेन"],
+  safetyBlock: ["Suggest a block","ನಿರ್ಬಂಧ ಸೂಚಿಸಿ","रोक लगाने का सुझाव दें"],
+  safetyLimit: ["Spending limit in rupees","ರೂಪಾಯಿಗಳಲ್ಲಿ ಖರ್ಚಿನ ಮಿತಿ","रुपयों में खर्च की सीमा"],
+  safetySaveLimit: ["Save spending limit","ಖರ್ಚಿನ ಮಿತಿ ಉಳಿಸಿ","खर्च की सीमा सहेजें"],
+  safetyRemoveLimit: ["Remove spending limit","ಖರ್ಚಿನ ಮಿತಿ ತೆಗೆದುಹಾಕಿ","खर्च की सीमा हटाएँ"],
+  safetyRemoveBlock: ["Remove {site} from the blocklist","ನಿರ್ಬಂಧ ಪಟ್ಟಿಯಿಂದ {site} ತೆಗೆದುಹಾಕಿ","{site} को रोक सूची से हटाएँ"],
+  safetyOn: ["{setting} · On","{setting} · ಆನ್","{setting} · लागू"],
+  safetyWaiting: ["{setting} · Waiting for approval","{setting} · ಒಪ್ಪಿಗೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ","{setting} · सहमति का इंतज़ार"],
+  safetySaved: ["Safety settings updated.","ಸುರಕ್ಷತಾ ಆಯ್ಕೆಗಳನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ.","सुरक्षा सेटिंग अपडेट हो गई।"],
+  safetyInvalid: ["Enter a valid domain or a whole-rupee limit from ₹100 to ₹10,00,000.","ಸರಿಯಾದ ಡೊಮೇನ್ ಅಥವಾ ₹100 ರಿಂದ ₹10,00,000 ವರೆಗಿನ ಪೂರ್ಣ ರೂಪಾಯಿ ಮಿತಿಯನ್ನು ನಮೂದಿಸಿ.","सही डोमेन या ₹100 से ₹10,00,000 के बीच पूरे रुपयों में सीमा डालें।"],
+  safetyBlocked: ["Nudi kept a family member off {site}","ನುಡಿ ಮನೆಯ ಸದಸ್ಯರನ್ನು {site} ಬಳಸದಂತೆ ತಡೆಯಿತು","नुडी ने परिवार के सदस्य को {site} से दूर रखा"],
+  safetyReported: ["A family member reported {site}","ಮನೆಯ ಸದಸ್ಯರು {site} ಬಗ್ಗೆ ದೂರು ನೀಡಿದ್ದಾರೆ","परिवार के सदस्य ने {site} की रिपोर्ट की"],
+  safetyReached: ["A {amount} payment on {site} was above the spending limit","{site} ನಲ್ಲಿ {amount} ಪಾವತಿ ಖರ್ಚಿನ ಮಿತಿಯನ್ನು ಮೀರಿದೆ","{site} पर {amount} का भुगतान खर्च की सीमा से ज़्यादा था"],
+  safetyAccepted: ["A family member accepted a safety setting","ಮನೆಯ ಸದಸ್ಯರು ಸುರಕ್ಷತಾ ಆಯ್ಕೆಯನ್ನು ಒಪ್ಪಿದರು","परिवार के सदस्य ने सुरक्षा सेटिंग स्वीकार की"],
 };
 
 export let language = "en";

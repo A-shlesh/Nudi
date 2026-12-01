@@ -17,7 +17,7 @@ const MAX_TITLE_LENGTH = 100; // longer than this is a paragraph, not a title
 //   - adverts: an ad saying "You won a prize!" does not make the BILL page a scam
 export const SKIP_IN_TEXT = [
   "input", "textarea", "select", "[contenteditable]", "script", "style", "noscript",
-  "#nudi-root", "#nudi-confirm", "#nudi-spotlight",
+  "#nudi-root", "#nudi-confirm", "#nudi-spotlight", "#nudi-safety-cover", "#nudi-site-report",
   ".ad", ".ads", ".advert", "[class*='advert']", "[class*='sponsor']", "[id^='ad-']", "[id*='google_ads']",
   "ins.adsbygoogle", "iframe", "[aria-label*='advert' i]",
 ].join(", ");
