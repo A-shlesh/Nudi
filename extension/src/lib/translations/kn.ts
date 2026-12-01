@@ -40,7 +40,6 @@ export const kn = {
   "safety.score": "ವೆಬ್‌ಸೈಟ್‌ನ ವಿಶ್ವಾಸಾರ್ಹತೆಯ ಅಂಕ",
   "safety.scoreValue": "{domain} · ವಿಶ್ವಾಸಾರ್ಹತೆ 100ಕ್ಕೆ {score}",
   "safety.why": "ಏಕೆ? ({count})",
-  "safety.detected": "AI ಗಮನಿಸಿದ್ದು",
   "safety.announceScam": "ಎಚ್ಚರಿಕೆ. ಈ ವೆಬ್‌ಸೈಟ್ ವಂಚನೆಯಂತೆ ಕಾಣುತ್ತಿದೆ. ಇಲ್ಲಿ ಹಣ ಪಾವತಿಸಬೇಡಿ.",
   "safety.announceBlock": "ಎಚ್ಚರಿಕೆ. ಈ ಪುಟ ವಂಚನೆಯಂತೆ ಕಾಣುತ್ತಿದೆ. ಇಲ್ಲಿ ಹಣ ಪಾವತಿಸಬೇಡಿ.",
   "safety.announceRisk": "ಎಚ್ಚರಿಕೆ. ಈ ಪುಟ ಸುರಕ್ಷಿತವಾಗಿಲ್ಲದಂತೆ ಕಾಣುತ್ತಿದೆ.",
@@ -232,5 +231,9 @@ export const kn = {
   "show.menu": "\"{label}\" ಮುಚ್ಚಿದ ಮೆನುವಿನಲ್ಲಿದೆ. {where} ಒತ್ತಿ, ನಂತರ {label} ಒತ್ತಿ.",
   "show.then": ", ನಂತರ ",
   "show.cannot": "ಕ್ಷಮಿಸಿ, \"{label}\" ಅನ್ನು ಈಗ ತೋರಿಸಲು ಆಗುತ್ತಿಲ್ಲ.",
+  "decided.rules": "ನುಡಿಯ ನಿಯಮಗಳು",
+  "decided.ai": "AI",
+  "decided.family": "ಕುಟುಂಬ",
+  "decided.title": "ನುಡಿ ಹೇಗೆ ನಿರ್ಧರಿಸಿತು",
   "show.gotIt": "ಸರಿ, ತಿಳಿಯಿತು",
 } satisfies Record<MessageKey, string>;

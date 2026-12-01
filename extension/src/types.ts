@@ -24,11 +24,13 @@ export interface Action {
 export interface PageWarning {
   level: "info" | "caution" | "danger";
   message: string;
-  source?: "rules" | "ai"; // "ai" = an extra warning from the AI, on top of Nudi's rules
+  source?: DecidedBy; // "ai" = an extra warning from the AI, on top of Nudi's rules
 }
 
 /** Which AI answered. "ollama" runs on this computer; "mock" = Nudi's offline rules. */
 export type AiMode = "ollama" | "gemini" | "groq" | "bedrock" | "mock";
+/** Who made a finding, answer or decision: Nudi's own rules, the AI, or family. */
+export type DecidedBy = "rules" | "ai" | "family";
 export type SpeechLanguage = "en" | "kn" | "hi";
 export type NativeSpeechLanguage = Exclude<SpeechLanguage, "en">;
 export type VoiceChoice = "female" | "male";
@@ -43,7 +45,7 @@ export type VoiceChoice = "female" | "male";
 export interface Decision {
   action: "watch" | "ask_family" | "block";
   reasons: string[];
-  source: "rules" | "ai";
+  source: DecidedBy;
 }
 
 export interface SimplifyResponse {
@@ -57,6 +59,7 @@ export interface SimplifyResponse {
 export interface AskResponse {
   answer: string;
   mode: AiMode;
+  decided_by?: "rules" | "ai";
   element_id?: string | null; // the button or link the answer points at
   source?: string | null; // a short quote from the page the answer is based on
   clarify?: Clarify | null; // set when Nudi asks back; then element_id and source are null

@@ -349,10 +349,12 @@ export const STYLES = `
 
   /* AI features */
   .ai-note { margin: 10px 0 0; font-size: 14px; color: var(--ink-2); }
-  .ai-tag {
-    display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 999px; vertical-align: 1px;
-    font-size: 12px; font-weight: 700; background: var(--brand-tint); color: var(--brand);
+  .decided-tag {
+    display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; vertical-align: 1px;
+    font-size: 12px; font-weight: 700; font-style: normal; background: var(--line); color: var(--ink-2);
   }
+  .decided-tag.ai { background: var(--brand-tint); color: var(--brand); }
+  .decided-tag.family { background: var(--warn-tint); color: var(--ink); }
   .answer-quote { margin: 6px 0 8px; padding-left: 10px; border-left: 3px solid var(--line-strong); color: var(--ink-2); font-style: italic; }
   .clarify { position: relative; padding-right: 60px; }
   .clarify .close-x { top: 0; right: 0; width: 44px; height: 44px; }

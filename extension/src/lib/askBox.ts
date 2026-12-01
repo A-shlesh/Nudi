@@ -6,6 +6,7 @@
 
 import type { AskResponse, Clarify, ClarifyChoice, PageElement, PageSnapshot, SpeechLanguage } from "../types";
 import { buildClarify } from "./clarifyBox";
+import { decidedByTag } from "./decidedBy";
 import { t } from "./i18n";
 import { askBackground } from "./messages";
 import { redactText } from "./sanitize";
@@ -77,19 +78,21 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
     earlier.append(forget);
   }
 
-  function showAnswer(text: string, language: SpeechLanguage = getSettings().language, source?: string | null): void {
+  function showAnswer(text: string, language: SpeechLanguage = getSettings().language, result?: AskResponse): void {
     answer.hidden = false;
     const content = el("div", "", text);
     content.lang = language;
     answer.replaceChildren(el("div", "answer-who", t("common.says")), content);
-    if (source) answer.append(sourceLink(source));
+    if (result?.source) answer.append(sourceLink(result.source));
+    if (result?.decided_by) answer.append(decidedByTag(result.decided_by));
     answer.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
-  function showClarify(clarify: Clarify): void {
+  function showClarify(clarify: Clarify, result: AskResponse): void {
     openQuestion = clarify;
     answer.hidden = false;
     answer.replaceChildren(el("div", "answer-who", t("common.says")), buildClarify(clarify, pick, closeClarify));
+    if (result.decided_by) answer.append(decidedByTag(result.decided_by));
     answer.querySelector<HTMLButtonElement>(".choice-btn")?.focus();
     answer.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
@@ -126,8 +129,8 @@ export function createAskBox(page: PageSnapshot, pointAt: PointAt): AskBox {
       const result = await askBackground<AskResponse>({ type: "ask", question: clean, page, language, history });
       const target = page.elements.find((e) => e.id === result.element_id);
       if (wrapper.isConnected && getSettings().language === language) {
-        if (result.clarify) showClarify(result.clarify);
-        else showAnswer(result.answer, language, result.source);
+        if (result.clarify) showClarify(result.clarify, result);
+        else showAnswer(result.answer, language, result);
         speak(result.answer, language); // the answer also reads out the choices
         if (target) pointAt(target);
       }

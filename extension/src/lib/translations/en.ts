@@ -38,7 +38,6 @@ export const en = {
   "safety.score": "Website trust score",
   "safety.scoreValue": "{domain} · trust {score} out of 100",
   "safety.why": "Why? ({count})",
-  "safety.detected": "AI noticed",
   "safety.announceScam": "Warning. This website looks like a scam. Do not pay here.",
   "safety.announceBlock": "Warning. This page looks like a scam. Do not pay here.",
   "safety.announceRisk": "Warning. This page looks risky.",
@@ -230,6 +229,10 @@ export const en = {
   "show.menu": "\"{label}\" is in a closed menu. Tap {where}, then {label}.",
   "show.then": ", then ",
   "show.cannot": "Sorry, I cannot show \"{label}\" right now.",
+  "decided.rules": "Nudi's rules",
+  "decided.ai": "AI",
+  "decided.family": "Family",
+  "decided.title": "How Nudi decided",
   "show.gotIt": "Got it",
 } as const;
 

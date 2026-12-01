@@ -40,7 +40,6 @@ export const hi = {
   "safety.score": "वेबसाइट के भरोसे का स्कोर",
   "safety.scoreValue": "{domain} · भरोसे का स्कोर {score}/100",
   "safety.why": "क्यों? ({count})",
-  "safety.detected": "AI ने देखा",
   "safety.announceScam": "सावधान। यह वेबसाइट धोखाधड़ी जैसी लगती है। यहाँ पैसे न दें।",
   "safety.announceBlock": "सावधान। यह पेज धोखाधड़ी जैसा लगता है। यहाँ पैसे न दें।",
   "safety.announceRisk": "सावधान। इस पेज पर जोखिम दिख रहा है।",
@@ -232,5 +231,9 @@ export const hi = {
   "show.menu": "\"{label}\" एक बंद मेन्यू में है। {where} दबाएँ, फिर {label} दबाएँ।",
   "show.then": ", फिर ",
   "show.cannot": "माफ़ कीजिए, अभी \"{label}\" नहीं दिखा सकते।",
+  "decided.rules": "नुडी के नियम",
+  "decided.ai": "AI",
+  "decided.family": "परिवार",
+  "decided.title": "नुडी ने कैसे तय किया",
   "show.gotIt": "ठीक है, समझ आ गया",
 } satisfies Record<MessageKey, string>;

@@ -81,7 +81,7 @@ export function applyTrusted(trust: TrustResult | null, trusted: Record<string, 
   return {
     ...trust,
     level: "safe",
-    reasons: [{ code: "MARKED_FINE", message_simple: `${who} checked this website and said it is fine.` }, ...trust.reasons],
+    reasons: [{ code: mark.by === "you" ? "MARKED_FINE" : "FAMILY_FINE", message_simple: `${who} checked this website and said it is fine.` }, ...trust.reasons],
   };
 }
 
