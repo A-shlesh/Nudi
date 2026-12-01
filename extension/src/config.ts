@@ -1,7 +1,4 @@
-// The ONE place that says where the Nudi backend lives.
-// Local:  "http://localhost:8787"
-// AWS:    the ApiUrl printed by `sam deploy`, e.g.
-//         "https://abc123.execute-api.ap-south-1.amazonaws.com"
-// After changing it, run `npm run build` and reload the extension.
+// Supplied by build.mjs from the build environment. Local builds use localhost.
+declare const NUDI_BACKEND_URL: string;
 
-export const BACKEND_URL = "http://localhost:8787";
+export const BACKEND_URL = NUDI_BACKEND_URL;

@@ -257,48 +257,62 @@ If a real service fails at runtime, Nudi quietly falls back to mock mode, so the
 
 ## Deploy to AWS
 
-Runs the backend on **AWS Lambda** behind **API Gateway**, with **DynamoDB** for Family Link and optional **Bedrock**. Defined in `template.yaml` (AWS SAM).
+The SAM template runs **FastAPI on Lambda** behind **API Gateway**, with **DynamoDB** for Family Link. Set `BedrockModelId` to enable Bedrock.
 
-**Region: `ap-south-1` (Mumbai)**, close to users in India. Gemini and Groq (the main AI) work from any region. Bedrock is optional: to use it, pass a model or inference profile that can be called from Mumbai as `BedrockModelId`. Some models are reachable from Mumbai only through a global cross-region profile, so requests may be served from another AWS region.
+The example uses **Sydney (`ap-southeast-2`)** with Nova Lite (`amazon.nova-lite-v1:0`). Use a region where your account can create CloudFormation stacks. For deployments in Mumbai (`ap-south-1`), Nova Lite uses `apac.amazon.nova-lite-v1:0`.
 
-### You need
-- An AWS account, the **AWS CLI** (run `aws configure`, region `ap-south-1`) and the **AWS SAM CLI**
-- **Python 3.13** installed (the Lambda runtime), or Docker to build with `--use-container`
-- Optional: Bedrock model access for the model you choose (Bedrock console → Model access)
+### Package and deploy from CloudShell
 
-### Deploy
+From the repository root on Windows, stage the Lambda source and create the upload bundle:
 
 ```powershell
 python backend/scripts/copy_static.py
+tar -czf .aws-sam/nudi-aws-source.tar.gz template.yaml .aws-sam/source
 ```
 
-```powershell
+In CloudShell, choose **Actions → Upload file** and select `.aws-sam/nudi-aws-source.tar.gz`. Install and select Python 3.12 for the SAM build:
+
+```bash
+mkdir -p ~/nudi-deploy
+tar -xzf ~/nudi-aws-source.tar.gz -C ~/nudi-deploy
+cd ~/nudi-deploy
+sudo dnf install -y python3.12 python3.12-pip
+python3.12 -m venv .venv
+source .venv/bin/activate
 sam build
 ```
 
-```powershell
-sam deploy --guided --region ap-south-1
+Review the proposed changes before confirming. The template creates a public API and a Lambda execution role. Family Link routes check their own tokens.
+
+```bash
+sam deploy --stack-name nudi --region ap-southeast-2 --resolve-s3 \
+  --capabilities CAPABILITY_IAM --confirm-changeset \
+  --parameter-overrides BedrockModelId=amazon.nova-lite-v1:0
 ```
 
-Answers for `--guided`: stack name `nudi`, region `ap-south-1`, leave `ElevenLabsApiKey` empty (or paste your key: it is hidden and not stored in the repo), say **Y** to "NudiFunction has no authentication. Is this okay?" (the Family Link routes check their own tokens, and the API is rate-limited), and **Y** to save the settings. The settings file `samconfig.toml` is git-ignored because it can contain your key.
+SAM prints **ApiUrl** and **DashboardUrl**. The same stage, build, and deploy steps work from a local shell with AWS SAM CLI, configured AWS credentials, and Python 3.12 on `PATH`.
 
-When it finishes it prints **ApiUrl** and **DashboardUrl**.
+### Build the extension for AWS
 
-### Point the extension at AWS (one line)
-
-In `extension/src/config.ts` set `BACKEND_URL` to the **ApiUrl**, then `npm run build` and reload the extension. The family dashboard and demo pages are served from the same address: **DashboardUrl** and `<ApiUrl>/demo/`.
+From the repository root in PowerShell, use the `ApiUrl` from your stack:
 
 ```powershell
-curl <ApiUrl>/health
+$env:NUDI_BACKEND_URL = "https://abc123.execute-api.ap-southeast-2.amazonaws.com"
+Invoke-RestMethod "$env:NUDI_BACKEND_URL/health"
+Set-Location extension
+npm ci
+npm run build
 ```
 
-### Tear it down (stop all costs)
+Reload `extension/dist` in Chrome and open `<ApiUrl>/demo/`. Use **DashboardUrl** to pair Family Link on the cloud backend. Clear `NUDI_BACKEND_URL` and rebuild to use the local backend again.
 
-```powershell
-sam delete --stack-name nudi --region ap-south-1
+### Delete the deployment
+
+Deleting the stack also deletes all three DynamoDB tables and their data.
+
+```bash
+sam delete --stack-name nudi --region ap-southeast-2
 ```
-
-This deletes the Lambda function, the API, the logs and the three tables (with their data).
 
 **Costs:** with no traffic, Lambda, HTTP API and on-demand DynamoDB cost nothing. Bedrock and ElevenLabs are billed per use.
 

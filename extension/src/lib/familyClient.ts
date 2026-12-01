@@ -7,10 +7,12 @@
 // Never page text, never what was typed, never browsing history.
 // If sharing is paused, events are not sent at all.
 
+import { BACKEND_URL } from "../config";
 import type { ApprovalStatus, BackgroundRequest, FamilyEvent, FamilyState } from "../types";
 import { getJson, postForJson } from "./api";
 
-const STORAGE_KEY = "nudiFamily";
+// Keep the existing local pairing and give each cloud backend its own pairing.
+const STORAGE_KEY = BACKEND_URL === "http://localhost:8787" ? "nudiFamily" : `nudiFamily:${BACKEND_URL}`;
 const DEFAULT_STATE: FamilyState = {
   familyId: null,
   elderToken: null,

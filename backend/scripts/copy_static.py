@@ -1,21 +1,28 @@
-"""
-Copies the demo pages and the family dashboard into backend/static/ so they
-are included when AWS SAM packages the backend folder for Lambda.
-
-Run this before `sam build`:   python backend/scripts/copy_static.py
-(Locally you do not need it: the backend reads them from the repo folders.)
-"""
+"""Stage the Lambda source and web assets before running `sam build`."""
 
 import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-TARGET = ROOT / "backend" / "static"
+BACKEND = ROOT / "backend"
+TARGET = ROOT / ".aws-sam" / "source"
 
-for folder in ["demo", "family-dashboard"]:
-    destination = TARGET / folder
-    if destination.exists():
-        shutil.rmtree(destination)
-    # _tmp holds local test files only; never ship it.
-    shutil.copytree(ROOT / folder, destination, ignore=shutil.ignore_patterns("_tmp"))
-    print(f"Copied {folder}/ -> {destination}")
+
+def stage_lambda_source() -> None:
+    if TARGET.resolve() != TARGET:
+        raise RuntimeError(f"Lambda staging path is redirected: {TARGET}")
+    if TARGET.exists():
+        shutil.rmtree(TARGET)
+    TARGET.mkdir(parents=True)
+
+    # Stage the deployable files only. Backend .env, virtualenvs and nudi.db
+    # belong to the local development environment.
+    shutil.copytree(BACKEND / "app", TARGET / "app", ignore=shutil.ignore_patterns("__pycache__", ".env"))
+    shutil.copy2(BACKEND / "requirements.txt", TARGET)
+    for folder in ("demo", "family-dashboard"):
+        shutil.copytree(ROOT / folder, TARGET / "static" / folder, ignore=shutil.ignore_patterns("_tmp", ".env"))
+    print(f"Staged Lambda source in {TARGET}")
+
+
+if __name__ == "__main__":
+    stage_lambda_source()

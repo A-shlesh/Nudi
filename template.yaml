@@ -4,9 +4,8 @@
 #                               -> 3 DynamoDB tables (Family Link)
 #                               -> Amazon Bedrock (optional AI)
 #
-# Region: ap-south-1 (Mumbai), close to users in India. Gemini and Groq are the
-# main AI. Bedrock is optional: if used, pass a model or inference profile that
-# can be called from Mumbai as BedrockModelId.
+# Choose an AWS region that supports CloudFormation and your Bedrock model.
+# Set BedrockModelId to a model or inference profile available from that region.
 #
 # Secrets (Gemini, Groq and ElevenLabs keys) are passed at deploy time as NoEcho
 # parameters. They are never written in this file or in the repo.
@@ -43,7 +42,7 @@ Parameters:
 
 Globals:
   Function:
-    Runtime: python3.13
+    Runtime: python3.12
     Timeout: 20
     MemorySize: 512
 
@@ -65,7 +64,7 @@ Resources:
   NudiFunction:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: backend/
+      CodeUri: .aws-sam/source/
       Handler: app.lambda_handler.handler
       Description: Nudi FastAPI backend
       Environment:
@@ -140,7 +139,7 @@ Resources:
 
 Outputs:
   ApiUrl:
-    Description: Put this in extension/src/config.ts (BACKEND_URL)
+    Description: Set NUDI_BACKEND_URL to this URL when building the extension
     Value: !Sub https://${NudiHttpApi}.execute-api.${AWS::Region}.amazonaws.com
   DashboardUrl:
     Description: Family dashboard (open on a phone)

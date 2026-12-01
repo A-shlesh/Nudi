@@ -5,13 +5,23 @@
 // Usage:  node build.mjs          (build once)
 //         node build.mjs --watch  (rebuild on every save)
 
-import { cpSync, mkdirSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import * as esbuild from "esbuild";
 
 const watch = process.argv.includes("--watch");
+const localBackendUrl = "http://localhost:8787";
+const backendUrl = process.env.NUDI_BACKEND_URL?.trim().replace(/\/$/, "") || localBackendUrl;
+const apiGatewayUrl = /^https:\/\/[a-z0-9]+\.execute-api\.(ap-south-1|ap-southeast-2)\.amazonaws\.com$/;
+if (backendUrl !== localBackendUrl && !apiGatewayUrl.test(backendUrl)) {
+  throw new Error("Set NUDI_BACKEND_URL to http://localhost:8787 or the Mumbai or Sydney API Gateway ApiUrl from SAM.");
+}
 
 mkdirSync("dist/fonts", { recursive: true });
-cpSync("manifest.json", "dist/manifest.json");
+const manifest = JSON.parse(readFileSync("manifest.json", "utf8"));
+if (backendUrl !== localBackendUrl) {
+  manifest.host_permissions.push(`${backendUrl}/*`);
+}
+writeFileSync("dist/manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
 cpSync("public", "dist", { recursive: true });
 
 // Atkinson Hyperlegible: a free font made by the Braille Institute for
@@ -31,6 +41,7 @@ const options = {
   },
   outdir: "dist",
   bundle: true,
+  define: { NUDI_BACKEND_URL: JSON.stringify(backendUrl) },
   format: "iife", // plain scripts: content scripts cannot use ES modules
   target: "chrome120",
   logLevel: "info",
