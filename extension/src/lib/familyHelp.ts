@@ -50,7 +50,7 @@ export function buildFamilyHelp(openSettings: () => void) {
   actions.append(talk, send);
   form.append(label, input, details, privacy, actions);
 
-  const call = el("a", "link-btn") as HTMLAnchorElement;
+  const calls = el("div", "family-help-calls");
   const noNumber = el("p", "muted");
   const feedback = el("p", "family-help-status");
   feedback.setAttribute("role", "status");
@@ -59,13 +59,13 @@ export function buildFamilyHelp(openSettings: () => void) {
   const updates = el("span", "family-help-announcement");
   updates.setAttribute("role", "status");
   entrance.append(notice, updates);
-  dialog.append(close, heading, connection, settings, form, call, noNumber, feedback, inbox);
+  dialog.append(close, heading, connection, settings, form, calls, noNumber, feedback, inbox);
 
   let state: FamilyState | undefined;
   let page: FamilyPage = { site: null, summary: "" };
   let draftPage = page;
   let questions: FamilyQuestion[] = [];
-  let phone: string | null = null;
+  let phones: FamilyInbox["calls"] = [];
   let listening = false;
   let sending = false;
   let polling = false;
@@ -108,12 +108,14 @@ export function buildFamilyHelp(openSettings: () => void) {
     send.textContent = t(sending ? "familyHelp.sending" : "familyHelp.send");
     send.disabled = sending;
     input.readOnly = sending;
-    call.textContent = t("familyHelp.call");
-    call.hidden = !paired || !phone;
-    if (phone) call.href = "tel:" + phone;
-    else call.removeAttribute("href");
+    // The person who answered most recently comes first.
+    calls.replaceChildren(...(paired ? phones : []).map(({ name, number }) => {
+      const link = el("a", "link-btn", t("familyHelp.callPerson", { person: name })) as HTMLAnchorElement;
+      link.href = "tel:" + number;
+      return link;
+    }));
     noNumber.textContent = t("familyHelp.callMissing");
-    noNumber.hidden = !paired || !!phone;
+    noNumber.hidden = !paired || phones.length > 0;
   }
 
   function readReply(question: FamilyQuestion): void {
@@ -146,7 +148,8 @@ export function buildFamilyHelp(openSettings: () => void) {
         reply.lang = question.language;
         const hear = el("button", "link-btn", t("familyHelp.hear"));
         hear.onclick = () => readReply(question);
-        card.append(el("strong", "", t("familyHelp.familyReply")), reply, hear);
+        const who = question.replied_by ? t("familyHelp.replyFrom", { person: question.replied_by }) : t("familyHelp.familyReply");
+        card.append(el("strong", "", who), reply, hear);
       }
       inbox.append(card);
     }
@@ -174,7 +177,7 @@ export function buildFamilyHelp(openSettings: () => void) {
     try {
       const data = await askBackground<FamilyInbox>({ type: "family:questions" });
       if (current !== revision) return;
-      phone = data.call_number;
+      phones = data.calls;
       questions = data.questions;
       const replies = questions.filter((item) => item.reply && !seen.has(item.id));
       if (replies.length) {
@@ -309,7 +312,7 @@ export function buildFamilyHelp(openSettings: () => void) {
       if (changed) {
         revision++;
         questions = [];
-        phone = null;
+        phones = [];
         unreadReply = undefined;
         showWaitNotice = false;
         feedback.textContent = "";

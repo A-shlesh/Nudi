@@ -9,12 +9,13 @@ Endpoints:
   POST /trust     -> a website address in, a trust score with simple reasons out
   POST /speak     -> text in, MP3 audio out (or 204 = "use the browser voice")
   GET  /demo/     -> fake demo websites for testing the extension
-  /family/..., /events, /approvals/...  -> Family Link (see family.py)
+  /family/..., /events, /approvals/...  -> Family Connect (see family.py)
   GET  /dashboard/ -> the family dashboard (phone-friendly web page)
 
 Run it with:  uvicorn app.main:app --reload --port 8787
 """
 
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -50,9 +51,15 @@ app = FastAPI(title="Nudi backend")
 # Fine for a local prototype; lock this down before any real deployment.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
-# Family Link: pairing, events, approvals, dashboard feed (see family.py).
+# Family Connect: invites, helpers, events, approvals, dashboard feed (see family.py).
 app.include_router(family.router)
 app.include_router(safety_net.router)
+
+if family.demo_on() and not os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
+    # NUDI_DEMO_FAMILY=1: Sushant is already connected, so the stage demo never waits on Wi-Fi.
+    # Local only: on Lambda every cold start would give Sushant a new token and break his link.
+    _public = os.getenv("NUDI_PUBLIC_URL") or f"http://localhost:{os.getenv('NUDI_PORT', '8787')}"
+    print(f"Demo family: Sushant's dashboard is {family.setup_demo(_public)}", flush=True)
 
 # Serve the demo web pages (the fake, cluttered sites we test Nudi on) at /demo,
 # and the family dashboard (plain HTML/CSS/JS) at /dashboard.

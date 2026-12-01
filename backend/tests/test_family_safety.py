@@ -4,7 +4,7 @@ import pytest
 
 from app import family
 from app.storage import SQLiteStorage
-from tests.test_family_pairing import bearer, start_and_join
+from tests.family_helpers import allow_all, connect, join
 
 SAFETY = "/family/safety"
 
@@ -13,11 +13,10 @@ SAFETY = "/family/safety"
 def roles(client, tmp_path):
     family.set_storage(SQLiteStorage(str(tmp_path / "safety.db")))
     family.reset_rate_limit()
-    started, joined = start_and_join(client)
-    elder = bearer(started["elder_token"])
-    helper = bearer(joined["family_token"])
-    assert client.get(SAFETY, headers=helper).status_code == 409
-    assert client.post("/family/pair/answer", headers=elder, json={"allow": True}).status_code == 200
+    _, elder, helper = connect(client, allow=False)
+    assert client.get(SAFETY, headers=helper).status_code == 403
+    assert client.get(SAFETY, headers=elder).status_code == 409
+    allow_all(client, elder)
     return elder, helper
 
 
@@ -68,3 +67,19 @@ def test_lower_limit_waits_for_acceptance_while_active_limit_applies(client, rol
     assert answer(set_limit(1000)).json()["spending_limit"]["amount"] == 1000
     assert set_limit(7000)["spending_limit"]["amount"] == 7000
     assert set_limit(None)["spending_limit"] is None
+
+
+def test_safety_settings_belong_to_family_and_use_each_helpers_name(client, roles):
+    elder, first = roles
+    second = join(client, elder, "Priya")
+    assert client.post(f"{SAFETY}/block", headers=second, json={"site": "example.org"}).status_code == 403
+    allow_all(client, elder)
+    proposed = client.post(f"{SAFETY}/block", headers=second, json={"site": "example.org"}).json()
+    assert proposed["blocked_sites"][0]["added_by"] == "Priya"
+    assert client.get(SAFETY, headers=first).json() == proposed
+    second_id = next(
+        helper["id"] for helper in client.get("/family/state", headers=elder).json()["helpers"] if helper["name"] == "Priya"
+    )
+    assert client.delete(f"/family/helpers/{second_id}", headers=elder).status_code == 200
+    assert client.get(SAFETY, headers=second).status_code == 401
+    assert client.get(SAFETY, headers=first).json() == proposed

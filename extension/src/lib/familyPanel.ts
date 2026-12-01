@@ -1,8 +1,9 @@
-// Family Link pairing moves from disconnected to code issued, request pending, then paired.
-// Sharing stays off until the elder allows pairing and can be paused after approval.
+// The "Family" section of the side panel: Family Connect.
+// She taps Add family, a family member scans the QR code (or opens the WhatsApp link),
+// and she taps Allow. Any number of people can join; Remove cuts off only that person.
 // The sharing notice lists events, approvals and the questions the elder explicitly sends.
 
-import type { FamilyState } from "../types";
+import type { FamilyHelper, FamilyInvite, FamilyState } from "../types";
 import { t } from "./i18n";
 import { askBackground } from "./messages";
 import { buildFold } from "./panelParts";
@@ -27,90 +28,149 @@ function sharedList(): HTMLElement {
   return details;
 }
 
+function whatsappLink(invite: FamilyInvite, elderName: string): HTMLAnchorElement {
+  const link = el("a", "btn secondary whatsapp", t("family.whatsapp")) as HTMLAnchorElement;
+  const text = t("family.whatsappText", { name: elderName, link: invite.inviteUrl });
+  link.href = "https://wa.me/?text=" + encodeURIComponent(text);
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  return link;
+}
+
 export function buildFamilySection(onChange: (state: FamilyState) => void): HTMLElement {
   // A folded section titled "Family"; the right side shows the status at a glance.
   const { fold, body } = buildFold(t("common.family"), false);
   fold.classList.add("family");
   const statusTag = el("span", "fold-extra");
   fold.querySelector("summary")!.append(statusTag);
+  let state: FamilyState | undefined;
+  let invite: FamilyInvite | null = null;
   let timer: number | undefined;
-  let lastStatus = "";
+  let safety: HTMLElement | undefined;
+  const announced = new Set<string>(); // helpers whose "wants to help you" was already spoken
 
-  async function call(request: Parameters<typeof askBackground>[0]): Promise<void> {
+  async function call<T>(request: Parameters<typeof askBackground>[0], apply: (reply: T) => void): Promise<void> {
     if (!fold.isConnected) return;
     try {
-      const state = await askBackground<FamilyState>(request);
-      if (fold.isConnected) draw(state);
+      const reply = await askBackground<T>(request);
+      if (!fold.isConnected) return;
+      apply(reply);
+      draw();
     } catch {
       body.replaceChildren(el("p", "muted", t("family.unreachable")));
+      schedule();
     }
   }
+  const refresh = () => call<FamilyState>({ type: "family:state" }, (next) => { state = next; });
+  const update = (request: Parameters<typeof askBackground>[0]) => call<FamilyState>(request, (next) => { state = next; });
 
-  function draw(state: FamilyState): void {
+  function schedule(): void {
     window.clearTimeout(timer);
-    if (!fold.isConnected) return;
-    statusTag.textContent = t(state.status === "paired" ? (state.sharingOn ? "family.on" : "family.paused")
-      : state.status === "none" ? "family.disconnected" : "family.connecting");
-    // Open by itself when the elder must act (show the code, or Allow / Don't allow).
-    if (state.status === "waiting" || state.status === "request") fold.open = true;
+    const waiting = invite || state?.helpers.some((helper) => helper.status === "request");
+    if (waiting) timer = window.setTimeout(refresh, CHECK_EVERY_MS);
+  }
 
-    if (state.status === "none") {
-      clearSafetyAnnouncements();
-      const nameLabel = el("label", "ask-label", t("family.name"));
-      const nameInput = el("input", "ask-input") as HTMLInputElement;
-      nameInput.id = "nudi-elder-name";
-      nameInput.value = state.elderName === "Ajji" ? t("family.elder") : state.elderName;
-      nameLabel.setAttribute("for", nameInput.id);
-      const connect = el("button", "btn secondary", t("family.connect"));
-      connect.onclick = () => call({ type: "family:start", elderName: nameInput.value.trim() || t("family.elder") });
-      body.replaceChildren(
-        el("p", "", t("family.connectHelp")),
-        nameLabel,
-        nameInput,
-        connect,
-        sharedList(),
-      );
-    } else if (state.status === "waiting") {
-      const code = el("div", "pair-code", (state.pairCode ?? "").split("").join(" "));
-      code.setAttribute("aria-label", t("family.code", { code: state.pairCode ?? "" }));
-      const cancel = el("button", "link-btn", t("common.cancel"));
-      cancel.onclick = () => call({ type: "family:disconnect" });
-      body.replaceChildren(
-        el("p", "", t("family.codeHelp")),
-        code,
-        el("p", "muted", t("family.codeTime")),
-        cancel,
-      );
-    } else if (state.status === "request") {
-      const person = state.familyName ?? t("family.someone");
-      const allow = el("button", "btn primary", t("family.allow"));
-      const deny = el("button", "btn secondary", t("family.deny"));
-      allow.onclick = () => call({ type: "family:answer", allow: true });
-      deny.onclick = () => call({ type: "family:answer", allow: false });
-      const buttons = el("div", "controls-row");
-      buttons.append(allow, deny);
-      body.replaceChildren(el("p", "request-text", t("family.request", { person })), sharedList(), buttons);
-      if (lastStatus !== "request") speak(t("family.requestVoice", { person }), getSettings().language);
-    } else {
+  function requestBox(helper: FamilyHelper): HTMLElement {
+    const box = el("div", "family-request");
+    const allow = el("button", "btn primary", t("family.allow"));
+    const deny = el("button", "link-btn", t("family.deny"));
+    allow.onclick = () => update({ type: "family:answer", helperId: helper.id, allow: true });
+    deny.onclick = () => update({ type: "family:answer", helperId: helper.id, allow: false });
+    box.append(el("p", "request-text", t("family.request", { person: helper.name })), allow, deny);
+    if (!announced.has(helper.id)) {
+      announced.add(helper.id);
+      speak(t("family.requestVoice", { person: helper.name }), getSettings().language);
+    }
+    return box;
+  }
+
+  function inviteBox(current: FamilyInvite, elderName: string): HTMLElement {
+    const box = el("div", "family-invite");
+    const qr = el("img", "family-qr") as HTMLImageElement;
+    qr.src = current.qrImage;
+    qr.alt = t("family.qrAlt");
+    const cancel = el("button", "link-btn", t("common.cancel"));
+    cancel.onclick = () => { invite = null; draw(); };
+    box.append(el("p", "", t("family.inviteHelp")), qr, whatsappLink(current, elderName), el("p", "muted", t("family.inviteTime")), cancel);
+    return box;
+  }
+
+  function personRow(helper: FamilyHelper): HTMLElement {
+    const row = el("li", "family-person");
+    const remove = el("button", "link-btn", t("family.remove"));
+    remove.onclick = () => {
+      if (window.confirm(t("family.removeConfirm", { person: helper.name }))) {
+        update({ type: "family:remove", helperId: helper.id });
+      }
+    };
+    row.append(el("strong", "", helper.name), el("span", "muted", t("family.connected")), remove);
+    return row;
+  }
+
+  function draw(): void {
+    window.clearTimeout(timer);
+    if (!fold.isConnected || !state) return;
+    if (invite && invite.expiresAt < Date.now()) invite = null;
+    const connected = state.helpers.filter((helper) => helper.status === "connected");
+    const waiting = state.helpers.find((helper) => helper.status === "request");
+    if (waiting) invite = null; // the invite was used: now she only has to Allow
+
+    statusTag.textContent = t(connected.length ? (state.sharingOn ? "family.on" : "family.paused")
+      : invite || waiting ? "family.connecting" : "family.disconnected");
+    if (invite || waiting) fold.open = true; // open by itself when she must act
+
+    const parts: HTMLElement[] = [];
+    if (waiting) parts.push(requestBox(waiting));
+    if (connected.length) {
+      const people = el("ul", "family-people");
+      connected.forEach((helper) => people.append(personRow(helper)));
+      parts.push(people);
+    } else if (!waiting) {
+      parts.push(el("p", "", t("family.connectHelp")));
+    }
+
+    if (invite) {
+      parts.push(inviteBox(invite, state.elderName));
+    } else if (!waiting) {
+      const add = el("button", connected.length ? "btn secondary" : "btn primary", t(connected.length ? "family.addMore" : "family.add"));
+      let nameInput: HTMLInputElement | null = null;
+      if (!state.elderToken) {
+        // Asked only once, before the very first invite.
+        const nameLabel = el("label", "ask-label", t("family.name"));
+        nameInput = el("input", "ask-input") as HTMLInputElement;
+        nameInput.id = "nudi-elder-name";
+        nameInput.value = t("family.elder");
+        nameLabel.setAttribute("for", nameInput.id);
+        parts.push(nameLabel, nameInput);
+      }
+      add.onclick = () => {
+        const elderName = nameInput?.value.trim() || state?.elderName || t("family.elder");
+        call<FamilyInvite>({ type: "family:invite", elderName }, (next) => { invite = next; })
+          .then(() => (invite ? refresh() : undefined));
+      };
+      parts.push(add);
+    }
+
+    if (connected.length) {
+      safety ??= buildSafetySuggestions(() => { fold.open = true; });
+      parts.push(safety);
       const toggle = el("button", "toggle");
       toggle.append(el("span", "track"), el("span", "", t("family.share")));
       toggle.setAttribute("aria-pressed", String(state.sharingOn));
-      toggle.onclick = () => call({ type: "family:sharing", on: !state.sharingOn });
-      const disconnect = el("button", "link-btn", t("family.disconnect"));
-      disconnect.onclick = () => call({ type: "family:disconnect" });
-      const status = t(state.sharingOn ? "family.connectedHelp" : "family.pausedHelp", {
-        person: state.familyName ?? t("family.yours"),
-      });
-      body.replaceChildren(el("p", "", status), buildSafetySuggestions(() => { fold.open = true; }), toggle, sharedList(), disconnect);
+      toggle.onclick = () => update({ type: "family:sharing", on: !state!.sharingOn });
+      parts.push(toggle);
+      if (!state.sharingOn) parts.push(el("p", "muted", t("family.pausedHelp")));
+    } else {
+      safety = undefined;
+      clearSafetyAnnouncements();
     }
+    parts.push(sharedList());
+    body.replaceChildren(...parts);
 
-    lastStatus = state.status;
     onChange(state);
-    if (state.status === "waiting" || state.status === "request") {
-      timer = window.setTimeout(() => call({ type: "family:state" }), CHECK_EVERY_MS);
-    }
+    schedule();
   }
 
-  queueMicrotask(() => call({ type: "family:state" }));
+  queueMicrotask(refresh);
   return fold;
 }

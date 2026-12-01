@@ -112,16 +112,29 @@ export interface TrustRequest {
   language?: SpeechLanguage; // the language of the reasons
 }
 
-// ---------- Family Link ----------
+// ---------- Family Connect ----------
+
+export interface FamilyHelper {
+  id: string;
+  name: string; // e.g. "Sushant"
+  status: "request" | "connected"; // "request" = waiting for her to tap Allow
+}
 
 export interface FamilyState {
   familyId: string | null;
   elderToken: string | null;
   elderName: string;
-  familyName: string | null; // e.g. "Sushant", once paired
-  status: "none" | "waiting" | "request" | "paired";
   sharingOn: boolean;
-  pairCode: string | null; // the 6-digit code shown while waiting
+  helpers: FamilyHelper[];
+  status: "none" | "paired"; // "paired" = at least one helper is connected
+  familyName: string | null; // the one connected helper's name; null when there are several
+}
+
+/** A single-use invite: shown as a QR code and sent on WhatsApp. */
+export interface FamilyInvite {
+  inviteUrl: string;
+  qrImage: string; // a data: URL of an SVG
+  expiresAt: number; // ms since 1970
 }
 
 export interface FamilyQuestion {
@@ -133,14 +146,19 @@ export interface FamilyQuestion {
   language: SpeechLanguage;
   reply: string | null;
   replied_at?: number;
+  replied_by?: string;
 }
 
 export interface FamilyInbox {
   questions: FamilyQuestion[];
-  call_number: string | null;
+  calls: { name: string; number: string }[]; // the person who answered last comes first
 }
 
 export type ApprovalStatus = "pending" | "approved" | "blocked";
+export interface ApprovalReply {
+  status: ApprovalStatus;
+  decidedBy: string | null; // the helper who answered first
+}
 
 // ---------- Messages to the background worker ----------
 
@@ -155,12 +173,12 @@ export type BackgroundRequest =
   | { type: "health" }
   | { type: "voice:claim"; id: string }
   | { type: "family:state" }
-  | { type: "family:safety" }
+  | { type: "family:safety"; fresh?: boolean }
   | { type: "family:safety-answer"; kind: "block" | "limit"; id: string; accept: boolean }
-  | { type: "family:start"; elderName: string }
-  | { type: "family:answer"; allow: boolean }
+  | { type: "family:invite"; elderName: string }
+  | { type: "family:answer"; helperId: string; allow: boolean }
+  | { type: "family:remove"; helperId: string }
   | { type: "family:sharing"; on: boolean }
-  | { type: "family:disconnect" }
   | { type: "family:event"; event: FamilyEvent }
   | {
       type: "family:ask-approval";

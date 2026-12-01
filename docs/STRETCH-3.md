@@ -74,10 +74,10 @@ cd extension; npm run typecheck; npm run build
 
 ## Working next to Family Connect
 
-`docs/FAMILY-CONNECT.md` is being built at the same time and changes `backend/app/family.py`. To avoid fighting over that file:
+`docs/FAMILY-CONNECT.md` describes the QR and WhatsApp invite flow that landed in PR #37. The safety net uses that flow:
 
 - Put all new backend logic in a **new file**, `backend/app/safety_net.py`, with its own router. In `family.py`, only add the new event kinds.
-- Use the helper's **name** from the logged-in token for `suggested_by` / `decided_by`. Today there is one name (`family_name`); after Family Connect there is one per helper. Write a small `helper_name(family)` function so only that one line changes later.
+- Use the authenticated helper's **name** for `added_by` and `set_by`. The existing approval flow identifies the person who answered.
 - Settings belong to the **family**, not to one helper: any connected helper can change them.
 
 ---

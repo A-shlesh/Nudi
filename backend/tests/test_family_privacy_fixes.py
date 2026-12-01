@@ -1,10 +1,11 @@
 # Tests for the Family Link privacy fixes: strict site names and amounts,
-# reasons written by the server, and real unpairing.
+# reasons written by the server, and removing a helper for real.
 
 import pytest
 
 from app import family
 from app.storage import SQLiteStorage
+from tests.family_helpers import connect
 
 
 @pytest.fixture(autouse=True)
@@ -14,13 +15,8 @@ def fresh_storage(tmp_path):
 
 
 def paired(client):
-    """Start, join and allow. Returns (family_id, elder_headers, family_headers)."""
-    start = client.post("/family/pair/start", json={"elder_name": "Ajji"}).json()
-    join = client.post("/family/pair/join", json={"code": start["code"], "family_name": "Sushant"}).json()
-    elder = {"Authorization": f"Bearer {start['elder_token']}"}
-    helper = {"Authorization": f"Bearer {join['family_token']}"}
-    client.post("/family/pair/answer", json={"allow": True}, headers=elder)
-    return start["family_id"], elder, helper
+    """Start, join and allow. Returns (family_id, elder_headers, helper_headers)."""
+    return connect(client)
 
 
 def test_site_with_query_or_password_is_cut_to_the_host(client):
@@ -48,7 +44,8 @@ def test_reasons_come_from_the_server_not_the_client(client):
     assert not any("4321" in r for r in reasons)
 
 
-def test_unpair_stops_the_family_token(client):
+def test_removing_a_helper_stops_their_token(client):
     family_id, elder, helper = paired(client)
-    assert client.post("/family/unpair", headers=elder).status_code == 200
+    helper_id = client.get("/family/state", headers=elder).json()["helpers"][0]["id"]
+    assert client.delete(f"/family/helpers/{helper_id}", headers=elder).status_code == 200
     assert client.get(f"/family/{family_id}/feed", headers=helper).status_code == 401

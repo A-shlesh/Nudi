@@ -63,8 +63,8 @@ function displayBlock() {
   void askBackground({ type: "family:event", event: { kind: "blocked_site_opened", site: safetySite() } }).catch(() => {});
 }
 
-export async function refreshSafety(): Promise<SafetySettings> {
-  settings = await askBackground<SafetySettings>({ type: "family:safety" }).catch(() => settings);
+export async function refreshSafety(fresh = false): Promise<SafetySettings> {
+  settings = await askBackground<SafetySettings>({ type: "family:safety", fresh }).catch(() => settings);
   displayBlock();
   return settings;
 }
@@ -82,15 +82,15 @@ export function installSafetyNet(): void {
     displayBlock();
   });
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) void refreshSafety();
+    if (!document.hidden) void refreshSafety(true);
   });
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted) void refreshSafety();
+    if (event.persisted) void refreshSafety(true);
   });
   // Keep a page open on screen up to date when a family member removes a block.
   window.setInterval(() => {
     if (!document.hidden) void refreshSafety();
-  }, 5000);
+  }, 60_000);
 
   for (const type of ["click", "submit"]) {
     window.addEventListener(type, (event) => {

@@ -49,7 +49,10 @@ PHONE_LINK=""
 if [ "$1" = "--lan" ]; then
   LISTEN="0.0.0.0"
   IP="$( (ipconfig getifaddr en0 2>/dev/null) || (hostname -I 2>/dev/null | awk '{print $1}') || true)"
-  [ -n "$IP" ] && PHONE_LINK="http://$IP:$PORT/dashboard/"
+  if [ -n "$IP" ]; then
+    PHONE_LINK="http://$IP:$PORT/dashboard/"
+    export NUDI_PUBLIC_URL="${NUDI_PUBLIC_URL:-http://$IP:$PORT}"  # QR invites point here, so a phone can open them
+  fi
 fi
 
 echo

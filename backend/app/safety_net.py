@@ -7,7 +7,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from .family import _family_from_token, elder_family, helper_family, storage
+from .family import Helper, _any_helper, _bearer, _connected, _edit, elder_family, helper_family, storage
 from .trust.domains import registrable_domain
 
 router = APIRouter(prefix="/family/safety")
@@ -25,8 +25,8 @@ def safety_domain(site: str) -> str:
 
 
 def paired(family: dict) -> str:
-    if family["status"] != "paired":
-        raise HTTPException(409, "Family Link is not paired.")
+    if not _connected(family):
+        raise HTTPException(409, "No family helper is connected.")
     return "safety#" + family["family_id"]
 
 
@@ -43,14 +43,15 @@ def settings(record: dict | None) -> dict:
 def change(family: dict, update: Callable[[dict], None]) -> dict:
     key = paired(family)
     db = storage()
-    # Store settings separately so pairing and sharing updates cannot overwrite them.
-    for _ in range(5):
-        previous = db.get_family(key)
-        current = settings(previous)
+    if db.get_family(key) is None:
+        db.put_family({"family_id": key}, if_missing=True)
+
+    def apply(record: dict) -> None:
+        current = settings(record)
         update(current)
-        if db.replace_family({"family_id": key, "settings": current}, previous):
-            return current
-    raise HTTPException(409, "Settings changed. Try again.")
+        record["settings"] = current
+
+    return _edit(key, apply)["settings"]
 
 
 class BlockIn(BaseModel):
@@ -68,14 +69,13 @@ class SafetyAnswer(BaseModel):
 
 @router.get("")
 def read_settings(authorization: str | None = Header(default=None)):
-    token = (authorization or "").split(".")
-    role = "family" if len(token) == 3 and token[1] == "family" else "elder"
-    family = _family_from_token(authorization, role)
+    parts = _bearer(authorization)
+    family = helper_family(_any_helper(authorization)).family if len(parts) == 4 else elder_family(authorization)
     return settings(storage().get_family(paired(family)))
 
 
 @router.post("/block")
-def suggest_block(body: BlockIn, family: dict = Depends(helper_family)):
+def suggest_block(body: BlockIn, me: Helper = Depends(helper_family)):
     site = safety_domain(body.site)
 
     def update(current: dict):
@@ -85,37 +85,37 @@ def suggest_block(body: BlockIn, family: dict = Depends(helper_family)):
         if len(blocks) >= 100:
             raise HTTPException(422, "The blocklist is full.")
         current["blocked_sites"] = [*blocks, {
-            "id": uuid4().hex, "site": site, "added_by": family["family_name"], "status": "suggested",
+            "id": uuid4().hex, "site": site, "added_by": me.name, "status": "suggested",
         }]
 
-    return change(family, update)
+    return change(me.family, update)
 
 
 @router.delete("/block/{site}")
-def remove_block(site: str, family: dict = Depends(helper_family)):
+def remove_block(site: str, me: Helper = Depends(helper_family)):
     site = safety_domain(site)
 
     def update(current: dict):
         current["blocked_sites"] = [block for block in current["blocked_sites"] if block["site"] != site]
 
-    return change(family, update)
+    return change(me.family, update)
 
 
 @router.post("/limit")
-def set_limit(body: LimitIn, family: dict = Depends(helper_family)):
+def set_limit(body: LimitIn, me: Helper = Depends(helper_family)):
     def update(current: dict):
         active = current["spending_limit"]
         current["suggested_limit"] = None
         if body.amount is None:
             current["spending_limit"] = None
             return
-        limit = {"id": uuid4().hex, "amount": body.amount, "set_by": family["family_name"]}
+        limit = {"id": uuid4().hex, "amount": body.amount, "set_by": me.name}
         if active and body.amount >= active["amount"]:
             current["spending_limit"] = {**limit, "status": "active"}
         else:
             current["suggested_limit"] = {**limit, "status": "suggested"}
 
-    return change(family, update)
+    return change(me.family, update)
 
 
 def answer_suggestion(body: SafetyAnswer, family: dict, accept: bool):

@@ -8,7 +8,7 @@
 //
 // Only the website name is sent to the family (the backend writes the reasons).
 
-import type { ApprovalStatus, FamilyState } from "../types";
+import type { ApprovalReply, FamilyState } from "../types";
 import { getPendingSiteRequest, setPendingSiteRequest, trustSite } from "./history";
 import { t } from "./i18n";
 import { askBackground } from "./messages";
@@ -101,9 +101,9 @@ export function buildSiteCheck(
 
     async function poll(): Promise<void> {
       if (!isCurrent()) return;
-      const status = await askBackground<ApprovalStatus>({ type: "family:approval-status", approvalId: requestId }).catch(
-        () => "pending" as ApprovalStatus,
-      );
+      const { status, decidedBy } = await askBackground<ApprovalReply>({ type: "family:approval-status", approvalId: requestId })
+        .catch((): ApprovalReply => ({ status: "pending", decidedBy: null }));
+      if (decidedBy) familyName = decidedBy; // say who answered first
       if (!isCurrent()) return;
       if (status === "pending" || resolving.has(requestId)) return schedule();
 

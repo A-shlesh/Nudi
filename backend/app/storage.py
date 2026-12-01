@@ -1,5 +1,5 @@
 """
-Storage for Family Link: ONE interface, two versions.
+Storage for Family Connect: ONE interface, two versions.
 
   SQLiteStorage    a file on this computer (backend/nudi.db). Used by default.
   DynamoStorage    AWS DynamoDB. Used automatically when the configured table names
@@ -7,7 +7,7 @@ Storage for Family Link: ONE interface, two versions.
                    AWS credentials exist (or we are running on AWS Lambda).
 
 What is stored (and nothing else):
-  families   one record per paired family + short-lived pairing codes
+  families   one record per family: its helpers and short-lived invites
   events     small Nudi events (see family.py for the allowed kinds)
   approvals  payment and website checks
   questions  questions and replies explicitly shared with family
@@ -22,16 +22,13 @@ import sqlite3
 import threading
 import time
 from pathlib import Path
-from typing import Protocol
+from typing import Callable, Protocol
 
 
 class Storage(Protocol):
     def get_family(self, family_id: str) -> dict | None: ...
-    def put_family(self, family: dict) -> None: ...
-    def replace_family(self, family: dict, previous: dict | None) -> bool: ...
-    def put_code(self, code: str, family_id: str, expires_at: float) -> None: ...
-    def get_code(self, code: str) -> dict | None: ...
-    def delete_code(self, code: str) -> None: ...
+    def put_family(self, family: dict, *, if_missing: bool = False) -> None: ...
+    def update_family(self, family_id: str, change: Callable[[dict], None]) -> dict | None: ...
     def add_event(self, family_id: str, event: dict) -> None: ...
     def list_events(self, family_id: str, limit: int = 100) -> list[dict]: ...
     def put_approval(self, family_id: str, approval: dict) -> None: ...
@@ -57,7 +54,6 @@ class SQLiteStorage:
             self._db.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS families (id TEXT PRIMARY KEY, data TEXT NOT NULL);
-                CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, family_id TEXT NOT NULL, expires_at REAL NOT NULL);
                 CREATE TABLE IF NOT EXISTS events (family_id TEXT, id TEXT, data TEXT NOT NULL, PRIMARY KEY (family_id, id));
                 CREATE TABLE IF NOT EXISTS approvals (family_id TEXT, id TEXT, data TEXT NOT NULL, PRIMARY KEY (family_id, id));
                 CREATE TABLE IF NOT EXISTS questions (family_id TEXT, id TEXT, data TEXT NOT NULL, PRIMARY KEY (family_id, id));
@@ -83,27 +79,22 @@ class SQLiteStorage:
         row = self._one("SELECT data FROM families WHERE id = ?", (family_id,))
         return json.loads(row[0]) if row else None
 
-    def put_family(self, family):
-        self._write("INSERT OR REPLACE INTO families (id, data) VALUES (?, ?)", (family["family_id"], json.dumps(family)))
+    def put_family(self, family, *, if_missing=False):
+        conflict = "IGNORE" if if_missing else "REPLACE"
+        self._write(f"INSERT OR {conflict} INTO families (id, data) VALUES (?, ?)", (family["family_id"], json.dumps(family)))
 
-    def replace_family(self, family, previous):
-        data = json.dumps(family)
-        if previous is None:
-            return self._write("INSERT OR IGNORE INTO families VALUES (?, ?)", (family["family_id"], data)) == 1
-        return self._write(
-            "UPDATE families SET data = ? WHERE id = ? AND data = ?",
-            (data, family["family_id"], json.dumps(previous)),
-        ) == 1
-
-    def put_code(self, code, family_id, expires_at):
-        self._write("INSERT OR REPLACE INTO codes VALUES (?, ?, ?)", (code, family_id, expires_at))
-
-    def get_code(self, code):
-        row = self._one("SELECT family_id, expires_at FROM codes WHERE code = ?", (code,))
-        return {"family_id": row[0], "expires_at": row[1]} if row else None
-
-    def delete_code(self, code):
-        self._write("DELETE FROM codes WHERE code = ?", (code,))
+    def update_family(self, family_id, change):
+        """Read, change and save in one step, so two requests at once cannot undo each other.
+        If change() raises, nothing is saved."""
+        with self._lock:
+            row = self._db.execute("SELECT data FROM families WHERE id = ?", (family_id,)).fetchone()
+            if not row:
+                return None
+            family = json.loads(row[0])
+            change(family)
+            self._db.execute("UPDATE families SET data = ? WHERE id = ?", (json.dumps(family), family_id))
+            self._db.commit()
+            return family
 
     def add_event(self, family_id, event):
         self._write("INSERT INTO events VALUES (?, ?, ?)", (family_id, event["id"], json.dumps(event)))
@@ -154,7 +145,7 @@ class SQLiteStorage:
 
 class DynamoStorage:
     """
-    families  : partition key "family_id" (pairing codes are stored here too, as "code#123456")
+    families  : partition key "family_id"
     events    : partition key "family_id", sort key "id"
     approvals and questions : partition key "family_id", sort key "id"
     Records are stored as one JSON string in "data", so numbers need no special handling.
@@ -174,39 +165,42 @@ class DynamoStorage:
         item = self._families.get_item(Key={"family_id": family_id}, ConsistentRead=True).get("Item")
         return json.loads(item["data"]) if item else None
 
-    def put_family(self, family):
-        self._families.put_item(Item={"family_id": family["family_id"], "data": json.dumps(family)})
-
-    def replace_family(self, family, previous):
+    def put_family(self, family, *, if_missing=False):
         from botocore.exceptions import ClientError
 
-        condition = {"ConditionExpression": "attribute_not_exists(family_id)"}
-        if previous is not None:
-            condition = {
-                "ConditionExpression": "#data = :previous",
-                "ExpressionAttributeNames": {"#data": "data"},
-                "ExpressionAttributeValues": {":previous": json.dumps(previous)},
-            }
+        item = {"family_id": family["family_id"], "data": json.dumps(family)}
+        if not if_missing:
+            self._families.put_item(Item=item)
+            return
         try:
-            self._families.put_item(
-                Item={"family_id": family["family_id"], "data": json.dumps(family)}, **condition,
-            )
+            self._families.put_item(Item=item, ConditionExpression="attribute_not_exists(family_id)")
         except ClientError as error:
-            if error.response["Error"]["Code"] == "ConditionalCheckFailedException":
-                return False
-            raise
-        return True
+            if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
 
-    def put_code(self, code, family_id, expires_at):
-        data = json.dumps({"family_id": family_id, "expires_at": expires_at})
-        self._families.put_item(Item={"family_id": f"code#{code}", "data": data})
+    def update_family(self, family_id, change):
+        """Read, change and save only if nobody saved in between; otherwise read again and retry."""
+        from botocore.exceptions import ClientError
 
-    def get_code(self, code):
-        item = self._families.get_item(Key={"family_id": f"code#{code}"}, ConsistentRead=True).get("Item")
-        return json.loads(item["data"]) if item else None
-
-    def delete_code(self, code):
-        self._families.delete_item(Key={"family_id": f"code#{code}"})
+        for attempt in range(5):
+            item = self._families.get_item(Key={"family_id": family_id}, ConsistentRead=True).get("Item")
+            if not item:
+                return None
+            family = json.loads(item["data"])
+            change(family)
+            try:
+                self._families.put_item(
+                    Item={"family_id": family_id, "data": json.dumps(family)},
+                    ConditionExpression="#data = :previous",
+                    ExpressionAttributeNames={"#data": "data"},
+                    ExpressionAttributeValues={":previous": item["data"]},
+                )
+                return family
+            except ClientError as error:
+                if error.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                    raise
+                time.sleep(0.01 * (attempt + 1))
+        raise RuntimeError("The family record is busy. Please try again.")
 
     def _newest(self, table, family_id, limit):
         from boto3.dynamodb.conditions import Key

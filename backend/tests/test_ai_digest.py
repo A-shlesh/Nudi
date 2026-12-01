@@ -5,6 +5,7 @@ import pytest
 from app import config, family
 from app.services import llm
 from app.storage import SQLiteStorage
+from tests.family_helpers import connect
 
 
 @pytest.fixture(autouse=True)
@@ -15,12 +16,8 @@ def fresh(tmp_path):
 
 
 def paired(client):
-    start = client.post("/family/pair/start", json={"elder_name": "Ajji"}).json()
-    join = client.post("/family/pair/join", json={"code": start["code"], "family_name": "Sushant"}).json()
-    elder = {"Authorization": f"Bearer {start['elder_token']}"}
-    helper = {"Authorization": f"Bearer {join['family_token']}"}
-    client.post("/family/pair/answer", json={"allow": True}, headers=elder)
-    return start["family_id"], elder, helper
+    """Start, join and allow. Returns (family_id, elder_headers, helper_headers)."""
+    return connect(client)
 
 
 def turn_on_ai(monkeypatch):
