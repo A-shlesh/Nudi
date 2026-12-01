@@ -1,4 +1,4 @@
-# Family Link events: only whitelisted kinds, only while paired and sharing,
+# Family Connect events: only whitelisted kinds, only while paired and sharing,
 # nothing extra (such as a url) is stored, and the feed shows plain sentences.
 
 import json
@@ -7,6 +7,7 @@ import pytest
 
 from app import family
 from app.storage import SQLiteStorage
+from tests.family_helpers import connect
 
 
 @pytest.fixture(autouse=True)
@@ -15,16 +16,9 @@ def fresh_db(tmp_path):
     family.reset_rate_limit()
 
 
-def bearer(token):
-    return {"Authorization": f"Bearer {token}"}
-
-
 def pair(client, allow=True):
-    started = client.post("/family/pair/start", json={"elder_name": "Ajji"}).json()
-    joined = client.post("/family/pair/join", json={"code": started["code"], "family_name": "Sushant"}).json()
-    if allow:
-        client.post("/family/pair/answer", json={"allow": True}, headers=bearer(started["elder_token"]))
-    return bearer(started["elder_token"]), bearer(joined["family_token"]), started["family_id"]
+    family_id, elder, helper = connect(client, allow=allow)
+    return elder, helper, family_id
 
 
 def feed(client, family_headers, family_id):

@@ -15,7 +15,7 @@
 // seconds. Phone scammers say "just click through the warning"; the pause
 // gives the person time to think, and the family is told afterwards.
 
-import type { ApprovalStatus, Decision, FamilyState, TrustResult } from "../types";
+import type { ApprovalReply, Decision, FamilyState, TrustResult } from "../types";
 import { addHistory, type HistoryItem } from "./history";
 import { t } from "./i18n";
 import { askBackground } from "./messages";
@@ -90,7 +90,7 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
 
   const family = await askBackground<FamilyState>({ type: "family:state" }).catch(() => null);
   const familyReady = family?.status === "paired" && family.sharingOn;
-  const familyName = family?.familyName ?? t("family.yours");
+  let familyName = family?.familyName ?? t("family.yours"); // becomes the person who answered
   const amount = findAmount(actionLabel);
   const site = pageTrust?.domain ?? location.hostname;
 
@@ -351,9 +351,9 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
           ageDays: pageTrust?.domain_age_days ?? null,
         });
         polling = window.setInterval(async () => {
-          const status = await askBackground<ApprovalStatus>({ type: "family:approval-status", approvalId: approval_id }).catch(
-            () => "pending" as ApprovalStatus,
-          );
+          const { status, decidedBy } = await askBackground<ApprovalReply>({ type: "family:approval-status", approvalId: approval_id })
+            .catch((): ApprovalReply => ({ status: "pending", decidedBy: null }));
+          if (decidedBy) familyName = decidedBy;
           if (status === "approved") {
             window.clearInterval(polling);
             showCheck(true);

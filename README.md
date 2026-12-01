@@ -207,10 +207,11 @@ npm run build
 4. Open **What Nudi stopped** in the side panel: the scam website and the payment are listed with the reasons and **High risk**.
 5. Under the verdict, tap **I think this website is fine**. Without Family Link, Nudi says only a family member can mark a scam website as fine.
 
-**Family Link** (the full story):
-1. In the side panel, scroll to **Family** and tap **Connect family**. A 6-digit code appears.
-2. On a phone or a second browser window, open the dashboard (see below), type a name and the code, and tap **Connect**.
-3. Nudi asks **"Sushant wants to connect. Allow?"**. Tap **Allow**. The header shows **Sharing with family: ON**.
+**Family Connect** (the full story):
+1. In the side panel, scroll to **Family** and tap **Add family**. A QR code and a **Send on WhatsApp** button appear.
+2. On a phone, scan the QR code with the camera (or open the WhatsApp link). The dashboard opens already invited. Type a name and tap **Join**.
+3. Nudi says **"Sushant wants to help you. Allow?"**. Tap **Allow**. The header shows **Sharing with family: ON**. Tap **Add another person** to connect as many people as you like; **Remove** cuts off one person at once.
+   Approvals go to everyone connected. The first answer decides, and the others see who answered.
 4. On the scam page tap Pay, then **Ask Sushant first**. Nudi shows and says **"Waiting for Sushant…"**.
 5. Under **Needs you now**, the dashboard shows the amount, website, Nudi’s reasons, and **Approve** / **Block**.
 6. Tap **Block**. Nudi says **"Sushant said no… No money was spent."** The dashboard's weekly strip shows the payment stopped and the money saved.
@@ -223,7 +224,7 @@ npm run build
 3. The question and reply appear in the side panel. Turn on Read aloud to hear new replies automatically, or tap **Hear reply**. Playback uses a voice installed on the device for that language.
 4. To enable **Call**, save a phone number with its country code under **Phone number for the Call button** on the dashboard. The extension opens the device’s dialer. If a question is unanswered after three minutes, Nudi shows when to wait and when to stop before paying.
 
-**Dashboard on a phone (same Wi-Fi)**: start the backend so other devices can reach it, then open `http://<your-laptop-IP>:8787/dashboard/` on the phone. Find the IP with `ipconfig` (IPv4 Address). Windows may ask to allow Python through the firewall: allow it for **Private** networks.
+**Dashboard on a phone (same Wi-Fi)**: start with `./start.sh --lan` (or `.\start.ps1 -Lan`) so the phone can reach the laptop and the QR code points at the laptop's Wi-Fi address (`NUDI_PUBLIC_URL`). For a stage demo, set `NUDI_DEMO_FAMILY=1` in `backend/.env`: Sushant is already connected and the terminal prints his dashboard link. Otherwise open `http://<your-laptop-IP>:8787/dashboard/` on the phone. Find the IP with `ipconfig` (IPv4 Address). Windows may ask to allow Python through the firewall: allow it for **Private** networks.
 
 ```powershell
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8787
@@ -349,7 +350,7 @@ sam delete --stack-name nudi --region ap-southeast-2
 - **What Nudi stopped** and **websites marked as fine** are stored only in this Chrome profile. They are never sent anywhere.
 - **"Explain this"** sends only the words you selected (up to 500 characters), with private numbers hidden.
 - **Family Link** shares only: a task was started, a warning level was shown, an extra was removed (and the amount saved), a payment help request (website domain, amount, Nudi's reasons), a "this website is fine" request (website domain only), and whether a payment was made, stopped, or made after a warning ("pay anyway"). On **Ask family**, it shares the question you choose to send along with the website domain and Nudi’s short summary. Passwords, codes, payment credentials and entries on other websites are private. The elder must tap **Allow** before anything is shared, sees **Sharing with family: ON**, and can pause sharing at any time.
-- Family Link uses separate secret tokens for the elder and the family member. Pairing codes work once, expire after 10 minutes, and wrong guesses are limited.
+- Family Connect uses separate secret tokens for the elder and each helper. Invites are long random links that work once and expire after 10 minutes; the secret sits after the `#`, so it never reaches server logs. The elder must still tap **Allow** for every person, even if an invite link is forwarded.
 - **Talk** uses Chrome's built-in speech recognition, which sends the audio to Google to turn it into text. It only listens while the Talk button is red.
 
 ## Who pays for Nudi

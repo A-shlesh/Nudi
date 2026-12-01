@@ -1,23 +1,25 @@
-// Family Link pairing, events, approvals and questions in the background worker.
+// Family Connect in the background worker: invites, helpers, events, approvals and questions.
 // Sharing covers selected events, approval details, and questions the elder sends with a domain and summary.
 // Form values, credentials and full page URLs are kept out of these messages.
 
 import { BACKEND_URL } from "../config";
-import type { ApprovalStatus, BackgroundRequest, FamilyEvent, FamilyInbox, FamilyQuestion, FamilyState } from "../types";
+import type { ApprovalReply, ApprovalStatus, BackgroundRequest, FamilyEvent, FamilyHelper, FamilyInbox, FamilyInvite, FamilyQuestion, FamilyState } from "../types";
 import { getJson, postForJson } from "./api";
 import { redactFamilyText } from "./sanitize";
 
-// Keep the existing local pairing and give each cloud backend its own pairing.
-const STORAGE_KEY = BACKEND_URL === "http://localhost:8787" ? "nudiFamily" : `nudiFamily:${BACKEND_URL}`;
+// Each backend gets its own family.
+const STORAGE_KEY = BACKEND_URL === "http://localhost:8787" ? "nudiFamilyConnect" : `nudiFamilyConnect:${BACKEND_URL}`;
 const DEFAULT_STATE: FamilyState = {
   familyId: null,
   elderToken: null,
   elderName: "Ajji",
-  familyName: null,
-  status: "none",
   sharingOn: true,
-  pairCode: null,
+  helpers: [],
+  status: "none",
+  familyName: null,
 };
+
+type ServerState = { family_id: string; elder_name: string; sharing_on: boolean; helpers: FamilyHelper[] };
 
 async function load(): Promise<FamilyState> {
   const stored = await chrome.storage.local.get(STORAGE_KEY);
@@ -29,23 +31,27 @@ async function save(state: FamilyState): Promise<FamilyState> {
   return state;
 }
 
-/** Ask the backend whether someone has entered our code yet. */
+/** Fill in the fields the rest of Nudi reads: who is connected, and what to call them. */
+function withServer(state: FamilyState, server: ServerState): Promise<FamilyState> {
+  const connected = server.helpers.filter((helper) => helper.status === "connected");
+  return save({
+    ...state,
+    familyId: server.family_id,
+    sharingOn: server.sharing_on,
+    helpers: server.helpers,
+    status: connected.length ? "paired" : "none",
+    familyName: connected.length === 1 ? connected[0].name : null, // several: messages say "your family"
+  });
+}
+
+/** Ask the backend who is connected or waiting. */
 async function refresh(state: FamilyState): Promise<FamilyState> {
-  if (!state.elderToken || state.status === "none") return state;
+  if (!state.elderToken) return state;
   try {
-    const reply = await getJson<{ status: string; family_name: string | null; sharing_on: boolean }>(
-      "/family/pair/status",
-      state.elderToken,
-    );
-    if (reply.status === "expired" || reply.status === "rejected" || reply.status === "unpaired") return save({ ...DEFAULT_STATE, elderName: state.elderName });
-    return save({
-      ...state,
-      status: reply.status as FamilyState["status"],
-      familyName: reply.family_name,
-      sharingOn: reply.sharing_on,
-      pairCode: reply.status === "paired" ? null : state.pairCode,
-    });
-  } catch {
+    return await withServer(state, await getJson<ServerState>("/family/state", state.elderToken));
+  } catch (error) {
+    // 401: this family no longer exists on the backend, so start fresh next time.
+    if (String(error).includes("401")) return save({ ...DEFAULT_STATE, elderName: state.elderName });
     return state; // backend offline: keep what we know
   }
 }
@@ -63,49 +69,55 @@ function eventBody(event: FamilyEvent): Record<string, unknown> {
   return body;
 }
 
+async function elderCall(state: FamilyState, method: string, path: string, body?: unknown): Promise<FamilyState> {
+  const response = await fetch(`${BACKEND_URL}${path}`, {
+    method,
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.elderToken}` },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`Backend error ${response.status}`);
+  return withServer(state, (await response.json()) as ServerState);
+}
+
 export async function handleFamily(request: BackgroundRequest): Promise<unknown> {
-  const state = await load();
+  let state = await load();
 
   switch (request.type) {
     case "family:state":
       return refresh(state);
 
-    case "family:start": {
-      const reply = await postForJson<{ family_id: string; code: string; elder_token: string }>(
-        "/family/pair/start",
-        { elder_name: request.elderName },
+    case "family:invite": {
+      // The family is created the first time she taps Add family.
+      if (!state.elderToken) {
+        const started = await postForJson<{ family_id: string; elder_token: string }>(
+          "/family/start",
+          { elder_name: request.elderName },
+        );
+        state = await save({ ...DEFAULT_STATE, elderName: request.elderName, familyId: started.family_id, elderToken: started.elder_token });
+      }
+      const reply = await postForJson<{ invite_url: string; qr_image: string; expires_in_seconds: number }>(
+        "/family/invite", {}, state.elderToken!,
       );
-      return save({
-        ...DEFAULT_STATE,
-        elderName: request.elderName,
-        familyId: reply.family_id,
-        elderToken: reply.elder_token,
-        pairCode: reply.code,
-        status: "waiting",
-      });
+      return { inviteUrl: reply.invite_url, qrImage: reply.qr_image, expiresAt: Date.now() + reply.expires_in_seconds * 1000 } satisfies FamilyInvite;
     }
 
-    case "family:answer": {
-      await postForJson("/family/pair/answer", { allow: request.allow }, state.elderToken ?? "");
-      return refresh(state);
-    }
+    case "family:answer":
+      return elderCall(state, "POST", `/family/helpers/${encodeURIComponent(request.helperId)}/answer`, { allow: request.allow });
+
+    case "family:remove":
+      return elderCall(state, "DELETE", `/family/helpers/${encodeURIComponent(request.helperId)}`);
 
     case "family:sharing": {
       await postForJson("/family/sharing", { on: request.on }, state.elderToken ?? "");
       return save({ ...state, sharingOn: request.on });
     }
 
-    case "family:disconnect":
-      // Tell the backend first, so the family member's access really ends.
-      if (state.elderToken) await postForJson("/family/unpair", {}, state.elderToken).catch(() => {});
-      return save({ ...DEFAULT_STATE, elderName: state.elderName });
-
     case "family:event":
       if (!canShare(state)) return { stored: false };
       return postForJson("/events", eventBody(request.event), state.elderToken!).catch(() => ({ stored: false }));
 
     case "family:ask-approval": {
-      if (state.status !== "paired" || !state.sharingOn) throw new Error("Family is not connected");
+      if (!canShare(state)) throw new Error("Family is not connected");
       return postForJson<{ approval_id: string }>(
         "/approvals",
         // The backend writes the reasons itself from the site and its age.
@@ -117,10 +129,10 @@ export async function handleFamily(request: BackgroundRequest): Promise<unknown>
     case "family:questions":
       return state.status === "paired" && state.elderToken
         ? getJson<FamilyInbox>("/family/questions", state.elderToken)
-        : { questions: [], call_number: null };
+        : { questions: [], calls: [] };
 
     case "family:send-question":
-      if (!canShare(state)) throw new Error("Family Link is not on.");
+      if (!canShare(state)) throw new Error("Family sharing is not on.");
       return postForJson<FamilyQuestion>("/family/questions", {
         id: request.id,
         question: redactFamilyText(request.question),
@@ -130,8 +142,10 @@ export async function handleFamily(request: BackgroundRequest): Promise<unknown>
       }, state.elderToken!);
 
     case "family:approval-status": {
-      const reply = await getJson<{ status: ApprovalStatus }>(`/approvals/${request.approvalId}`, state.elderToken ?? "");
-      return reply.status;
+      const reply = await getJson<{ status: ApprovalStatus; decided_by: string | null }>(
+        `/approvals/${request.approvalId}`, state.elderToken ?? "",
+      );
+      return { status: reply.status, decidedBy: reply.decided_by } satisfies ApprovalReply;
     }
   }
   return null;

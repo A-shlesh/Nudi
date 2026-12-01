@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Nudi's phone-friendly Family Link dashboard. -->
+<!-- Nudi's phone-friendly Family Connect dashboard. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -27,16 +27,22 @@
       </div>
     </header>
 
-    <main id="pair-screen" class="screen" hidden>
-      <h1 data-text="connectTitle"></h1>
-      <p class="muted" data-text="pairInstructions"></p>
-      <form id="pair-form" class="card stack">
+    <main id="start-screen" class="screen" hidden>
+      <h1 data-text="startTitle"></h1>
+      <p class="feedback error" id="start-error" role="alert"></p>
+      <div class="card stack">
+        <p data-text="startHelp"></p>
+      </div>
+      <p class="muted" data-text="pairPrivacy"></p>
+    </main>
+
+    <main id="join-screen" class="screen" hidden>
+      <h1 data-text="joinTitle"></h1>
+      <form id="join-form" class="card stack">
         <label for="name" data-text="name"></label>
-        <input id="name" value="Sushant" maxlength="40" autocomplete="given-name" required />
-        <label for="code" data-text="code"></label>
-        <input id="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required />
-        <button class="btn primary" type="submit" data-text="connect"></button>
-        <p class="feedback error" id="pair-error" role="alert"></p>
+        <input id="name" maxlength="40" autocomplete="given-name" required />
+        <button class="btn primary" type="submit" data-text="join"></button>
+        <p class="feedback error" id="join-error" role="alert"></p>
       </form>
       <p class="muted" data-text="pairPrivacy"></p>
     </main>
@@ -45,13 +51,14 @@
       <div class="card stack">
         <h1 id="wait-title"></h1>
         <p data-text="waitInstructions"></p>
-        <button id="cancel-pair" class="btn secondary" type="button" data-text="cancelPair"></button>
+        <button id="cancel-join" class="btn secondary" type="button" data-text="cancelJoin"></button>
       </div>
     </main>
 
     <main id="feed-screen" class="screen" hidden>
       <div class="feed-heading">
         <p id="sharing" class="pill"></p>
+        <p id="helpers" class="muted"></p>
         <h1 id="needs-title" tabindex="-1" data-text="needs"></h1>
         <p id="request-count" class="muted" role="status"></p>
       </div>
