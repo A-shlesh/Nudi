@@ -26,7 +26,7 @@ _SAFETY = ["safe", "scam", "fraud", "trust", "real", "fake", "ಸುರಕ್ಷ
            "सुरक्षित", "धोखा", "फर्जी", "फ़र्ज़ी", "नकली", "असली"]
 _AMOUNT_WORDS = ["how much", "amount", "total", "cost", "price", "pay", "ಎಷ್ಟು", "ಮೊತ್ತ", "ಹಣ", "ಪಾವತಿ",
                  "कितना", "कितने", "रकम", "राशि", "भुगतान"]
-_DATE_WORDS = ["when", "due", "last date", "date", "deadline", "ಯಾವಾಗ", "ದಿನಾಂಕ", "कब", "तारीख", "तिथि"]
+_DATE_WORDS = ["when", "due", "last date", "date", "deadline", "ಯಾವಾಗ", "ದಿನಾಂಕ", "ಕೊನೆಯ ದಿನ", "कब", "तारीख", "तिथि"]
 
 
 def _is_about(question: str, words: list[str]) -> bool:
@@ -79,10 +79,11 @@ def _topic_answer(question: str, page: PageSnapshot, language: SpeechLanguage) -
         return say(language, "otp")
     if _is_about(q, _SAFETY):
         return _answer_safety(page, language)
-    if _is_about(q, _AMOUNT_WORDS):
-        return _answer_amount(text, language)
+    # Dates before amounts: "When is the payment due?" is about the date, not the amount.
     if _is_about(q, _DATE_WORDS):
         return _answer_due_date(text, language)
+    if _is_about(q, _AMOUNT_WORDS):
+        return _answer_amount(text, language)
     return None
 
 
