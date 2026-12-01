@@ -101,10 +101,18 @@ section, so it works offline.
 
 ## Demo page
 
-[`demo/`](demo/) is a plain HTML/CSS/JS page: paste a public GitHub repository and a problem
-statement, and see the detected type, stack and features, with the rendered section next to the
-raw markdown. It uses the same `rules.json` (rules only, no model, nothing leaves the browser
-except the requests to GitHub). Serve the folder and open the page:
+[`demo/`](demo/) is a plain HTML/CSS/JS dashboard for trying the rules on any public GitHub
+repository:
+
+- Paste a repository (or click an example) and, optionally, a problem statement.
+- See the project type, file count, technologies and features at a glance.
+- **How the type was decided:** the points each type scored against the line of 3.
+- The README section side by side as rendered markdown and raw text, with Copy and Download.
+- Light and dark themes (follows the system, or the toggle), works on a phone, with loading
+  placeholders and plain error messages (bad address, private repo, GitHub's hourly limit, no internet).
+
+It uses the same `rules.json` and runs the rules only, in the browser. Nothing leaves the
+browser except the requests to GitHub and the Inter / JetBrains Mono fonts from Google Fonts.
 
 ```bash
 cd tools/readme-gen
@@ -125,4 +133,4 @@ without signing in; the page says so if the limit is reached.
 | `merge.py` | Writes only between the markers |
 | `generate.py` | Entry point: detect, write, merge |
 | `publish.sh` | Opens the pull request or commits |
-| `demo/` | The demo page (`index.html`, `demo.css`, `demo.js`, `markdown.js`) |
+| `demo/` | The demo page: `index.html`, `demo.css`, `demo.js` (page), `detect.js` (rules), `markdown.js` |
