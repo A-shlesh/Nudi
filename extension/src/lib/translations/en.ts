@@ -116,7 +116,7 @@ export const en = {
   "history.warnAgain": "Warn me again",
   "history.trustedAt": "Marked by {person}, {date}",
   "history.clear": "Clear this list",
-  "history.private": "This list stays on this computer. It is never sent to anyone.",
+  "history.private": "When family sharing is on, your family can see this list too.",
   "family.sharedTitle": "What does my family see?",
   "family.sharedTask": "When you start a task with Nudi",
   "family.sharedScam": "When Nudi warns you about a scam",

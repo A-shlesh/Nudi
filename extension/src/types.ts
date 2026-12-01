@@ -175,6 +175,7 @@ export type BackgroundRequest =
   | { type: "health" }
   | { type: "voice:claim"; id: string }
   | { type: "family:state" }
+  | { type: "family:history" }
   | { type: "family:safety"; fresh?: boolean }
   | { type: "family:safety-answer"; kind: "block" | "limit"; id: string; accept: boolean }
   | { type: "family:invite"; elderName: string }

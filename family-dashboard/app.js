@@ -277,6 +277,40 @@ function drawHistory() {
   $("empty").hidden = history.length > 0;
 }
 
+// "What Nudi stopped": Ajji's own list from her browser. One short line each; tap for the reasons.
+// Red = Nudi stopped it or it was a scam website; amber = she went ahead after a warning.
+const openStopped = new Set(); // keep tapped items open when the feed refreshes
+
+function stoppedLine(item) {
+  const amount = item.amount ? " " + t("stoppedAmount", { amount: item.amount }) : "";
+  const text = {
+    scam_site: t("stoppedScam"),
+    stopped: t("stoppedPayment") + amount,
+    family_no: t("stoppedFamily") + amount,
+    paid_anyway: t("stoppedPaid") + amount,
+  }[item.what];
+  return text + " · " + item.site;
+}
+
+function drawStopped() {
+  const items = [...(feed.stopped ?? [])].sort((a, b) => b.at - a.at);
+  $("stopped").replaceChildren(...items.map((item) => {
+    const key = item.at + item.site;
+    const row = element("li", "stopped-item " + (item.what === "paid_anyway" ? "caution" : "danger"));
+    const details = element("details");
+    details.open = openStopped.has(key);
+    details.ontoggle = () => (details.open ? openStopped.add(key) : openStopped.delete(key));
+    const summary = element("summary");
+    summary.append(element("span", "", stoppedLine(item)), timeNode(Math.round(item.at / 1000)));
+    const why = element("ul", "stopped-reasons");
+    for (const reason of item.reasons.length ? item.reasons : [t("stoppedNoReason")]) why.append(element("li", "", reason));
+    details.append(summary, element("p", "detail", t("stoppedWhy")), why);
+    row.append(details);
+    return row;
+  }));
+  $("stopped-empty").hidden = items.length > 0;
+}
+
 async function drawDigest() {
   if (!feed || !$("digest").open) return;
   const summary = feed.summary;
@@ -308,6 +342,7 @@ function drawFeed() {
   lastPhone = feed.call_number ?? "";
   drawRequests();
   drawHistory();
+  drawStopped();
   void drawDigest();
 }
 

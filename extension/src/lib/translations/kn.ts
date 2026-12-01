@@ -118,7 +118,7 @@ export const kn = {
   "history.warnAgain": "ಮತ್ತೆ ಎಚ್ಚರಿಸಿ",
   "history.trustedAt": "ಗುರುತಿಸಿದವರು: {person}, {date}",
   "history.clear": "ಈ ಪಟ್ಟಿಯನ್ನು ಖಾಲಿ ಮಾಡಿ",
-  "history.private": "ಈ ಪಟ್ಟಿ ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲೇ ಉಳಿಯುತ್ತದೆ. ಇದನ್ನು ಯಾರಿಗೂ ಕಳುಹಿಸುವುದಿಲ್ಲ.",
+  "history.private": "ಕುಟುಂಬದೊಂದಿಗೆ ಹಂಚಿಕೆ ಆನ್ ಇದ್ದಾಗ, ನಿಮ್ಮ ಕುಟುಂಬವೂ ಈ ಪಟ್ಟಿಯನ್ನು ನೋಡಬಹುದು.",
   "family.sharedTitle": "ನನ್ನ ಕುಟುಂಬಕ್ಕೆ ಏನು ಕಾಣುತ್ತದೆ?",
   "family.sharedTask": "ನೀವು ನುಡಿಯೊಂದಿಗೆ ಕೆಲಸ ಪ್ರಾರಂಭಿಸಿದಾಗ",
   "family.sharedScam": "ನುಡಿ ವಂಚನೆಯ ಬಗ್ಗೆ ಎಚ್ಚರಿಸಿದಾಗ",

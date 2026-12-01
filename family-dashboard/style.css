@@ -107,6 +107,13 @@ textarea { display: block; min-height: 5.25rem; resize: vertical; }
 .events { list-style: none; margin: 0; padding: 0; }
 .event { display: flex; gap: .25rem 1rem; flex-wrap: wrap; justify-content: space-between; padding: .64rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .event time { color: var(--muted); font-size: .85rem; }
+/* What Nudi stopped: red = stopped or scam, amber = paid after a warning. Tap for the reasons. */
+.stopped-item { border-inline-start: .35rem solid var(--danger); background: var(--danger-tint); border-radius: .5rem; margin-bottom: .5rem; }
+.stopped-item.caution { border-inline-start-color: #8a5a00; background: #fdf3dc; }
+.stopped-item summary { display: flex; gap: .25rem 1rem; flex-wrap: wrap; justify-content: space-between; padding: .64rem .75rem; cursor: pointer; font-weight: 700; overflow-wrap: anywhere; }
+.stopped-item summary time { color: var(--muted); font-size: .85rem; font-weight: 400; }
+.stopped-item details > :not(summary) { margin-inline: .75rem; }
+.stopped-reasons { margin-top: .25rem; padding-bottom: .75rem; }
 .settings { border-top: 1px solid var(--line); margin-top: .8rem; padding-top: .15rem; }
 .settings summary { min-height: 44px; padding-block: .45rem; font-weight: 700; color: var(--brand); }
 .settings form, .settings > p { padding-bottom: .55rem; }

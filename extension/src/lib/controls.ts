@@ -14,6 +14,7 @@ export interface ControlsOptions {
   readText: () => string; // what "Read aloud" should say
   onHeard: (said: string) => void; // what to do with words the user spoke
   onLanguageChange: () => void;
+  settingsExtra?: HTMLElement; // shown at the end of Settings
 }
 
 function setLabel(button: HTMLElement, iconHtml: HTMLElement, text: string): void {
@@ -76,7 +77,7 @@ export function buildControls(options: ControlsOptions): HTMLElement {
     );
   };
 
-  const settings = buildSettings(options.app, options.onLanguageChange);
+  const settings = buildSettings(options.app, options.onLanguageChange, options.settingsExtra);
   const mainRow = el("div", "controls-row");
   mainRow.append(read, talk, settings.button);
 
