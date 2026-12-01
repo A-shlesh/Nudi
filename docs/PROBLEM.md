@@ -30,4 +30,3 @@ is stopped. Everything must still work with no AI key and no internet.
 
 Elderly people using websites on their own, and the family members who look out for them.
 
-For the developers on the team, the repository also ships a git hook that suggests commit messages and a GitHub Action that keeps this README up to date, both usable from the command line.
