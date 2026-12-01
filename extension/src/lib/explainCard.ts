@@ -8,6 +8,7 @@
 import type { ExplainResponse } from "../types";
 import { t } from "./i18n";
 import { askBackground } from "./messages";
+import { addPanelClose, focusPanelControls } from "./panelBoxes";
 import { redactText } from "./sanitize";
 import { getSettings } from "./settings";
 import { el } from "./ui";
@@ -33,11 +34,11 @@ function draw(): void {
   card.setAttribute("aria-label", t("explain.title"));
   const answer = el("div", "explain-answer", state.loading ? t("explain.wait") : (state.answer ?? t("explain.unavailable")));
   answer.setAttribute("role", "status");
-  const close = el("button", "link-btn", t("common.close"));
-  close.onclick = clearExplain;
-  const top = el("div", "explain-top");
-  top.append(el("div", "answer-who", t("explain.question")), close);
-  card.append(top, el("blockquote", "answer-quote", state.quote));
+  card.append(el("div", "answer-who", t("explain.question")), el("blockquote", "answer-quote", state.quote));
+  addPanelClose(card, () => {
+    clearExplain();
+    focusPanelControls();
+  });
   if (state.loading) {
     const waiting = el("div", "waiting small");
     waiting.append(el("div", "spinner"), answer);
@@ -45,7 +46,9 @@ function draw(): void {
   } else {
     card.append(el("div", "answer-who", t("common.says")), answer);
   }
+  const restoreClose = slot.contains(document.activeElement);
   slot.replaceChildren(card);
+  if (restoreClose) card.querySelector<HTMLButtonElement>(".panel-close")?.focus();
 }
 
 /** A fresh place for the card. Call this each time the panel is drawn. */
@@ -67,7 +70,7 @@ export async function startExplain(text: string, pageTitle: string): Promise<voi
   const myRun = ++run;
   state = { quote: clean.length > 160 ? `${clean.slice(0, 160)}…` : clean, answer: null, loading: true };
   draw();
-  slot?.scrollIntoView({ behavior: "smooth", block: "start" });
+  slot?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
 
   const result = await askBackground<ExplainResponse>({ type: "explain", text: clean, pageTitle, language: getSettings().language }).catch(() => null);
   if (myRun !== run) return; // closed, or a newer request came in

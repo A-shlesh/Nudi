@@ -1,13 +1,4 @@
-// Nudi's design system: all the CSS for the side panel, the "Open Nudi" tab,
-// the spotlight and the payment dialog.
-//
-// Accessibility choices (on purpose, not decoration):
-//   - Atkinson Hyperlegible font, made for people with low vision
-//   - text is 18px or bigger, and can be made 15% / 30% bigger
-//   - every text color has at least 7:1 contrast (WCAG AAA)
-//   - every button is at least 56px tall and looks pressable (bottom edge)
-//   - keyboard focus is a thick yellow highlight that is hard to miss
-//   - animations are switched off if the computer asks for less motion
+// Styles the panel and on-page overlays.
 
 import { FONT_FAMILY } from "./fonts";
 
@@ -37,9 +28,20 @@ export const STYLES = `
   .app * { box-sizing: border-box; font-family: inherit; }
 
   /* Every interactive thing gets the same, very visible focus style. */
-  .app button:focus-visible, .app input:focus-visible {
+  .app :is(button, input, select, summary, a):focus-visible {
     outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--focus);
   }
+
+  .panel :is(button, summary, a, select):active:not(:disabled) { filter: brightness(0.86); }
+  .panel .panel-box { position: relative; }
+  .panel details:not([open]) > .panel-close { display: none; }
+  .panel details[open] > summary { padding-inline-end: 64px; }
+  .panel .answer-quote.panel-box { min-height: 54px; }
+  .panel .panel-close { width: 44px; height: 44px; inset: 6px 6px auto auto; }
+  .panel details[open] > :not(summary, .panel-close) { animation: fade-up 0.18s ease both; }
+  .panel :is(.notice, .voice-question, .explain-card, .answer-quote).panel-box { padding-inline-end: 60px; }
+  .speech-settings[open] > summary { min-height: 54px; }
+  .shared-details[open] > summary { min-height: 54px; }
 
   /* ================= Side panel ================= */
   .panel {
@@ -66,7 +68,7 @@ export const STYLES = `
   .header-btn:hover { background: rgba(255, 255, 255, 0.12); border-color: #fff; }
   .header .header-btn:focus-visible { outline: 3px solid var(--focus); box-shadow: none; }
 
-  .body { flex: 1; overflow-y: auto; padding: 20px 20px 28px; }
+  .body { flex: 1; overflow-y: auto; padding: 20px 20px 28px; overflow-wrap: anywhere; }
   .body h2 { font-size: calc(21px * var(--scale)); font-weight: 700; margin: 30px 0 12px; line-height: 1.25; }
   .summary { margin: 18px 0 0; }
   .muted { color: var(--ink-2); }
@@ -94,6 +96,9 @@ export const STYLES = `
 
   /* ================= Big choices ================= */
   .choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .choices:has(+ .extra-choices[open]) { display: none; }
+  .extra-choice-controls { display: flex; flex-wrap: wrap; gap: 12px; }
+  .extra-choice-controls:empty { display: none; }
   .choice { animation: fade-up 0.3s ease both; }
   .choice-btn {
     width: 100%; min-height: 68px; display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 14px;
@@ -166,10 +171,10 @@ export const STYLES = `
   /* ================= Bottom controls ================= */
   .controls { flex: none; padding: 14px 20px 16px; background: var(--paper); border-top: 1px solid var(--line); display: grid; gap: 12px; }
   .controls-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .controls .btn { width: 100%; font-size: 17px; padding: 6px 12px; overflow-wrap: anywhere; }
+  .controls .btn { width: 100%; font-size: calc(17px * var(--scale)); padding: 6px 12px; overflow-wrap: anywhere; }
   .btn.listening { background: var(--danger); box-shadow: 0 4px 0 #6e0f12; color: #fff; border-color: var(--danger); }
   .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .speech-settings > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+  .speech-settings > summary { cursor: pointer; font-weight: 700; padding: 6px 0; min-height: 44px; }
   .speech-settings > .speech-settings-body { max-height: 34vh; overflow: auto; padding: 4px; }
   .speech-settings-body:not([hidden]) { display: grid; gap: 6px; }
   .speech-settings select, .speech-settings button {
@@ -366,8 +371,6 @@ export const STYLES = `
     margin-bottom: 16px; padding: 14px 16px; border-radius: 12px;
     background: var(--paper); border: 2px solid var(--brand); animation: fade-up 0.2s ease;
   }
-  .explain-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .explain-top .link-btn { min-height: 44px; }
   .explain-answer { font-size: calc(19px * var(--scale)); }
 
   /* What happens if you pay here (under the verdict) */
