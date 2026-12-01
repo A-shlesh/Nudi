@@ -8,6 +8,8 @@ import { buildSpeechSettings } from "./speechSettings";
 import { el, iconButton, iconSpan } from "./ui";
 import { speakAlways, stopSpeaking, watchSpeaking } from "./voice";
 
+const LISTEN_LOCALES = { en: "en-IN", kn: "kn-IN", hi: "hi-IN" };
+
 export interface ControlsOptions {
   app: HTMLElement; // the panel's root box, where the text size is applied
   readText: () => string; // what "Read aloud" should say
@@ -37,7 +39,18 @@ export function buildControls(options: ControlsOptions): HTMLElement {
     speaking = isSpeaking;
     setLabel(read, iconSpan(isSpeaking ? "stop" : "speaker"), t(isSpeaking ? "settings.stop" : "settings.read"));
   });
-  read.onclick = () => (speaking ? stopSpeaking() : speakAlways(options.readText(), getSettings().language));
+  const voiceStatus = el("p", "speech-sample");
+  voiceStatus.hidden = true;
+  voiceStatus.setAttribute("role", "status");
+  read.onclick = async () => {
+    voiceStatus.hidden = true;
+    if (speaking) return stopSpeaking();
+    const language = getSettings().language;
+    if (await speakAlways(options.readText(), language) === false) {
+      voiceStatus.textContent = t("settings.noAudio", {}, language);
+      voiceStatus.hidden = false;
+    }
+  };
 
   // --- Talk (voice commands and questions) ---
   const talk = iconButton("btn secondary", "mic", t("settings.talk"));
@@ -51,7 +64,9 @@ export function buildControls(options: ControlsOptions): HTMLElement {
     talk.classList.add("listening");
     setLabel(talk, iconSpan("mic"), t("settings.listening"));
     listenOnce(
-      options.onHeard,
+      (said) => {
+        if (talk.isConnected && getSettings().language === language) options.onHeard(said);
+      },
       () => {
         talk.classList.remove("listening");
         setLabel(talk, iconSpan("mic"), t("settings.talk"));
@@ -62,6 +77,7 @@ export function buildControls(options: ControlsOptions): HTMLElement {
         speakAlways(t("settings.microphone", {}, language), language);
         chrome.tabs.create({ url: chrome.runtime.getURL("mic-permission.html") });
       },
+      LISTEN_LOCALES[language],
     );
   };
 
@@ -109,6 +125,6 @@ export function buildControls(options: ControlsOptions): HTMLElement {
   const privacy = el("div", "privacy-line");
   privacy.append(iconSpan("shield", 18), el("span", "", t("settings.privacy")));
 
-  controls.append(mainRow, settingsRow, buildSpeechSettings(options.onLanguageChange), privacy);
+  controls.append(mainRow, voiceStatus, settingsRow, buildSpeechSettings(options.onLanguageChange), privacy);
   return controls;
 }

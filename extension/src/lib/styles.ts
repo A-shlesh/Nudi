@@ -70,6 +70,20 @@ export const STYLES = `
 
   .body { flex: 1; overflow-y: auto; padding: 20px 20px 28px; overflow-wrap: anywhere; }
   .body h2 { font-size: calc(21px * var(--scale)); font-weight: 700; margin: 30px 0 12px; line-height: 1.25; }
+  .confused { margin-bottom: 16px; }
+  .confused-trigger { width: 100%; }
+  .confused-dialog {
+    width: min(390px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
+    padding: 18px; border: 2px solid var(--brand); border-radius: 12px; color: var(--ink);
+    background: var(--paper); overflow-wrap: anywhere; animation: fade-up 0.2s ease both;
+  }
+  .confused-dialog::backdrop { background: rgb(26 26 26 / 48%); }
+  .body .confused-dialog h2 { margin: 0 48px 12px 0; }
+  .confused-recap p { margin: 0 0 12px; }
+  .confused-actions { display: grid; gap: 12px; }
+  .confused-actions button { min-width: 0; }
+  .confused-dialog > .muted { margin: 10px 0 0; }
+  .confused-dialog > .muted:empty { display: none; }
   .summary { margin: 18px 0 0; }
   .muted { color: var(--ink-2); }
 
@@ -359,11 +373,16 @@ export const STYLES = `
 
   /* AI features */
   .ai-note { margin: 10px 0 0; font-size: 14px; color: var(--ink-2); }
-  .ai-tag {
-    display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 999px; vertical-align: 1px;
-    font-size: 12px; font-weight: 700; background: var(--brand-tint); color: var(--brand);
+  .decided-tag {
+    display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; vertical-align: 1px;
+    font-size: 12px; font-weight: 700; font-style: normal; background: var(--line); color: var(--ink-2);
   }
+  .decided-tag.ai { background: var(--brand-tint); color: var(--brand); }
+  .decided-tag.family { background: var(--warn-tint); color: var(--ink); }
   .answer-quote { margin: 6px 0 8px; padding-left: 10px; border-left: 3px solid var(--line-strong); color: var(--ink-2); font-style: italic; }
+  .clarify { position: relative; padding-right: 60px; }
+  .clarify .close-x { top: 0; right: 0; width: 44px; height: 44px; }
+  .clarify-question { margin: 0 0 12px; font-size: calc(19px * var(--scale)); font-weight: 700; }
   .site-memory { margin-top: 14px; }
   .site-goal { margin: 0 0 8px; font-weight: 700; }
   .site-questions { margin: 4px 0 6px; padding-left: 20px; display: grid; gap: 6px; }

@@ -15,6 +15,7 @@
 // small cache (pageCache.ts). "Read this page again" always reads it fresh.
 
 import { createAskBox, type AskBox } from "./lib/askBox";
+import { buildConfused } from "./lib/confused";
 import { applyTextSize, buildControls } from "./lib/controls";
 import { clearExplain, explainSlot, startExplain } from "./lib/explainCard";
 import { buildFamilySection } from "./lib/familyPanel";
@@ -32,7 +33,7 @@ import { getSettings, loadSettings, saveSettings } from "./lib/settings";
 import { buildSiteCheck } from "./lib/siteCheck";
 import { STYLES } from "./lib/styles";
 import { el } from "./lib/ui";
-import { speak, stopSpeaking } from "./lib/voice";
+import { speak, speakAlways, stopSpeaking } from "./lib/voice";
 import { parseCommand } from "./lib/voiceCommands";
 import type { Action, FamilyState, PageElement, PageReadResult, SimplifyResponse, TabRequest, TrustResult } from "./types";
 
@@ -215,7 +216,27 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
   body.append(buildHistorySection(() => analyze({ quiet: true })));
 
   // 5. Family (folded; it opens by itself when someone asks to connect)
-  body.append(buildFamilySection(onFamilyChange));
+  const family = buildFamilySection(onFamilyChange);
+  body.append(family);
+  const tabId = currentTabId;
+  body.prepend(buildConfused({
+    page: read.page,
+    actions: result.actions,
+    risky: trust?.level === "danger" || result.decision.action === "block" || result.warnings.some((w) => w.level === "danger"),
+    goBack: async () => {
+      if (tabId === null) throw new Error();
+      await chrome.tabs.goBack(tabId);
+    },
+    askFamily: () => {
+      const help = app.querySelector<HTMLButtonElement>(".family-help-button");
+      if (help) {
+        help.click();
+        return;
+      }
+      if (family instanceof HTMLDetailsElement) family.open = true;
+      family.querySelector<HTMLElement>("summary")?.focus();
+    },
+  }));
 
   const controls = buildControls({
     app,
@@ -230,8 +251,7 @@ function render(read: PageReadResult, result: SimplifyResponse, trust: TrustResu
       }
     },
     onHeard: (said) => {
-      askFold.fold.open = true; // so a spoken question's answer is visible
-      handleSpoken(said, result, askBox);
+      handleSpoken(said, result, trust, askBox, () => { askFold.fold.open = true; });
     },
   });
 
@@ -261,18 +281,19 @@ chrome.storage.session.onChanged.addListener((changes) => {
 });
 
 /** Act on spoken words such as "option two", "pay", "read again", or a question. */
-function handleSpoken(said: string, result: SimplifyResponse, askBox: AskBox): void {
-  const command = parseCommand(said, result.actions.length);
+function handleSpoken(said: string, result: SimplifyResponse, trust: TrustResult | null, askBox: AskBox, openAsk: () => void): void {
+  // While Nudi's question back is open, "option two" means its second button.
+  const command = parseCommand(said, askBox.choiceCount() || result.actions.length, getSettings().language);
   switch (command.type) {
     case "read":
-      speak(result.summary);
+      speakAlways(spokenText(result, trust));
       break;
     case "close":
       stopSpeaking();
       window.close();
       break;
     case "action":
-      sendToPage({ type: "nudi:run", action: result.actions[command.index] });
+      if (!askBox.pickChoice(command.index)) sendToPage({ type: "nudi:run", action: result.actions[command.index] });
       break;
     case "pay": {
       const payment = result.actions.find((a) => a.is_payment);
@@ -281,6 +302,7 @@ function handleSpoken(said: string, result: SimplifyResponse, askBox: AskBox): v
       break;
     }
     case "ask":
+      openAsk();
       askBox.ask(command.text);
       break;
   }
@@ -366,7 +388,8 @@ async function analyze({ quiet = false, fresh = false } = {}): Promise<void> {
     // Marked fine also drops "ask family first" for this website. A clear scam
     // decision about the page ("block") still stands.
     if (trust !== rawTrust && result.decision.action === "ask_family") {
-      result.decision = { action: "watch", reasons: [], source: "rules" };
+      const byFamily = trusted[trust!.domain]?.by !== "you";
+      result.decision = { action: "watch", reasons: [], source: byFamily ? "family" : "rules" };
     }
 
     await sendToPage({ type: "nudi:set-trust", trust, decision: result.decision }).catch(() => {});

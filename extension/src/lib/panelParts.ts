@@ -1,6 +1,7 @@
 // Builds the side panel header, verdict, choices and notices.
 
 import type { Action, Decision, PageWarning, TrustResult } from "../types";
+import { decidedByTag } from "./decidedBy";
 import { t } from "./i18n";
 import { addPanelClose, focusPanelControls } from "./panelBoxes";
 import { el, iconButton, iconSpan, logoSpan } from "./ui";
@@ -70,7 +71,11 @@ export function buildVerdict(
   heading.append(iconSpan(level === "safe" ? "shield" : "alert", 26), el("span", "", title));
   verdict.append(heading, el("p", "", text));
   const pay = paymentLine(trust, decision, familyName);
-  if (pay) verdict.append(el("p", "verdict-pay", pay));
+  if (pay) {
+    const line = el("p", "verdict-pay", pay);
+    if (decision) line.append(" ", decidedByTag(decision.source));
+    verdict.append(line);
+  }
 
   // Website trust: the domain and a score bar.
   if (trust) {
@@ -90,7 +95,11 @@ export function buildVerdict(
   const reasons: PageWarning[] = [
     ...(trust?.reasons ?? [])
       .filter((r) => r.code !== "LOCAL")
-      .map((r) => ({ level: trust!.level === "safe" ? "info" : trust!.level, message: r.message_simple }) as PageWarning),
+      .map((r): PageWarning => ({
+        level: trust!.level === "safe" ? "info" : trust!.level,
+        message: r.message_simple,
+        source: r.code === "FAMILY_FINE" ? "family" : "rules", // a family member said the website is fine
+      })),
     ...[...warnings].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]),
     // An AI decision's own reasons, when they say something the warnings do not.
     ...(decision?.source === "ai" ? decision.reasons : [])
@@ -141,8 +150,7 @@ const LEVEL_ORDER = { danger: 0, caution: 1, info: 2 };
 export function buildWarning(warning: PageWarning): HTMLElement {
   const notice = el("div", `notice ${warning.level}`);
   const text = el("div", "", warning.message);
-  // Warnings from the AI are marked, so it is clear they are a second opinion.
-  if (warning.source === "ai") text.prepend(el("span", "ai-tag", t("safety.detected")));
+  text.append(" ", decidedByTag(warning.source ?? "rules"));
   notice.append(iconSpan(warning.level === "info" ? "info" : "alert", 22), text);
   return notice;
 }
