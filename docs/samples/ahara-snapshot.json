@@ -13,93 +13,338 @@
     {
       "id": "n19",
       "kind": "link",
+      "label": "For New Ration Card (PDF, 5.3 MB)",
+      "section": "EServices › Procedure",
+      "nearby": "For New Ration Card (PDF, 5.3 MB) RC services with self printing (PDF, 403 KB) Eligibility Criteria (PDF, 2.7 MB) Willingness for RC (PDF, 194 KB) Ease of Doing Business (PDF, 748 KB)"
+    },
+    {
+      "id": "n20",
+      "kind": "link",
+      "label": "RC services with self printing (PDF, 403 KB)",
+      "section": "EServices › Procedure",
+      "nearby": "For New Ration Card (PDF, 5.3 MB) RC services with self printing (PDF, 403 KB) Eligibility Criteria (PDF, 2.7 MB) Willingness for RC (PDF, 194 KB) Ease of Doing Business (PDF, 748 KB)"
+    },
+    {
+      "id": "n21",
+      "kind": "link",
+      "label": "Eligibility Criteria (PDF, 2.7 MB)",
+      "section": "EServices › Procedure",
+      "nearby": "For New Ration Card (PDF, 5.3 MB) RC services with self printing (PDF, 403 KB) Eligibility Criteria (PDF, 2.7 MB) Willingness for RC (PDF, 194 KB) Ease of Doing Business (PDF, 748 KB)"
+    },
+    {
+      "id": "n22",
+      "kind": "link",
+      "label": "Willingness for RC (PDF, 194 KB)",
+      "section": "EServices › Procedure",
+      "nearby": "For New Ration Card (PDF, 5.3 MB) RC services with self printing (PDF, 403 KB) Eligibility Criteria (PDF, 2.7 MB) Willingness for RC (PDF, 194 KB) Ease of Doing Business (PDF, 748 KB)"
+    },
+    {
+      "id": "n23",
+      "kind": "link",
+      "label": "Ease of Doing Business (PDF, 748 KB)",
+      "section": "EServices › Procedure",
+      "nearby": "For New Ration Card (PDF, 5.3 MB) RC services with self printing (PDF, 403 KB) Eligibility Criteria (PDF, 2.7 MB) Willingness for RC (PDF, 194 KB) Ease of Doing Business (PDF, 748 KB)"
+    },
+    {
+      "id": "n24",
+      "kind": "link",
       "label": "e-Ration Card",
       "section": "EServices",
       "nearby": "e-Ration Card Show Ration Card Show allotment Show Ration lifting status Show willingness status of APL RC Update Aadhar Show Cancelled / Suspended list Show Village list LINKING UID Bangalore Region Mysore Region Kalaburagi Region Undelivered NRC"
     },
     {
-      "id": "n20",
+      "id": "n25",
+      "kind": "link",
+      "label": "Show Ration Card",
+      "section": "EServices › e-Ration Card",
+      "nearby": "Show Ration Card Show allotment Show Ration lifting status Show willingness status of APL RC Update Aadhar Show Cancelled / Suspended list Show Village list LINKING UID Bangalore Region Mysore Region Kalaburagi Region Undelivered NRC"
+    },
+    {
+      "id": "n26",
+      "kind": "link",
+      "label": "Show allotment",
+      "section": "EServices › e-Ration Card",
+      "nearby": "Show Ration Card Show allotment Show Ration lifting status Show willingness status of APL RC Update Aadhar Show Cancelled / Suspended list Show Village list LINKING UID Bangalore Region Mysore Region Kalaburagi Region Undelivered NRC"
+    },
+    {
+      "id": "n27",
+      "kind": "link",
+      "label": "Show Ration lifting status",
+      "section": "EServices › e-Ration Card",
+      "nearby": "Show Ration Card Show allotment Show Ration lifting status Show willingness status of APL RC Update Aadhar Show Cancelled / Suspended list Show Village list LINKING UID Bangalore Region Mysore Region Kalaburagi Region Undelivered NRC"
+    },
+    {
+      "id": "n28",
+      "kind": "link",
+      "label": "Show willingness status of APL RC",
+      "section": "EServices › e-Ration Card",
+      "nearby": "Show Ration Card Show allotment Show Ration lifting status Show willingness status of APL RC Update Aadhar Show Cancelled / Suspended list Show Village list LINKING UID Bangalore Region Mysore Region Kalaburagi Region Undelivered NRC"
+    },
+    {
+      "id": "n29",
+      "kind": "link",
+      "label": "Update Aadhar",
+      "section": "EServices › e-Ration Card",
+      "nearby": "Show Ration Card Show allotment Show Ration lifting status Show willingness status of APL RC Update Aadhar Show Cancelled / Suspended list Show Village list LINKING UID Bangalore Region Mysore Region Kalaburagi Region Undelivered NRC"
+    },
+    {
+      "id": "n30",
+      "kind": "link",
+      "label": "Show Cancelled / Suspended list",
+      "section": "EServices › e-Ration Card",
+      "nearby": "Show Ration Card Show allotment Show Ration lifting status Show willingness status of APL RC Update Aadhar Show Cancelled / Suspended list Show Village list LINKING UID Bangalore Region Mysore Region Kalaburagi Region Undelivered NRC"
+    },
+    {
+      "id": "n31",
+      "kind": "link",
+      "label": "Show Village list",
+      "section": "EServices › e-Ration Card",
+      "nearby": "Show Ration Card Show allotment Show Ration lifting status Show willingness status of APL RC Update Aadhar Show Cancelled / Suspended list Show Village list LINKING UID Bangalore Region Mysore Region Kalaburagi Region Undelivered NRC"
+    },
+    {
+      "id": "n32",
+      "kind": "link",
+      "label": "LINKING UID",
+      "section": "EServices › e-Ration Card",
+      "nearby": "LINKING UID Bangalore Region Mysore Region Kalaburagi Region"
+    },
+    {
+      "id": "n33",
+      "kind": "link",
+      "label": "Bangalore Region",
+      "section": "e-Ration Card › LINKING UID",
+      "nearby": "Bangalore Region Mysore Region Kalaburagi Region"
+    },
+    {
+      "id": "n34",
+      "kind": "link",
+      "label": "Mysore Region",
+      "section": "e-Ration Card › LINKING UID",
+      "nearby": "Bangalore Region Mysore Region Kalaburagi Region"
+    },
+    {
+      "id": "n35",
+      "kind": "link",
+      "label": "Kalaburagi Region",
+      "section": "e-Ration Card › LINKING UID",
+      "nearby": "Bangalore Region Mysore Region Kalaburagi Region"
+    },
+    {
+      "id": "n36",
+      "kind": "link",
+      "label": "Undelivered NRC",
+      "section": "EServices › e-Ration Card",
+      "nearby": "Show Ration Card Show allotment Show Ration lifting status Show willingness status of APL RC Update Aadhar Show Cancelled / Suspended list Show Village list LINKING UID Bangalore Region Mysore Region Kalaburagi Region Undelivered NRC"
+    },
+    {
+      "id": "n37",
       "kind": "link",
       "label": "e-Status",
       "section": "EServices",
       "nearby": "e-Status New/Existing RC Request Status Bangalore Region Mysore Region Kalaburagi Region Amendment Requests Status Bangalore Region Mysore Region Kalaburagi Region DBT Status Bangalore Region Mysore Region Kalaburagi Region"
     },
     {
-      "id": "n21",
+      "id": "n38",
       "kind": "link",
       "label": "New/Existing RC Request Status",
       "section": "EServices › e-Status",
       "nearby": "New/Existing RC Request Status Bangalore Region Mysore Region Kalaburagi Region"
     },
     {
-      "id": "n22",
+      "id": "n39",
       "kind": "link",
       "label": "Bangalore Region",
       "section": "e-Status › New/Existing RC Request Status",
       "nearby": "Bangalore Region Mysore Region Kalaburagi Region"
     },
     {
-      "id": "n23",
+      "id": "n40",
       "kind": "link",
       "label": "Mysore Region",
       "section": "e-Status › New/Existing RC Request Status",
       "nearby": "Bangalore Region Mysore Region Kalaburagi Region"
     },
     {
-      "id": "n24",
+      "id": "n41",
       "kind": "link",
       "label": "Kalaburagi Region",
       "section": "e-Status › New/Existing RC Request Status",
       "nearby": "Bangalore Region Mysore Region Kalaburagi Region"
     },
     {
-      "id": "n25",
+      "id": "n42",
       "kind": "link",
       "label": "Amendment Requests Status",
       "section": "EServices › e-Status",
       "nearby": "Amendment Requests Status Bangalore Region Mysore Region Kalaburagi Region"
     },
     {
-      "id": "n26",
+      "id": "n43",
       "kind": "link",
       "label": "Bangalore Region",
       "section": "e-Status › Amendment Requests Status",
       "nearby": "Bangalore Region Mysore Region Kalaburagi Region"
     },
     {
-      "id": "n27",
+      "id": "n44",
       "kind": "link",
       "label": "Mysore Region",
       "section": "e-Status › Amendment Requests Status",
       "nearby": "Bangalore Region Mysore Region Kalaburagi Region"
     },
     {
-      "id": "n28",
+      "id": "n45",
       "kind": "link",
       "label": "Kalaburagi Region",
       "section": "e-Status › Amendment Requests Status",
       "nearby": "Bangalore Region Mysore Region Kalaburagi Region"
     },
     {
-      "id": "n29",
+      "id": "n46",
       "kind": "link",
       "label": "DBT Status",
       "section": "EServices › e-Status",
       "nearby": "DBT Status Bangalore Region Mysore Region Kalaburagi Region"
     },
     {
-      "id": "n30",
+      "id": "n47",
+      "kind": "link",
+      "label": "Bangalore Region",
+      "section": "e-Status › DBT Status",
+      "nearby": "Bangalore Region Mysore Region Kalaburagi Region"
+    },
+    {
+      "id": "n48",
+      "kind": "link",
+      "label": "Mysore Region",
+      "section": "e-Status › DBT Status",
+      "nearby": "Bangalore Region Mysore Region Kalaburagi Region"
+    },
+    {
+      "id": "n49",
+      "kind": "link",
+      "label": "Kalaburagi Region",
+      "section": "e-Status › DBT Status",
+      "nearby": "Bangalore Region Mysore Region Kalaburagi Region"
+    },
+    {
+      "id": "n50",
       "kind": "link",
       "label": "e-Fair Price Shop",
       "section": "EServices",
       "nearby": "e-Fair Price Shop Show FPS Show FPS Taluka list Show FPS allotment Show POS Shop Show RC list Show Wholesale Points Opinion on FPS Status of new FPS request Renewal of license"
     },
     {
-      "id": "n31",
+      "id": "n51",
+      "kind": "link",
+      "label": "Show FPS",
+      "section": "EServices › e-Fair Price Shop",
+      "nearby": "Show FPS Show FPS Taluka list Show FPS allotment Show POS Shop Show RC list Show Wholesale Points Opinion on FPS Status of new FPS request Renewal of license"
+    },
+    {
+      "id": "n52",
+      "kind": "link",
+      "label": "Show FPS Taluka list",
+      "section": "EServices › e-Fair Price Shop",
+      "nearby": "Show FPS Show FPS Taluka list Show FPS allotment Show POS Shop Show RC list Show Wholesale Points Opinion on FPS Status of new FPS request Renewal of license"
+    },
+    {
+      "id": "n53",
+      "kind": "link",
+      "label": "Show FPS allotment",
+      "section": "EServices › e-Fair Price Shop",
+      "nearby": "Show FPS Show FPS Taluka list Show FPS allotment Show POS Shop Show RC list Show Wholesale Points Opinion on FPS Status of new FPS request Renewal of license"
+    },
+    {
+      "id": "n54",
+      "kind": "link",
+      "label": "Show POS Shop",
+      "section": "EServices › e-Fair Price Shop",
+      "nearby": "Show FPS Show FPS Taluka list Show FPS allotment Show POS Shop Show RC list Show Wholesale Points Opinion on FPS Status of new FPS request Renewal of license"
+    },
+    {
+      "id": "n55",
+      "kind": "link",
+      "label": "Show RC list",
+      "section": "EServices › e-Fair Price Shop",
+      "nearby": "Show FPS Show FPS Taluka list Show FPS allotment Show POS Shop Show RC list Show Wholesale Points Opinion on FPS Status of new FPS request Renewal of license"
+    },
+    {
+      "id": "n56",
+      "kind": "link",
+      "label": "Show Wholesale Points",
+      "section": "EServices › e-Fair Price Shop",
+      "nearby": "Show FPS Show FPS Taluka list Show FPS allotment Show POS Shop Show RC list Show Wholesale Points Opinion on FPS Status of new FPS request Renewal of license"
+    },
+    {
+      "id": "n57",
+      "kind": "link",
+      "label": "Opinion on FPS",
+      "section": "EServices › e-Fair Price Shop",
+      "nearby": "Show FPS Show FPS Taluka list Show FPS allotment Show POS Shop Show RC list Show Wholesale Points Opinion on FPS Status of new FPS request Renewal of license"
+    },
+    {
+      "id": "n58",
+      "kind": "link",
+      "label": "Status of new FPS request",
+      "section": "EServices › e-Fair Price Shop",
+      "nearby": "Show FPS Show FPS Taluka list Show FPS allotment Show POS Shop Show RC list Show Wholesale Points Opinion on FPS Status of new FPS request Renewal of license"
+    },
+    {
+      "id": "n59",
+      "kind": "link",
+      "label": "Renewal of license",
+      "section": "EServices › e-Fair Price Shop",
+      "nearby": "Show FPS Show FPS Taluka list Show FPS allotment Show POS Shop Show RC list Show Wholesale Points Opinion on FPS Status of new FPS request Renewal of license"
+    },
+    {
+      "id": "n60",
       "kind": "link",
       "label": "PUBLIC GRIEVANCE & REWARDS",
       "section": "EServices",
       "nearby": "PUBLIC GRIEVANCE & REWARDS Registration of Public Grievance Opinion on Ration Card Registration of Denial of Ration Bangalore Region Mysore Region Kalaburagi Region"
+    },
+    {
+      "id": "n61",
+      "kind": "link",
+      "label": "Registration of Public Grievance",
+      "section": "EServices › PUBLIC GRIEVANCE & REWARDS",
+      "nearby": "Registration of Public Grievance Opinion on Ration Card Registration of Denial of Ration Bangalore Region Mysore Region Kalaburagi Region"
+    },
+    {
+      "id": "n62",
+      "kind": "link",
+      "label": "Opinion on Ration Card",
+      "section": "EServices › PUBLIC GRIEVANCE & REWARDS",
+      "nearby": "Registration of Public Grievance Opinion on Ration Card Registration of Denial of Ration Bangalore Region Mysore Region Kalaburagi Region"
+    },
+    {
+      "id": "n63",
+      "kind": "link",
+      "label": "Registration of Denial of Ration",
+      "section": "EServices › PUBLIC GRIEVANCE & REWARDS",
+      "nearby": "Registration of Denial of Ration Bangalore Region Mysore Region Kalaburagi Region"
+    },
+    {
+      "id": "n64",
+      "kind": "link",
+      "label": "Bangalore Region",
+      "section": "PUBLIC GRIEVANCE & REWARDS › Registration of Denial of Ration",
+      "nearby": "Bangalore Region Mysore Region Kalaburagi Region"
+    },
+    {
+      "id": "n65",
+      "kind": "link",
+      "label": "Mysore Region",
+      "section": "PUBLIC GRIEVANCE & REWARDS › Registration of Denial of Ration",
+      "nearby": "Bangalore Region Mysore Region Kalaburagi Region"
+    },
+    {
+      "id": "n66",
+      "kind": "link",
+      "label": "Kalaburagi Region",
+      "section": "PUBLIC GRIEVANCE & REWARDS › Registration of Denial of Ration",
+      "nearby": "Bangalore Region Mysore Region Kalaburagi Region"
     }
   ]
 }

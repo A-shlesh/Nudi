@@ -4,10 +4,13 @@
 //   - anything else -> click it
 
 import type { Action } from "../types";
+import { openMenusAround } from "./menus";
 import { findElement, isFormField, visibleLabel } from "./pageReader";
 import { clickApproved, confirmPayment, looksLikePayment } from "./paymentGuard";
 import { spotlight } from "./spotlight";
 import { speak } from "./voice";
+
+const MENU_OPEN_MS = 500; // folding menus take about this long to open
 
 export async function runAction(action: Action): Promise<void> {
   const target = findElement(action.element_id);
@@ -45,6 +48,8 @@ export async function runAction(action: Action): Promise<void> {
 export function showMe(elementId: string, label: string): void {
   const target = findElement(elementId);
   if (!target) return;
-  spotlight(target, `This is "${label}"`);
   speak(`Here it is: ${label}`);
+  // If it is inside a closed menu, open the menu first and give it a moment to unfold.
+  const opened = openMenusAround(target);
+  setTimeout(() => spotlight(target, `This is "${label}"`), opened ? MENU_OPEN_MS : 0);
 }

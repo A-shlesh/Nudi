@@ -5,7 +5,8 @@
 import type { PageElement, PageSnapshot } from "../types";
 import { BACKEND_URL } from "../config";
 import { isPrivateField, redactText } from "./sanitize";
-import { SKIP_IN_TEXT, nearbyText, pageHeadings, sectionOf } from "./pageContext";
+import { SKIP_IN_TEXT, nearbyText, sectionOf } from "./pageContext";
+import { isInClosedMenu } from "./menus";
 
 const MAX_ELEMENTS = 150;
 const MAX_LABEL_LENGTH = 200;
@@ -101,12 +102,14 @@ export function readPage(): PageSnapshot {
 
   const selector = "button, a[href], input, select, textarea, [role=button]";
   const elements: PageElement[] = [];
-  const headings = pageHeadings(); // read once, used to find each element's section
   let counter = 0;
 
   for (const node of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
     if (elements.length >= MAX_ELEMENTS) break;
-    if (!isVisible(node)) continue; // also skips <input type="hidden">
+    // Skip hidden things (also <input type="hidden">), but keep links and
+    // buttons inside a closed folding menu: "Show me" opens the menu first.
+    const inClosedMenu = (node.tagName === "A" || node.tagName === "BUTTON") && isInClosedMenu(node);
+    if (!isVisible(node) && !inClosedMenu) continue;
 
     const kind = kindOf(node);
     // Private fields are skipped completely: not even their label leaves the browser.
@@ -122,7 +125,7 @@ export function readPage(): PageSnapshot {
     node.dataset.nudiId = id;
     // Where it sits (heading or menu title) and the words around it, so links
     // with the same words in different sections can be told apart.
-    const section = sectionOf(node, label, headings);
+    const section = sectionOf(node, label);
     const nearby = nearbyText(node, label);
     elements.push({ id, kind, label, section, nearby });
   }
