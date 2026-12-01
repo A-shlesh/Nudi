@@ -1,4 +1,6 @@
 // Family Link pairing, events, approvals and questions in the background worker.
+// Sharing covers selected events, approval details, and questions the elder sends with a domain and summary.
+// Form values, credentials and full page URLs are kept out of these messages.
 
 import { BACKEND_URL } from "../config";
 import type { ApprovalStatus, BackgroundRequest, FamilyEvent, FamilyInbox, FamilyQuestion, FamilyState } from "../types";

@@ -20,6 +20,7 @@ import json
 import os
 import sqlite3
 import threading
+import time
 from pathlib import Path
 from typing import Protocol
 
@@ -35,7 +36,7 @@ class Storage(Protocol):
     def put_approval(self, family_id: str, approval: dict) -> None: ...
     def get_approval(self, family_id: str, approval_id: str) -> dict | None: ...
     def list_approvals(self, family_id: str, limit: int = 20) -> list[dict]: ...
-    def add_question(self, family_id: str, question: dict) -> None: ...
+    def add_question(self, family_id: str, question: dict, *, since: float, limit: int) -> bool: ...
     def get_question(self, family_id: str, question_id: str) -> dict | None: ...
     def list_questions(self, family_id: str, limit: int = 30) -> list[dict]: ...
     def reply_to_question(self, family_id: str, question: dict) -> bool: ...
@@ -59,6 +60,7 @@ class SQLiteStorage:
                 CREATE TABLE IF NOT EXISTS events (family_id TEXT, id TEXT, data TEXT NOT NULL, PRIMARY KEY (family_id, id));
                 CREATE TABLE IF NOT EXISTS approvals (family_id TEXT, id TEXT, data TEXT NOT NULL, PRIMARY KEY (family_id, id));
                 CREATE TABLE IF NOT EXISTS questions (family_id TEXT, id TEXT, data TEXT NOT NULL, PRIMARY KEY (family_id, id));
+                CREATE INDEX IF NOT EXISTS questions_sent_at ON questions (family_id, json_extract(data, '$.at'));
                 """
             )
 
@@ -111,9 +113,13 @@ class SQLiteStorage:
         rows = self._all("SELECT data FROM approvals WHERE family_id = ? ORDER BY id DESC LIMIT ?", (family_id, limit))
         return [json.loads(r[0]) for r in rows]
 
-
-    def add_question(self, family_id, question):
-        self._write("INSERT OR IGNORE INTO questions VALUES (?, ?, ?)", (family_id, question["id"], json.dumps(question)))
+    def add_question(self, family_id, question, *, since, limit):
+        return self._write(
+            """INSERT OR IGNORE INTO questions (family_id, id, data)
+               SELECT ?, ?, ?
+               WHERE (SELECT count(*) FROM questions WHERE family_id = ? AND json_extract(data, '$.at') > ?) < ?""",
+            (family_id, question["id"], json.dumps(question), family_id, since, limit),
+        ) == 1
 
     def get_question(self, family_id, question_id):
         row = self._one("SELECT data FROM questions WHERE family_id = ? AND id = ?", (family_id, question_id))
@@ -211,9 +217,45 @@ class DynamoStorage:
             raise
         return True
 
-    def add_question(self, family_id, question):
+    def add_question(self, family_id, question, *, since, limit):
+        from botocore.exceptions import ClientError
+
+        table = self._questions
+        key = {"family_id": "rate#" + family_id, "id": "send-window"}
         item = {"family_id": self._question_prefix + family_id, "id": question["id"], "data": json.dumps(question)}
-        self._write_question(item, "attribute_not_exists(id)")
+        # Update the rolling window and insert the question together so retries use no quota.
+        for attempt in range(limit + 1):
+            current = table.get_item(Key=key, ConsistentRead=True).get("Item")
+            previous = current["data"] if current else "[]"
+            recent = [sent for sent in json.loads(previous) if sent > since]
+            if len(recent) >= limit:
+                return False
+            window = {
+                "TableName": table.name,
+                "Item": {**key, "data": json.dumps([*recent, question["at"]])},
+                "ConditionExpression": "attribute_not_exists(id)",
+            }
+            if current:
+                window["ConditionExpression"] = "#data = :previous"
+                window["ExpressionAttributeNames"] = {"#data": "data"}
+                window["ExpressionAttributeValues"] = {":previous": previous}
+            try:
+                table.meta.client.transact_write_items(TransactItems=[
+                    {"Put": window},
+                    {"Put": {"TableName": table.name, "Item": item, "ConditionExpression": "attribute_not_exists(id)"}},
+                ])
+                return True
+            except ClientError as error:
+                reasons = [reason.get("Code") for reason in error.response.get("CancellationReasons", [])]
+                if error.response["Error"]["Code"] != "TransactionCanceledException":
+                    raise
+                if reasons[1:] == ["ConditionalCheckFailed"] or (not reasons and self.get_question(family_id, question["id"])):
+                    return False
+                if attempt == limit or any(
+                    code not in (None, "None", "ConditionalCheckFailed", "TransactionConflict") for code in reasons
+                ):
+                    raise
+                time.sleep(0.01 * (attempt + 1))
 
     def get_question(self, family_id, question_id):
         key = {"family_id": self._question_prefix + family_id, "id": question_id}

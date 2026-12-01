@@ -10,6 +10,7 @@ import { el } from "./ui";
 import { speakLocally, stopSpeaking } from "./voice";
 
 const POLL_MS = 3000;
+const IDLE_POLL_MS = 60_000;
 const WAIT_MS = 3 * 60_000;
 const SEEN_KEY = "nudiFamilyRepliesSeen";
 
@@ -68,6 +69,7 @@ export function buildFamilyHelp(openSettings: () => void) {
   let listening = false;
   let sending = false;
   let polling = false;
+  let pollTimer: number | undefined;
   let revision = 0;
   let unreadReply: FamilyQuestion | undefined;
   let showWaitNotice = false;
@@ -154,8 +156,16 @@ export function buildFamilyHelp(openSettings: () => void) {
     }
   }
 
+  function schedulePoll() {
+    window.clearTimeout(pollTimer);
+    if (state?.status !== "paired") return;
+    const active = dialog.open || questions.some((question) => !question.reply);
+    pollTimer = window.setTimeout(() => void poll(), active ? POLL_MS : IDLE_POLL_MS);
+  }
+
   async function poll() {
     if (polling || sending || state?.status !== "paired") return;
+    window.clearTimeout(pollTimer);
     polling = true;
     const current = revision;
     try {
@@ -180,6 +190,8 @@ export function buildFamilyHelp(openSettings: () => void) {
       render();
     } finally {
       polling = false;
+      if (current !== revision && !sending && state?.status === "paired") void poll();
+      else schedulePoll();
     }
   }
 
@@ -197,6 +209,7 @@ export function buildFamilyHelp(openSettings: () => void) {
     if (listening) stopListening();
     listening = false;
     button.focus();
+    schedulePoll();
   };
   settings.onclick = () => {
     dialog.close();
@@ -270,10 +283,10 @@ export function buildFamilyHelp(openSettings: () => void) {
     } finally {
       sending = false;
       render();
+      schedulePoll();
     }
   };
 
-  window.setInterval(poll, POLL_MS);
   render();
 
   return {
@@ -296,7 +309,8 @@ export function buildFamilyHelp(openSettings: () => void) {
         unreadReply = undefined;
         showWaitNotice = false;
         feedback.textContent = "";
-        void poll();
+        if (value.status === "paired") void poll();
+        else schedulePoll();
       }
       render();
     },

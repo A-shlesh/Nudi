@@ -1,4 +1,6 @@
-// Family Link pairing and sharing controls.
+// Family Link pairing moves from disconnected to code issued, request pending, then paired.
+// Sharing stays off until the elder allows pairing and can be paused after approval.
+// The sharing notice lists events, approvals and the questions the elder explicitly sends.
 
 import type { FamilyState } from "../types";
 import { t } from "./i18n";

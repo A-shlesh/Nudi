@@ -163,7 +163,7 @@ export const hi = {
   "familyHelp.onlyShare": "भेजें दबाने पर परिवार को आपका सवाल और यहाँ दिखाई गई वेबसाइट की जानकारी मिलेगी। सवाल में पासवर्ड, कोड या बैंक की जानकारी न लिखें।",
   "familyHelp.website": "वेबसाइट",
   "familyHelp.talk": "अपना सवाल बोलें",
-  "familyHelp.listening": "सुन रहा हूँ…",
+  "familyHelp.listening": "सुना जा रहा है…",
   "familyHelp.micBlocked": "नए टैब में माइक्रोफ़ोन की अनुमति दें और फिर कोशिश करें।",
   "familyHelp.useKeyboard": "आप अपना सवाल यहाँ लिख सकते हैं।",
   "familyHelp.send": "भेजें",

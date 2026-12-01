@@ -1,12 +1,15 @@
 # Family questions use explicit send, paired roles and a single stored reply.
 
+import json
 import time
+from types import SimpleNamespace
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
 
 from app import family
-from app.storage import SQLiteStorage
+from app.storage import DynamoStorage, SQLiteStorage
 from tests.test_family_pairing import bearer, start_and_join
 
 
@@ -109,3 +112,115 @@ def test_family_can_add_and_remove_the_call_number(client):
     assert client.get("/family/questions", headers=elder).json()["call_number"] == "+919000000000"
     assert client.post("/family/call-number", headers=helper, json={"number": None}).status_code == 200
     assert client.get("/family/questions", headers=elder).json()["call_number"] is None
+
+
+
+def test_questions_limit_new_sends_per_family_in_a_rolling_minute(client, monkeypatch):
+    now = [time.time()]
+    monkeypatch.setattr(family, "_now", lambda: now[0])
+    _, elder, _ = pair(client)
+    _, other_elder, _ = pair(client)
+    first = question()
+    assert client.post("/family/questions", headers=elder, json=first).status_code == 200
+    now[0] += 50
+    for _ in range(4):
+        assert client.post("/family/questions", headers=elder, json=question()).status_code == 200
+
+    retry = client.post("/family/questions", headers=elder, json=first)
+    assert retry.status_code == 200
+    assert retry.json()["id"] == first["id"]
+    blocked = client.post("/family/questions", headers=elder, json=question())
+    assert blocked.status_code == 429
+    assert blocked.headers["Retry-After"] == "60"
+    assert len(client.get("/family/questions", headers=elder).json()["questions"]) == 5
+    assert client.post("/family/questions", headers=other_elder, json=question()).status_code == 200
+
+    now[0] += 11
+    assert client.post("/family/questions", headers=elder, json=question()).status_code == 200
+    assert client.post("/family/questions", headers=elder, json=question()).status_code == 429
+
+
+@pytest.mark.parametrize("message", [
+    "They want 150000, should I pay?",
+    "It costs 150000.",
+    "My bank asked for ₹150000.",
+    "The amount is ₹150000.50, or Rs. 1,50,000 before fees.",
+    "The delivery address pin 560001 is correct.",
+    "Try the PIN code 560001.",
+    "The due date is 01-12-2026 or 01/12/2026.",
+    "The date shown is 2026-12-01.",
+])
+def test_family_keeps_useful_numbers(message):
+    assert family._shared_text(message) == message
+
+
+@pytest.mark.parametrize("message,secret", [
+    ("Use my bank PIN 560001", "560001"),
+    ("OTP: ₹150000", "150000"),
+    ("Password is 01-12-2026", "01-12-2026"),
+    ("01-12-2026 is my password", "01-12-2026"),
+    ("01/12/2026 is my password", "01/12/2026"),
+    ("PIN 560001 is my card PIN", "560001"),
+    ("They want 150000", "150000"),
+    ("My card PIN code is 560001", "560001"),
+    ("My account number is ₹123456789012", "123456789012"),
+    ("PIN 1234567", "1234567"),
+    ("पिन: ५६०००१", "५६०००१"),
+    ("See https://example.org/path?otp=123456", "123456"),
+])
+def test_family_scrubs_credential_numbers(message, secret):
+    assert secret not in family._shared_text(message)
+
+
+def test_hindi_wait_reply_is_gender_neutral(client):
+    _, elder, helper = pair(client)
+    body = question(language="hi")
+    assert client.post("/family/questions", headers=elder, json=body).status_code == 200
+    url = f"/family/questions/{body['id']}/reply"
+    result = client.post(url, headers=helper, json={"quick": "wait_call"})
+    assert result.json()["reply"] == "थोड़ा इंतज़ार कीजिए, अभी फ़ोन आएगा।"
+
+
+def test_dynamo_question_limit_and_retry_use_one_transaction():
+    from botocore.exceptions import ClientError
+
+    def conditional(*reasons):
+        return ClientError({
+            "Error": {"Code": "TransactionCanceledException"},
+            "CancellationReasons": [{"Code": reason} for reason in reasons],
+        }, "TransactWriteItems")
+
+    db = DynamoStorage.__new__(DynamoStorage)
+    db._question_prefix = ""
+    transaction = Mock(side_effect=[
+        conditional("ConditionalCheckFailed", "None"),
+        {},
+        conditional("None", "ConditionalCheckFailed"),
+        conditional(),
+    ])
+    db._questions = SimpleNamespace(
+        name="Questions",
+        get_item=Mock(side_effect=[
+            {},
+            {"Item": {"data": "[30, 85, 90]"}},
+            {"Item": {"data": "[85, 90, 100]"}},
+            {"Item": {"data": "[85, 90, 95, 98, 100]"}},
+            {"Item": {"data": "[85, 90, 100]"}},
+            {"Item": {"data": '{"id": "test", "at": 100}'}},
+        ]),
+        meta=SimpleNamespace(client=SimpleNamespace(transact_write_items=transaction)),
+    )
+    item = {"id": "test", "at": 100}
+    assert db.add_question("family", item, since=40, limit=5)
+    transaction_request = transaction.call_args.kwargs["TransactItems"]
+    window, question_put = [entry["Put"] for entry in transaction_request]
+    assert window["ConditionExpression"] == "#data = :previous"
+    assert window["Item"]["family_id"] == "rate#family"
+    assert json.loads(window["Item"]["data"]) == [85, 90, 100]
+    assert question_put["Item"]["family_id"] == "family"
+    assert question_put["ConditionExpression"] == "attribute_not_exists(id)"
+    assert not db.add_question("family", item, since=40, limit=5)
+    assert not db.add_question("family", {"id": "new", "at": 101}, since=41, limit=5)
+    assert transaction.call_count == 3
+    assert not db.add_question("family", item, since=40, limit=5)
+    assert transaction.call_count == 4

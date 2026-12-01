@@ -98,11 +98,51 @@ export function redactText(text: string): string {
   });
 }
 
+// Family-only exemptions for money, postal codes and dates. Keep in sync with family.py.
+const FAMILY_SECRET = String.raw`(?:\b(?:password|passcode|otp|pin|cvv|cvc)\b|ಪಾಸ್‌?ವರ್ಡ್|ಒಟಿಪಿ|ಪಿನ್|पासवर्ड|ओटीपी|पिन)`;
+const FAMILY_PRIVATE = new RegExp(
+  FAMILY_SECRET + String.raw`(?:\s+(?:is|ಹೀಗಿದೆ|है)\s+|\s*[:=]\s*|\s+(?=\p{Nd}))[\p{L}\p{M}\p{N}_@!$%*+./-]+` +
+  String.raw`|(?<!\p{Nd})\p{Nd}{3,8}(?=[^\p{Nd}\n]{0,20}(?:\botp\b|\bpin\b|\bcvv\b|\bcvc\b|ಒಟಿಪಿ|ಪಿನ್|ओटीपी|पिन))` +
+  String.raw`|(?<!\p{Nd})\p{Nd}(?:[\s-]?\p{Nd}){5,}(?!\p{Nd})`,
+  "giu",
+);
+const AMOUNT = String.raw`\p{Nd}{1,9}(?:\.\p{Nd}{1,2})?(?!\p{Nd}|[,.]\p{Nd})`;
+const MONEY = String.raw`(?:\p{Nd}{1,2}(?:,\p{Nd}{2}){1,3},\p{Nd}{3}|\p{Nd}{1,3}(?:,\p{Nd}{3}){1,2}|\p{Nd}{1,9})(?:\.\p{Nd}{1,2})?(?!\p{Nd}|[,.]\p{Nd})`;
+const DAY = "(?:0[1-9]|[12][0-9]|3[01])";
+const MONTH = "(?:0[1-9]|1[0-2])";
+const FAMILY_PUBLIC_NUMBER = new RegExp(
+  String.raw`(?:₹|\brs\.?(?![a-z])|\binr\b)\s*` + MONEY +
+  String.raw`|\b(?:pay|costs?|charges?|charged)\s+` + AMOUNT +
+  String.raw`|\bwants?\s+` + AMOUNT + String.raw`(?=,?\s+(?:should|do)\s+I\s+pay\b)` +
+  String.raw`|\bpin(?:\s+code)?\s+[1-9][0-9]{5}(?!\p{Nd}|[ -]\p{Nd})` +
+  String.raw`|(?<![\p{Nd}/-])(?:` + DAY + "([/-])" + MONTH + String.raw`\1[0-9]{4}|[0-9]{4}-` +
+  MONTH + "-" + DAY + String.raw`)(?![\p{Nd}/-])`,
+  "giu",
+);
+const SECRET_BEFORE = new RegExp(
+  "(?:" + FAMILY_SECRET + String.raw`|\b(?:account|card|aadhaar|aadhar) (?:number|no|id)\b)[^\p{Nd}.!?;,]{0,24}$`,
+  "iu",
+);
+const PIN_CONTEXT = /\b(?:atm|upi|bank|card|account|security|verification|debit|credit|payment)\b[^\p{Nd}.!?;,]{0,24}$/iu;
+const SECRET_AFTER = new RegExp(
+  String.raw`^\s+(?:is|was)\s+(?:(?:my|your|their|the)\s+)?(?:(?:bank|card|atm|upi|credit card|debit card)\s+)?` +
+  FAMILY_SECRET,
+  "iu",
+);
 
 /** Scrub question and summary text before sharing with family. */
 export function redactFamilyText(text: string): string {
-  return redactText(text.replace(/\s+/g, " ").trim())
-    .replace(/(?:\b(?:password|passcode|otp|pin|cvv)\b|ಪಾಸ್‌?ವರ್ಡ್|ಒಟಿಪಿ|ಪಿನ್|पासवर्ड|ओटीपी|पिन)(?:\s+(?:is|ಹೀಗಿದೆ|है)\s+|\s*[:=]\s*|\s+(?=\p{Nd}))[\p{L}\p{M}\p{N}_@!$%*+./-]+/giu, "[hidden]")
-    .replace(/(?<!\p{Nd})\p{Nd}{3,8}(?=[^\p{Nd}\n]{0,20}(?:\botp\b|\bpin\b|\bcvv\b|ಒಟಿಪಿ|ಪಿನ್|ओटीपी|पिन))/giu, "[hidden]")
-    .replace(/(?<!\p{Nd})\p{Nd}(?:[\s-]?\p{Nd}){5,}(?!\p{Nd})|(?:https?:\/\/|www\.)\S+/giu, "[hidden]");
+  const clean = text.replace(/\s+/g, " ").trim().replace(/[\uE010\uE011]/g, "")
+    .replace(/(?:https?:\/\/|www\.)\S+/giu, "[hidden]");
+  const kept: [string, string][] = [];
+  const protectedText = clean.replace(FAMILY_PUBLIC_NUMBER, (match: string, _dateSeparator: string, offset: number) => {
+    const before = clean.slice(Math.max(0, offset - 60), offset);
+    if (SECRET_BEFORE.test(before) || SECRET_AFTER.test(clean.slice(offset + match.length)) ||
+        (/^pin/i.test(match) && PIN_CONTEXT.test(before))) return "[hidden]";
+    const marker = "\uE010" + lettersFor(kept.length) + "\uE011";
+    kept.push([marker, match]);
+    return marker;
+  });
+  const redacted = redactText(protectedText).replace(FAMILY_PRIVATE, "[hidden]");
+  return kept.reduce((result, [marker, original]) => result.replaceAll(marker, original), redacted);
 }

@@ -1,4 +1,9 @@
-"""Family Link pairing, approvals, questions and dashboard feeds."""
+"""Family Link pairing, approvals, questions and dashboard feeds.
+
+Family can see selected activity events, approval details, and questions the
+elder explicitly sends with the website domain and a short summary. Form
+values, passwords, payment credentials, and full page URLs stay private.
+"""
 
 import hashlib
 import hmac
@@ -26,6 +31,8 @@ _storage: Storage | None = None
 CODE_SECONDS = 10 * 60
 MAX_JOIN_TRIES = 10  # wrong codes allowed per client every 10 minutes
 WEEK_SECONDS = 7 * 24 * 3600
+QUESTION_LIMIT = 5
+QUESTION_WINDOW_SECONDS = 60
 
 
 def storage() -> Storage:
@@ -248,20 +255,47 @@ def log_event(body: EventIn, family: dict = Depends(elder_family)):
 
 
 
-# Codes and credentials can appear in any of the supported languages.
+# Keep these family-specific rules aligned with redactFamilyText in the extension.
+_FAMILY_SECRET = r"(?:\b(?:password|passcode|otp|pin|cvv|cvc)\b|ಪಾಸ್‌?ವರ್ಡ್|ಒಟಿಪಿ|ಪಿನ್|पासवर्ड|ओटीपी|पिन)"
 _FAMILY_PRIVATE = re.compile(
-    r"(?:\b(?:password|passcode|otp|pin|cvv)\b|ಪಾಸ್‌?ವರ್ಡ್|ಒಟಿಪಿ|ಪಿನ್|पासवर्ड|ओटीपी|पिन)"
-    r"(?:\s+(?:is|ಹೀಗಿದೆ|है)\s+|\s*[:=]\s*|\s+(?=\d))[\w@!$%*+./-]+"
-    r"|(?<!\d)\d{3,8}(?=[^\d\n]{0,20}(?:\botp\b|\bpin\b|\bcvv\b|ಒಟಿಪಿ|ಪಿನ್|ओटीपी|पिन))"
-    r"|(?<!\d)\d(?:[\s-]?\d){5,}(?!\d)"
-    r"|(?:https?://|www\.)\S+",
+    rf"{_FAMILY_SECRET}(?:\s+(?:is|ಹೀಗಿದೆ|है)\s+|\s*[:=]\s*|\s+(?=\d))[\w@!$%*+./-]+"
+    r"|(?<!\d)\d{3,8}(?=[^\d\n]{0,20}(?:\botp\b|\bpin\b|\bcvv\b|\bcvc\b|ಒಟಿಪಿ|ಪಿನ್|ओटीपी|पिन))"
+    r"|(?<!\d)\d(?:[\s-]?\d){5,}(?!\d)",
     re.IGNORECASE,
 )
+_FAMILY_URL = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
+_AMOUNT = r"\d{1,9}(?:\.\d{1,2})?(?!\d|[,.]\d)"
+_MONEY = r"(?:\d{1,2}(?:,\d{2}){1,3},\d{3}|\d{1,3}(?:,\d{3}){1,2}|\d{1,9})(?:\.\d{1,2})?(?!\d|[,.]\d)"
+_DAY = r"(?:0[1-9]|[12][0-9]|3[01])"
+_MONTH = r"(?:0[1-9]|1[0-2])"
+_FAMILY_PUBLIC_NUMBER = re.compile(
+    rf"(?:₹|\brs\.?(?![a-z])|\binr\b)\s*{_MONEY}"
+    rf"|\b(?:pay|costs?|charges?|charged)\s+{_AMOUNT}"
+    rf"|\bwants?\s+{_AMOUNT}(?=,?\s+(?:should|do)\s+I\s+pay\b)"
+    r"|\bpin(?:\s+code)?\s+[1-9][0-9]{5}(?!\d|[ -]\d)"
+    rf"|(?<![\d/-])(?:{_DAY}([/-]){_MONTH}\1[0-9]{{4}}|[0-9]{{4}}-{_MONTH}-{_DAY})(?![\d/-])",
+    re.IGNORECASE,
+)
+_SECRET_BEFORE = re.compile(
+    rf"(?:{_FAMILY_SECRET}|\b(?:account|card|aadhaar|aadhar) (?:number|no|id)\b)[^\d.!?;,]{{0,24}}$",
+    re.IGNORECASE,
+)
+_PIN_CONTEXT = re.compile(
+    r"\b(?:atm|upi|bank|card|account|security|verification|debit|credit|payment)\b[^\d.!?;,]{0,24}$",
+    re.IGNORECASE,
+)
+_SECRET_AFTER = re.compile(
+    rf"^\s+(?:is|was)\s+(?:(?:my|your|their|the)\s+)?(?:(?:bank|card|atm|upi|credit card|debit card)\s+)?{_FAMILY_SECRET}",
+    re.IGNORECASE,
+)
+_FAMILY_MARKER = re.compile(r"[\ue010\ue011]")
+
+
 _QUICK_REPLIES = {
     "wait_call": {
         "en": "Wait, I'll call you.",
         "kn": "ಸ್ವಲ್ಪ ಕಾಯಿರಿ. ನಾನು ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತೇನೆ.",
-        "hi": "थोड़ा इंतज़ार कीजिए। मैं आपको फ़ोन करूँगा।",
+        "hi": "थोड़ा इंतज़ार कीजिए, अभी फ़ोन आएगा।",
     },
     "stop_payment": {
         "en": "Don't pay. Close this page.",
@@ -302,7 +336,23 @@ def set_call_number(body: CallNumberIn, family: dict = Depends(helper_family)):
 
 
 def _shared_text(text: str) -> str:
-    return _FAMILY_PRIVATE.sub("[hidden]", redact(" ".join(text.split())))
+    text = _FAMILY_URL.sub("[hidden]", _FAMILY_MARKER.sub("", " ".join(text.split())))
+    kept: list[tuple[str, str]] = []
+
+    def protect(match: re.Match) -> str:
+        value = match.group(0)
+        before = text[max(0, match.start() - 60):match.start()]
+        if (_SECRET_BEFORE.search(before) or _SECRET_AFTER.match(text[match.end():])
+                or (value.lower().startswith("pin") and _PIN_CONTEXT.search(before))):
+            return "[hidden]"
+        marker = "\ue010" + str(len(kept)).translate("".maketrans("0123456789", "abcdefghij")) + "\ue011"
+        kept.append((marker, value))
+        return marker
+
+    result = _FAMILY_PRIVATE.sub("[hidden]", redact(_FAMILY_PUBLIC_NUMBER.sub(protect, text)))
+    for marker, original in kept:
+        result = result.replace(marker, original)
+    return result
 
 
 def _require_sharing(family: dict) -> None:
@@ -326,8 +376,16 @@ def send_question(body: QuestionIn, family: dict = Depends(elder_family)):
         "reply": None,
     }
     db = storage()
-    db.add_question(family["family_id"], item)
-    return db.get_question(family["family_id"], body.id)
+    family_id = family["family_id"]
+    if db.add_question(family_id, item, since=item["at"] - QUESTION_WINDOW_SECONDS, limit=QUESTION_LIMIT):
+        return item
+    previous = db.get_question(family_id, body.id)
+    if previous:
+        return previous
+    raise HTTPException(
+        429, "Please wait before sending another question.",
+        headers={"Retry-After": str(QUESTION_WINDOW_SECONDS)},
+    )
 
 
 @router.get("/family/questions")
