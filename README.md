@@ -309,12 +309,12 @@ CI runs both on every pull request. Plans and decisions are in [`docs/`](docs/):
 | Folder | Files | Mostly |
 |---|---|---|
 | `.github/` | 3 | YAML |
-| `backend/` | 69 | Python |
+| `backend/` | 70 | Python |
 | `demo/` | 3 | HTML |
 | `docs/` | 7 | Markdown |
 | `extension/` | 60 | TypeScript, JavaScript |
 | `family-dashboard/` | 8 | JavaScript, HTML |
-| `tools/` | 39 | Python, JavaScript |
+| `tools/` | 40 | Python, JavaScript |
 
 ### Install
 
@@ -362,7 +362,7 @@ Older people in India are moving online for electricity bills, banking, governme
 
 ### Metrics
 
-- 338 automated tests in 36 files
+- 345 automated tests in 37 files
 - Checked on every change by: ci.yml, readme.yml, release.yml
 
 ### Commands
