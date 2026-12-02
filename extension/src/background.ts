@@ -42,6 +42,7 @@ async function blobToDataUrl(blob: Blob): Promise<string> {
   return `data:${blob.type || "audio/mpeg"};base64,${btoa(binary)}`;
 }
 
+/** Runs one request from the side panel or a page: calls the matching backend endpoint and returns its reply. */
 async function handle(request: BackgroundRequest): Promise<unknown> {
   if (request.type.startsWith("family:")) return handleFamily(request);
 

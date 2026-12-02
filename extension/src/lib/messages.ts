@@ -3,6 +3,7 @@
 
 import type { BackgroundReply, BackgroundRequest } from "../types";
 
+/** Sends a request to the background worker and returns its data, or throws its error. */
 export async function askBackground<T>(request: BackgroundRequest): Promise<T> {
   const reply: BackgroundReply<T> = await chrome.runtime.sendMessage(request);
   if (!reply || !reply.ok) {

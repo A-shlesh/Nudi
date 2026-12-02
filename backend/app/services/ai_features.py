@@ -62,6 +62,7 @@ _simplify_cache: dict[str, tuple[float, tuple]] = {}
 
 
 def _page_prompt(page: PageSnapshot, text_limit: int = 3000) -> str:
+    """The page as the AI sees it: title, address, elements (id | kind | label) and some text."""
     elements = "\n".join(f"{e.id} | {e.kind} | {e.label}" for e in page.elements)
     return f"Title: {page.title}\nURL: {page.url}\n\nElements:\n{elements}\n\nPage text:\n{page.text[:text_limit]}"
 
@@ -156,6 +157,7 @@ def _in_language(system: str, language: SpeechLanguage) -> str:
 
 
 def _is_in_script(text: str, language: SpeechLanguage) -> bool:
+    """True if the text is in the language's own script (always true for English)."""
     target = _ANSWER_LANGUAGES.get(language)
     return not target or bool(target[1].search(text))
 
@@ -175,7 +177,10 @@ def simplify(
         reply, mode = llm.generate(system, _page_prompt(page), max_tokens=800, want_json=True)
         data = _parse_json(reply)
         valid_ids = {e.id for e in page.elements}  # drop choices the AI made up
-        actions = [Action(**a) for a in data.get("actions", []) if a.get("element_id") in valid_ids][:5]
+        raw_actions = data.get("actions")
+        raw_actions = raw_actions if isinstance(raw_actions, list) else []
+        # Skip anything that is not a {...} choice (e.g. a bare "e1"), instead of crashing.
+        actions = [Action(**a) for a in raw_actions if isinstance(a, dict) and a.get("element_id") in valid_ids][:5]
         if not actions:
             raise ValueError("AI gave no usable choices")
         summary = str(data.get("summary", ""))[:300]
@@ -243,6 +248,7 @@ def english_question(question: str) -> str:
 
 
 def _localize_answer(text: str, language: SpeechLanguage, labels: tuple[str, ...] = ()) -> str:
+    """Translates an English answer to Kannada or Hindi, keeping page labels exact. "" if that fails."""
     target = _ANSWER_LANGUAGES.get(language)
     if target is None or target[1].search(text):
         return text
@@ -275,6 +281,7 @@ def _ask_prompt(page: PageSnapshot, text_limit: int = 6000) -> str:
 
 
 def _squash(text: str) -> str:
+    """Lower case with single spaces, to compare a quote with the page text."""
     return " ".join(text.lower().split())
 
 
@@ -306,6 +313,7 @@ def _history_prompt(history: Sequence[AskHistoryItem]) -> str:
 
 
 def _ask_fallback(question: str, page: PageSnapshot, language: SpeechLanguage, earlier: str) -> AskResponse:
+    """Nudi's offline answer, used when no AI answered well."""
     return AskResponse(answer=mock_answers.answer(question, page, earlier, language), mode="mock", decided_by="rules")
 
 
@@ -372,6 +380,7 @@ def answer(
 
 
 def explain(text: str, page_title: str, language: SpeechLanguage = "en") -> tuple[str, str]:
+    """A simple explanation from the AI, or from the built-in glossary when no AI is available."""
     try:
         system = _in_language(_EXPLAIN_SYSTEM, language)
         reply, mode = llm.generate(system, f"Website: {page_title}\n\nText to explain: {text}", max_tokens=200)
@@ -393,6 +402,7 @@ Use only the facts given; never invent websites, amounts or events."""
 
 
 def weekly_digest(elder: str, helper: str, summary: dict, highlights: list[str]) -> tuple[str, str]:
+    """A short weekly note for family from the AI, or a plain one from the numbers when offline."""
     facts = (
         f"Elder: {elder}. Family member reading this: {helper}.\n"
         f"This week: {summary['tasks_done']} tasks with Nudi, {summary['scams_blocked']} payments stopped, "

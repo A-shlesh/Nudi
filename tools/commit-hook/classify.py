@@ -40,12 +40,14 @@ FIX_WORDS = re.compile(r"(?i)\b(fix|fixes|bug|crash|broken|wrong|regression)")
 
 @dataclass
 class Classification:
+    """The commit prefix the file rules chose (None = let the code decide), the files per prefix, and the main files."""
     prefix: str | None
     others: dict[str, list[str]] = field(default_factory=dict)
     main_files: list[str] = field(default_factory=list)
 
 
 def prefix_for_path(path: str) -> str | None:
+    """The prefix a file's path alone decides (tests, docs, config...), or None for code files."""
     lower = path.lower()
     name = PurePosixPath(lower).name
     if TEST_NAME.match(name) or "/tests/" in f"/{lower}":
@@ -64,12 +66,14 @@ def prefix_for_path(path: str) -> str | None:
 
 
 def prefix_for_change(change) -> str | None:
+    """Like prefix_for_path, but a pure rename (no changed lines) is a "blueprint" change."""
     if change.status.startswith("R") and change.lines == 0:
         return "blueprint"
     return prefix_for_path(change.path)
 
 
 def classify(changes) -> Classification:
+    """Groups the staged files by prefix, weighted by changed lines, and picks the main one."""
     weights: dict[str | None, int] = {}
     files: dict[str | None, list[str]] = {}
     for change in changes:
@@ -83,6 +87,7 @@ def classify(changes) -> Classification:
 
 def pick_main(weights: dict[str | None, int]) -> str | None:
     # Code decides first; tests and docs lead only when nothing else changed.
+    """The prefix with the most changed lines. Code wins over tests and docs."""
     if None in weights:
         return None
     leading = {prefix: weight for prefix, weight in weights.items() if prefix not in SUPPORTING} or weights
@@ -90,6 +95,7 @@ def pick_main(weights: dict[str | None, int]) -> str | None:
 
 
 def guess_code_prefix(changes, diff: str) -> str:
+    """A prefix for code changes without AI: all new files, only deletions, tuning words, fix words, or a normal change."""
     if all(change.status.startswith("A") for change in changes):
         return "whack"
     if all(change.added == 0 for change in changes):

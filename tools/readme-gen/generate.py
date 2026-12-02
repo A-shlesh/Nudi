@@ -29,6 +29,7 @@ SYSTEM = (
 
 
 def ai_prompt(project: Project, drafts: dict[str, str]) -> str:
+    """The prompt for the AI: the project facts and the rules' draft of each section."""
     facts = {
         "project": project.name,
         "categories": [RULES["categories"][name]["label"] for name in project.categories],
@@ -41,6 +42,7 @@ def ai_prompt(project: Project, drafts: dict[str, str]) -> str:
 
 
 def clean_section(value) -> str | None:
+    """An AI-written section if it is usable (no headings or markers), else None."""
     if not isinstance(value, str) or not value.strip():
         return None
     text = re.sub(r"<!--.*?-->", "", value, flags=re.DOTALL).strip()
@@ -50,12 +52,14 @@ def clean_section(value) -> str | None:
 
 
 def write_sections(project: Project) -> dict[str, str]:
+    """Every section: the AI's version where it is good, else the rules' draft."""
     drafts = rules_sections(project)
     reply = ai.ask_json(SYSTEM, ai_prompt(project, drafts), max_tokens=5000, timeout=90) or {}
     return {title: clean_section(reply.get(title)) or draft for title, draft in drafts.items()}
 
 
 def render(project: Project, sections: dict[str, str]) -> str:
+    """The generated README block: overview, then each section with its heading."""
     labels = ", ".join(RULES["categories"][name]["label"] for name in project.categories)
     lines = [
         "## Project overview",
@@ -73,6 +77,7 @@ def render(project: Project, sections: dict[str, str]) -> str:
 
 def readme_intro(readme: str) -> str:
     # The first plain paragraphs of the hand-written README, skipping badges, images and the generated part.
+    """The first plain paragraphs of the hand-written README (badges, images and the generated part skipped)."""
     text = re.sub(re.escape(START) + ".*?" + re.escape(END), "", readme, flags=re.DOTALL)
     paragraphs = [part.strip() for part in text.split("\n\n") if part.strip()]
     plain = [part for part in paragraphs if not part.startswith(("#", "[", "!", "<", "|", "```", ">"))]
@@ -80,10 +85,12 @@ def readme_intro(readme: str) -> str:
 
 
 def starter(project: Project) -> str:
+    """A small README for a repository that has none yet."""
     return f"# {project.name}\n\n{use_case(project)}\n"
 
 
 def refresh(root: Path, readme_path: Path, problem_path: Path) -> bool:
+    """Rewrites only the generated part of the README. Returns True if the file changed."""
     old = readme_path.read_text(encoding="utf-8") if readme_path.is_file() else ""
     problem = problem_path.read_text(encoding="utf-8") if problem_path.is_file() else ""
     if not problem:
@@ -98,6 +105,7 @@ def refresh(root: Path, readme_path: Path, problem_path: Path) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point."""
     parser = argparse.ArgumentParser(description="Refresh the generated section of a README.")
     parser.add_argument("--root", default=".", help="repository folder")
     parser.add_argument("--readme", default="README.md", help="README path, relative to the root")

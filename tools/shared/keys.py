@@ -10,6 +10,7 @@ DEFAULT_FILES = (".env", "backend/.env")
 
 
 def parse(text: str) -> dict[str, str]:
+    """The AI settings from an env file's text (other names are ignored)."""
     values = {}
     for line in text.splitlines():
         name, sep, value = line.strip().partition("=")
@@ -20,6 +21,7 @@ def parse(text: str) -> dict[str, str]:
 
 def load(root: Path = Path(".")) -> None:
     # Values already in the environment (GitHub Secrets, a shell export) always win.
+    """Loads AI keys from .env or backend/.env (or TOOLS_ENV_FILE) without overriding real environment values."""
     chosen = os.environ.get("TOOLS_ENV_FILE")
     files = [Path(chosen)] if chosen else [root / name for name in DEFAULT_FILES]
     for path in files:

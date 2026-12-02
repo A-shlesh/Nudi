@@ -30,6 +30,7 @@ BRAND_PENALTY = 65  # pretending to be a bank or shop is serious enough on its o
 
 
 def level_for(score: int) -> str:
+    """Trust score to level: under 40 danger, under 70 caution, else safe."""
     if score < DANGER_BELOW:
         return "danger"
     if score < CAUTION_BELOW:
@@ -38,10 +39,12 @@ def level_for(score: int) -> str:
 
 
 def _reason(code: str, language: SpeechLanguage, **values: object) -> TrustReason:
+    """One reason with its plain sentence in the chosen language."""
     return TrustReason(code=code, message_simple=say(language, code, **values))
 
 
 def age_reasons(age_days: int | None, language: SpeechLanguage = "en") -> tuple[int, list[TrustReason]]:
+    """(points to take off, reasons) for the website's age. Unknown age costs a little."""
     if age_days is None:
         return 10, [_reason("AGE_UNKNOWN", language)]
     if age_days < NEW_DAYS:
@@ -54,6 +57,7 @@ def age_reasons(age_days: int | None, language: SpeechLanguage = "en") -> tuple[
 def lookalike_reasons(
     domain: str, host: str, language: SpeechLanguage = "en"
 ) -> tuple[int, list[TrustReason], str | None]:
+    """(points to take off, reasons, real brand domain) when the name copies a known brand."""
     result = lookalike.check(domain, host)
     if result.kind == "official":
         return 0, [_reason("OFFICIAL_BRAND", language, brand=result.brand["display"])], None

@@ -79,4 +79,5 @@ TEXT: dict[str, dict[str, str]] = {
 
 
 def say(language: SpeechLanguage, key: str, **values: object) -> str:
+    """The sentence for `key` in the chosen language, with values such as {brand} filled in."""
     return TEXT[language][key].format(**values)

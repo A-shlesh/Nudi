@@ -11,10 +11,11 @@ CLOSING_HEADINGS = re.compile(r"^##\s+(team|licen[cs]e|contributing|credits|ackn
 
 
 class MarkerError(ValueError):
-    pass
+    """The README has a start marker without an end marker (or the other way round)."""
 
 
 def check_markers(readme: str) -> bool:
+    """True if the README has one start and one end marker in the right order. Raises on broken markers."""
     starts, ends = readme.count(START), readme.count(END)
     if starts == ends == 0:
         return False
@@ -24,6 +25,9 @@ def check_markers(readme: str) -> bool:
 
 
 def merge(readme: str, block: str) -> str:
+    """Puts the generated block between the markers. The first time, it goes before closing
+    sections such as License, or at the end.
+    """
     filled = f"{START}\n{block.strip()}\n{END}"
     if check_markers(readme):
         before, rest = readme.split(START, 1)

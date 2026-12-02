@@ -19,6 +19,7 @@ CATEGORY_THRESHOLD = 3
 
 @dataclass
 class Project:
+    """What the generator knows about a repository: files, stack, categories, features and the problem statement."""
     root: Path
     name: str
     files: list[str]
@@ -29,10 +30,12 @@ class Project:
     problem: str = ""
 
     def read(self, path: str) -> str:
+        """A file's text inside this project."""
         return read_text(self.root, path)
 
 
 def list_files(root: Path) -> list[str]:
+    """The files git tracks (so ignored and secret files are never read)."""
     try:
         output = subprocess.run(
             ["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True
@@ -44,6 +47,7 @@ def list_files(root: Path) -> list[str]:
 
 
 def read_text(root: Path, path: str) -> str:
+    """A file's text, or "" if it cannot be read."""
     try:
         return (root / path).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
@@ -51,11 +55,13 @@ def read_text(root: Path, path: str) -> str:
 
 
 def python_packages(text: str) -> set[str]:
+    """Package names from a requirements.txt."""
     names = (re.split(r"[<>=!~\[; ]", line.strip(), maxsplit=1)[0] for line in text.splitlines())
     return {name.lower() for name in names if name and not name.startswith(("#", "-"))}
 
 
 def node_packages(text: str) -> set[str]:
+    """Package names from a package.json (dependencies and devDependencies)."""
     try:
         data = json.loads(text)
     except json.JSONDecodeError:
@@ -64,10 +70,12 @@ def node_packages(text: str) -> set[str]:
 
 
 def known(packages: set[str], table: dict[str, str]) -> list[str]:
+    """The display names of the packages the rules know about."""
     return [table[name] for name in sorted(packages) if name in table]
 
 
 def detect_stack(files: list[str], read) -> list[str]:
+    """The tools and frameworks used, from file names and package lists."""
     found: list[str] = []
     for path in files:
         name = path.rsplit("/", 1)[-1]
@@ -87,6 +95,7 @@ def detect_stack(files: list[str], read) -> list[str]:
 
 
 def main_language(files: list[str]) -> str | None:
+    """The language with the most files."""
     counts: dict[str, int] = {}
     for path in files:
         label = RULES["languages"].get(Path(path).suffix.lower())
@@ -96,6 +105,7 @@ def main_language(files: list[str]) -> str | None:
 
 
 def category_score(rule: dict, files: list[str], stack: list[str], problem: str) -> int:
+    """How well the project fits one category (AI, fintech...), from files, stack and problem words."""
     lowered = [path.lower() for path in files]
     stack_hits = sum(2 for name in rule["stack"] if name in stack)
     path_hits = sum(1 for pattern in rule["paths"] if any(pattern in path for path in lowered))
@@ -104,6 +114,7 @@ def category_score(rule: dict, files: list[str], stack: list[str], problem: str)
 
 
 def detect_categories(files: list[str], stack: list[str], problem: str) -> list[str]:
+    """The categories that fit best, used to pick which README sections to write."""
     scores = {name: category_score(rule, files, stack, problem) for name, rule in RULES["categories"].items()}
     chosen = [name for name, score in scores.items() if score >= CATEGORY_THRESHOLD]
     if chosen:
@@ -114,6 +125,7 @@ def detect_categories(files: list[str], stack: list[str], problem: str) -> list[
 
 
 def detect_features(files: list[str]) -> list[str]:
+    """Feature names found from file names (rules.json maps words to features)."""
     lowered = [path.lower() for path in files]
     found = [label for key, label in RULES["features"].items() if any(key in path for path in lowered)]
     return list(dict.fromkeys(found))
@@ -121,6 +133,7 @@ def detect_features(files: list[str]) -> list[str]:
 
 def detect_model_settings(root: Path) -> list[str]:
     # Only variable names are read from example env files; values are never kept.
+    """AI model setting names from .env.example files (names only, never values)."""
     names = set()
     for example in root.rglob(".env.example"):
         if not set(RULES["skip_folders"]) & set(example.relative_to(root).parts):
@@ -129,6 +142,7 @@ def detect_model_settings(root: Path) -> list[str]:
 
 
 def detect(root: Path, problem: str = "") -> Project:
+    """Looks at a repository and returns everything the README sections need."""
     files = list_files(root)
     stack = detect_stack(files, lambda path: read_text(root, path))
     return Project(

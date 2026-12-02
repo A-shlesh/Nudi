@@ -5,10 +5,12 @@ const $ = (id) => document.getElementById(id);
 const THEMES = ["auto", "light", "dark"];
 let shown = null; // the project and rules on screen, for "Improve wording with AI"
 
+/** The status line under the form. */
 function setStatus(text) {
   $("status").textContent = text;
 }
 
+/** Disables the Generate button while the repository is being read. */
 function setBusy(busy) {
   $("go").disabled = busy;
   $("go").classList.toggle("loading", busy);
@@ -17,6 +19,7 @@ function setBusy(busy) {
   if (busy) $("result").hidden = true;
 }
 
+/** A friendly error box (offline, repository not found, GitHub rate limit...). */
 function showError(error) {
   const offline = error instanceof TypeError;
   $("error-title").textContent = offline ? "Could not reach GitHub" : error.title || "Something went wrong";
@@ -25,6 +28,7 @@ function showError(error) {
   setStatus("");
 }
 
+/** A row of small labels (stack, features). */
 function chips(id, items, accent) {
   const nodes = items.map((item) => {
     const chip = document.createElement("span");
@@ -41,6 +45,7 @@ function chips(id, items, accent) {
   $(id).replaceChildren(...nodes);
 }
 
+/** Bars showing how well the project fits each category. */
 function scoreRows(project, rules) {
   const top = Math.max(THRESHOLD + 2, ...Object.values(project.scores));
   const rows = Object.entries(project.scores)
@@ -61,6 +66,7 @@ function scoreRows(project, rules) {
   $("scores").replaceChildren(...rows);
 }
 
+/** Shows what was found and the generated README. */
 function showResult(project, rules) {
   const labels = project.categories.map((name) => rules.categories[name].label);
   $("stat-type").textContent = labels[0];
@@ -80,11 +86,13 @@ function showResult(project, rules) {
   setStatus(`Done in ${((performance.now() - project.started) / 1000).toFixed(1)}s.${note}`);
 }
 
+/** Shows the README as raw markdown and rendered. */
 function showMarkdown(markdown) {
   $("raw").textContent = markdown;
   $("rendered").innerHTML = renderMarkdown(markdown);
 }
 
+/** The label of the "Improve wording with AI" button. */
 function setImproveLabel(busy = false) {
   const label = busy ? "Asking the AI…" : shown?.improved ? "Show the rules' version" : "Improve wording with AI";
   $("improve").textContent = label;
@@ -120,6 +128,7 @@ async function toggleImprove() {
   }
 }
 
+/** Reads the GitHub repository, works out its facts and writes the README sections. */
 async function generate(rulesReady) {
   $("error").hidden = true;
   setBusy(true);
@@ -137,6 +146,7 @@ async function generate(rulesReady) {
   }
 }
 
+/** Switches between the raw and rendered README. */
 function setView(view) {
   $("panes").dataset.view = view;
   document.querySelectorAll(".segmented button").forEach((button) => {
@@ -144,6 +154,7 @@ function setView(view) {
   });
 }
 
+/** Downloads the README as a file. */
 function download() {
   const blob = new Blob([$("raw").textContent], { type: "text/markdown" });
   const link = document.createElement("a");
@@ -153,6 +164,7 @@ function download() {
   URL.revokeObjectURL(link.href);
 }
 
+/** Copies the README to the clipboard. */
 async function copy() {
   try {
     await navigator.clipboard.writeText($("raw").textContent);
@@ -163,6 +175,7 @@ async function copy() {
   }
 }
 
+/** Applies and remembers the light, dark or automatic theme. */
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   $("theme").title = `Theme: ${theme}`;
@@ -173,6 +186,7 @@ function applyTheme(theme) {
   }
 }
 
+/** The theme chosen last time. */
 function savedTheme() {
   try {
     return localStorage.getItem("readme-demo-theme") || "auto";
@@ -181,6 +195,7 @@ function savedTheme() {
   }
 }
 
+/** Connects the form and buttons to their actions. */
 function wireUp(rulesReady) {
   $("form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -201,6 +216,7 @@ function wireUp(rulesReady) {
   $("download").addEventListener("click", download);
 }
 
+/** Starts the page: theme, rules file, then the form. */
 async function start() {
   applyTheme(savedTheme());
   $("theme").addEventListener("click", () => {

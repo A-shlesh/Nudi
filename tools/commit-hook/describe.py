@@ -21,35 +21,42 @@ LIMIT = 60
 
 
 def words(name: str) -> str:
+    """A code name in plain words: "test_payment_guard" or "paymentGuard" -> "payment guard"."""
     name = re.sub(r"^(test_?|_+)", "", name)
     spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", name).replace("_", " ").replace("-", " ")
     return " ".join(spaced.lower().split())
 
 
 def split_files(diff: str) -> dict[str, str]:
+    """A diff split into {file path: that file's part of the diff}."""
     parts = FILE_HEADER.split(diff)
     return {parts[i]: parts[i + 1] for i in range(1, len(parts) - 1, 2)}
 
 
 def unique(items: list[str]) -> list[str]:
+    """The items without repeats or empty ones, in their first order."""
     return [item for item in dict.fromkeys(items) if item]
 
 
 def join(items: list[str], limit: int = 2) -> str:
+    """"a and b", or "a, b and 3 more" for long lists."""
     if len(items) > limit:
         return ", ".join(items[:limit]) + f" and {len(items) - limit} more"
     return " and ".join(items)
 
 
 def added_names(text: str) -> list[str]:
+    """Functions and classes added in a file's diff, in plain words."""
     return unique([words(match.group(1)) for line in text.splitlines() if (match := DEFINITION.match(line))])
 
 
 def changed_names(text: str) -> list[str]:
+    """Functions whose code changed (from the diff's @@ headers), in plain words."""
     return unique([words(match.group(1)) for line in text.splitlines() if (match := HUNK_CONTEXT.match(line))])
 
 
 def doc_description(path: str, text: str) -> str | None:
+    """A short description for a docs change, from the headings it added or touched."""
     added = unique([m.group(1) for line in text.splitlines() if line.startswith("+") and (m := HEADING.match(line))])
     seen = unique([m.group(1) for line in text.splitlines() if (m := HEADING.match(line))])
     name = PurePosixPath(path).name
@@ -64,11 +71,13 @@ def doc_description(path: str, text: str) -> str | None:
 
 
 def style_description(text: str) -> str | None:
+    """A short description for a CSS change, from the selectors it touched."""
     selectors = unique([words(m.group(1).lstrip(".#")) for line in text.splitlines() if (m := SELECTOR.match(line))])
     return f"improve {join(selectors)} styles" if selectors else None
 
 
 def describe(prefix: str, paths: list[str], diff: str) -> str | None:
+    """A short offline description of the change (no AI), or None if nothing good can be said."""
     files = {path: text for path, text in split_files(diff).items() if path in paths}
     if not files:
         return None
@@ -95,6 +104,7 @@ def lead(verb: str, names: list[str]) -> str | None:
 
 
 def code_description(prefix: str, text: str) -> str | None:
+    """A short description for a code change, from the functions it added or changed."""
     added = added_names(text)
     if added and prefix in ("whack", "brainwave", "experiment", "blueprint"):
         return lead("add", added)

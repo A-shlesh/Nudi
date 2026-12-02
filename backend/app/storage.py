@@ -26,6 +26,8 @@ from typing import Callable, Protocol
 
 
 class Storage(Protocol):
+    """What Family Connect needs from a database. SQLiteStorage and DynamoStorage both do all of this."""
+
     def get_family(self, family_id: str) -> dict | None: ...
     def put_family(self, family: dict, *, if_missing: bool = False) -> None: ...
     def update_family(self, family_id: str, change: Callable[[dict], None]) -> dict | None: ...
@@ -47,6 +49,8 @@ class Storage(Protocol):
 
 
 class SQLiteStorage:
+    """Family Connect in a local SQLite file. One lock keeps threads from writing at the same time."""
+
     def __init__(self, path: str):
         # check_same_thread=False + a lock: FastAPI may call us from several threads.
         self._db = sqlite3.connect(path, check_same_thread=False)
@@ -63,24 +67,29 @@ class SQLiteStorage:
             )
 
     def _one(self, sql: str, args: tuple) -> tuple | None:
+        """One row of a query, or None."""
         with self._lock:
             return self._db.execute(sql, args).fetchone()
 
     def _all(self, sql: str, args: tuple) -> list[tuple]:
+        """Every row of a query."""
         with self._lock:
             return self._db.execute(sql, args).fetchall()
 
     def _write(self, sql: str, args: tuple) -> int:
+        """Runs one write and returns how many rows it changed."""
         with self._lock:
             cursor = self._db.execute(sql, args)
             self._db.commit()
             return cursor.rowcount
 
     def get_family(self, family_id):
+        """One family record, or None."""
         row = self._one("SELECT data FROM families WHERE id = ?", (family_id,))
         return json.loads(row[0]) if row else None
 
     def put_family(self, family, *, if_missing=False):
+        """Saves a family record (if_missing=True: only if it does not exist yet)."""
         conflict = "IGNORE" if if_missing else "REPLACE"
         self._write(f"INSERT OR {conflict} INTO families (id, data) VALUES (?, ?)", (family["family_id"], json.dumps(family)))
 
@@ -98,30 +107,37 @@ class SQLiteStorage:
             return family
 
     def add_event(self, family_id, event):
+        """Saves one activity event."""
         self._write("INSERT INTO events VALUES (?, ?, ?)", (family_id, event["id"], json.dumps(event)))
 
     def list_events(self, family_id, limit=100):
+        """The newest events, newest first."""
         rows = self._all("SELECT data FROM events WHERE family_id = ? ORDER BY id DESC LIMIT ?", (family_id, limit))
         return [json.loads(r[0]) for r in rows]
 
     def put_approval(self, family_id, approval):
+        """Saves an approval request."""
         self._write("INSERT OR REPLACE INTO approvals VALUES (?, ?, ?)", (family_id, approval["id"], json.dumps(approval)))
 
     def decide_approval(self, family_id, pending, update):
+        """Saves the decision only if the approval is still pending. False if someone answered first."""
         return self._write(
             "UPDATE approvals SET data = ? WHERE family_id = ? AND id = ? AND json_extract(data, '$.status') = 'pending'",
             (json.dumps(update), family_id, pending["id"]),
         ) == 1
 
     def get_approval(self, family_id, approval_id):
+        """One approval, or None."""
         row = self._one("SELECT data FROM approvals WHERE family_id = ? AND id = ?", (family_id, approval_id))
         return json.loads(row[0]) if row else None
 
     def list_approvals(self, family_id, limit=20):
+        """The newest approvals, newest first."""
         rows = self._all("SELECT data FROM approvals WHERE family_id = ? ORDER BY id DESC LIMIT ?", (family_id, limit))
         return [json.loads(r[0]) for r in rows]
 
     def add_question(self, family_id, question, *, since, limit):
+        """Saves a question unless `limit` were already sent since `since`. False = rate limited or a repeat."""
         return self._write(
             """INSERT OR IGNORE INTO questions (family_id, id, data)
                SELECT ?, ?, ?
@@ -130,14 +146,17 @@ class SQLiteStorage:
         ) == 1
 
     def get_question(self, family_id, question_id):
+        """One question, or None."""
         row = self._one("SELECT data FROM questions WHERE family_id = ? AND id = ?", (family_id, question_id))
         return json.loads(row[0]) if row else None
 
     def list_questions(self, family_id, limit=30):
+        """The newest questions, newest first."""
         rows = self._all("SELECT data FROM questions WHERE family_id = ? ORDER BY id DESC LIMIT ?", (family_id, limit))
         return [json.loads(row[0]) for row in rows]
 
     def reply_to_question(self, family_id, question):
+        """Saves the reply only if there is none yet. False if someone replied first."""
         return self._write(
             """UPDATE questions SET data = ?
                WHERE family_id = ? AND id = ? AND json_extract(data, '$.reply') IS NULL""",
@@ -169,10 +188,12 @@ class DynamoStorage:
         self._question_prefix = "" if questions else "question#"
 
     def get_family(self, family_id):
+        """One family record, or None."""
         item = self._families.get_item(Key={"family_id": family_id}, ConsistentRead=True).get("Item")
         return json.loads(item["data"]) if item else None
 
     def put_family(self, family, *, if_missing=False):
+        """Saves a family record (if_missing=True: only if it does not exist yet)."""
         from botocore.exceptions import ClientError
 
         item = {"family_id": family["family_id"], "data": json.dumps(family)}
@@ -210,6 +231,7 @@ class DynamoStorage:
         raise RuntimeError("The family record is busy. Please try again.")
 
     def _newest(self, table, family_id, limit):
+        """The newest `limit` items of one family in a table, newest first."""
         from boto3.dynamodb.conditions import Key
 
         result = table.query(
@@ -221,15 +243,19 @@ class DynamoStorage:
         return [json.loads(item["data"]) for item in result.get("Items", [])]
 
     def add_event(self, family_id, event):
+        """Saves one activity event."""
         self._events.put_item(Item={"family_id": family_id, "id": event["id"], "data": json.dumps(event)})
 
     def list_events(self, family_id, limit=100):
+        """The newest events, newest first."""
         return self._newest(self._events, family_id, limit)
 
     def put_approval(self, family_id, approval):
+        """Saves an approval request."""
         self._approvals.put_item(Item={"family_id": family_id, "id": approval["id"], "data": json.dumps(approval)})
 
     def decide_approval(self, family_id, pending, update):
+        """Saves the decision only if the approval is still pending. False if someone answered first."""
         from botocore.exceptions import ClientError
 
         try:
@@ -246,14 +272,16 @@ class DynamoStorage:
         return True
 
     def get_approval(self, family_id, approval_id):
+        """One approval, or None."""
         item = self._approvals.get_item(Key={"family_id": family_id, "id": approval_id}, ConsistentRead=True).get("Item")
         return json.loads(item["data"]) if item else None
 
     def list_approvals(self, family_id, limit=20):
+        """The newest approvals, newest first."""
         return self._newest(self._approvals, family_id, limit)
 
-
     def _write_question(self, item, condition):
+        """Writes a question item only if `condition` holds. False if it does not."""
         from botocore.exceptions import ClientError
 
         try:
@@ -265,6 +293,7 @@ class DynamoStorage:
         return True
 
     def add_question(self, family_id, question, *, since, limit):
+        """Saves a question unless `limit` were already sent since `since`. False = rate limited or a repeat."""
         from botocore.exceptions import ClientError
 
         table = self._questions
@@ -305,14 +334,17 @@ class DynamoStorage:
                 time.sleep(0.01 * (attempt + 1))
 
     def get_question(self, family_id, question_id):
+        """One question, or None."""
         key = {"family_id": self._question_prefix + family_id, "id": question_id}
         item = self._questions.get_item(Key=key, ConsistentRead=True).get("Item")
         return json.loads(item["data"]) if item else None
 
     def list_questions(self, family_id, limit=30):
+        """The newest questions, newest first."""
         return self._newest(self._questions, self._question_prefix + family_id, limit)
 
     def reply_to_question(self, family_id, question):
+        """Saves the reply only if there is none yet. False if someone replied first."""
         item = {
             "family_id": self._question_prefix + family_id,
             "id": question["id"],
@@ -330,6 +362,7 @@ _DEFAULT_DB = Path(__file__).resolve().parents[1] / "nudi.db"
 
 
 def make_storage() -> Storage:
+    """DynamoDB when the table names are set and we are on AWS, else the local SQLite file."""
     families = os.getenv("FAMILIES_TABLE")
     events = os.getenv("EVENTS_TABLE")
     approvals = os.getenv("APPROVALS_TABLE")

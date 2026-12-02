@@ -19,10 +19,12 @@ export const TEXT_SCALES = [1, 1.15, 1.3];
 // A copy kept in memory so other files can read it instantly.
 let current: Settings = { ...DEFAULTS };
 
+/** The current settings (language, text size, read aloud...). */
 export function getSettings(): Settings {
   return current;
 }
 
+/** Loads saved settings from the browser, keeping the defaults for anything missing. */
 export async function loadSettings(): Promise<Settings> {
   try {
     const stored = await chrome.storage.local.get("nudiSettings");
@@ -42,6 +44,7 @@ export async function loadSettings(): Promise<Settings> {
   return current;
 }
 
+/** Changes some settings and remembers them. */
 export async function saveSettings(changes: Partial<Settings>): Promise<Settings> {
   current = { ...current, ...changes };
   try {

@@ -4,6 +4,7 @@
 // Another backend (for example the cloud one) can be chosen with ?backend=https://... in the page address.
 const BACKEND_URL = new URLSearchParams(location.search).get("backend") || "http://127.0.0.1:8787";
 
+/** Asks the Nudi backend to reword the sections with AI (the key stays on the server). */
 async function improveWording(project, rules) {
   const body = {
     problem: project.problem.slice(0, 4000),

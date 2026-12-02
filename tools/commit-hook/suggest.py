@@ -28,14 +28,17 @@ SYSTEM = (
 
 
 def has_message(text: str) -> bool:
+    """True if the message file already holds a message (not only # comments)."""
     return any(line.strip() and not line.startswith("#") for line in text.splitlines())
 
 
 def should_skip(source: str, current: str) -> bool:
+    """True for -m messages, merges, squashes and amends: the hook leaves those alone."""
     return source in SKIP_SOURCES or has_message(current)
 
 
 def short_list(paths: list[str], limit: int = 3) -> str:
+    """Up to three file names, then "and N more"."""
     names = [PurePosixPath(path).name for path in paths]
     if len(names) <= limit:
         return ", ".join(names)
@@ -43,6 +46,7 @@ def short_list(paths: list[str], limit: int = 3) -> str:
 
 
 def offline_description(changes) -> str:
+    """A plain description without AI, from the git statuses and file names."""
     statuses = {change.status[0] for change in changes}
     verb = VERBS.get(statuses.pop(), "update") if len(statuses) == 1 else "update"
     paths = [change.path for change in changes]
@@ -66,12 +70,14 @@ def common_folder(paths: list[str]) -> str:
 
 
 def ai_prompt(changes, diff: str, prefix: str | None) -> str:
+    """The prompt for the AI: the changed files, the safe diff and the prefix rules."""
     files = "\n".join(f"{c.status[0]} {c.path} (+{c.added} -{c.removed})" for c in changes if is_safe(c.path))
     chosen = f"The prefix is already chosen: {prefix}. Keep it.\n" if prefix else ""
     return f"{chosen}Changed files:\n{files}\n\nDiff:\n{diff}"
 
 
 def clean_description(value) -> str | None:
+    """The AI's description as one short lower-case line, or None if unusable."""
     if not isinstance(value, str) or not value.strip():
         return None
     text = value.strip().splitlines()[0].strip().rstrip(".")
@@ -82,6 +88,7 @@ def clean_description(value) -> str | None:
 
 
 def ask_model(changes, diff: str, prefix: str | None) -> tuple[str | None, str | None]:
+    """(prefix, description) from the AI, or (None, None) if it gave nothing usable."""
     reply = ai.ask_json(SYSTEM, ai_prompt(changes, diff, prefix), max_tokens=200, timeout=AI_TIMEOUT)
     if not reply:
         return None, None
@@ -90,6 +97,7 @@ def ask_model(changes, diff: str, prefix: str | None) -> tuple[str | None, str |
 
 
 def choose_prefix(result, changes, diff: str, model_prefix: str | None) -> tuple[str, str]:
+    """The final prefix and why: file rules first, then the AI, then the offline guess."""
     if result.prefix:
         return result.prefix, "the file rules"
     # Docs and tests only lead when they are all that changed, so the model may not pick them for code.
@@ -100,6 +108,7 @@ def choose_prefix(result, changes, diff: str, model_prefix: str | None) -> tuple
 
 
 def build_message(changes, diff: str) -> str:
+    """The full suggested commit message: "prefix: description", other prefixes in the body, and a help note."""
     result = classify(changes)
     model_prefix, description = ask_model(changes, diff, result.prefix) if ai.is_configured() else (None, None)
     prefix, reason = choose_prefix(result, changes, diff, model_prefix)
@@ -109,18 +118,21 @@ def build_message(changes, diff: str) -> str:
 
 
 def fit(subject: str) -> str:
+    """Shortens the subject line to the limit at a word boundary."""
     if len(subject) <= SUBJECT_LIMIT:
         return subject
     return subject[: SUBJECT_LIMIT + 1].rsplit(" ", 1)[0].rstrip(",;:-")
 
 
 def body(others: dict[str, list[str]], main: str) -> str:
+    """"Also in this commit" lines for the files under other prefixes."""
     lines = [f"- {prefix}: {short_list(paths)}" for prefix, paths in sorted(others.items()) if prefix != main]
     return "\n\nAlso in this commit:\n" + "\n".join(lines) if lines else ""
 
 
 def note(prefix: str, reason: str) -> str:
     # Lines starting with # are removed by git, so this help never ends up in the commit.
+    """A # comment (removed by git) saying why this prefix was chosen and which others exist."""
     alternatives = ", ".join(name for name in PREFIXES if name != prefix)
     return (
         f"\n\n# Suggested '{prefix}' using {reason}. Edit anything above, or empty it to cancel."
@@ -129,6 +141,7 @@ def note(prefix: str, reason: str) -> str:
 
 
 def run(message_file: str, source: str) -> None:
+    """Writes the suggested message into git's message file, unless the hook should stay out of the way."""
     path = Path(message_file)
     current = path.read_text(encoding="utf-8") if path.exists() else ""
     if should_skip(source, current):
@@ -141,6 +154,7 @@ def run(message_file: str, source: str) -> None:
 
 
 def main(argv: list[str]) -> int:
+    """Entry point for the prepare-commit-msg hook."""
     if len(argv) < 2:
         print("Usage: suggest.py <message-file> [source] [sha]", file=sys.stderr)
         return 0

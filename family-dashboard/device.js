@@ -4,6 +4,7 @@
 const DEVICE_KEY = "nudiDeviceId";
 let id = "";
 
+/** A random id for this phone, made once (only used to count active devices on /ops/). */
 function deviceId() {
   if (id) return id;
   try {
@@ -18,6 +19,7 @@ function deviceId() {
   return id;
 }
 
+/** Headers that tell the backend which device and which app is calling. */
 export function deviceHeaders() {
   return { "X-Nudi-Device": deviceId(), "X-Nudi-Client": "family-dashboard" };
 }

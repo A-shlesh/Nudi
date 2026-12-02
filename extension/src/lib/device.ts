@@ -5,6 +5,7 @@
 const DEVICE_KEY = "nudiDeviceId";
 let cached: Promise<string> | undefined;
 
+/** A random id made once per install (no personal data). Only used to count active devices on /ops/. */
 function deviceId(): Promise<string> {
   cached ??= chrome.storage.local.get(DEVICE_KEY).then(async (stored) => {
     const existing = stored[DEVICE_KEY];

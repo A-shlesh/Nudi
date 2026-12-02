@@ -12,6 +12,7 @@ const SESSION_KEY = "nudiFamilyDashboard";
 const LANGUAGE_KEY = "nudiFamilyDashboardLanguage";
 const $ = (id) => document.getElementById(id);
 
+/** Makes an element with a class and plain text (text, never HTML, so nothing from the server can run). */
 function element(tag, className = "", text = "") {
   const node = document.createElement(tag);
   node.className = className;
@@ -19,6 +20,7 @@ function element(tag, className = "", text = "") {
   return node;
 }
 
+/** Saves a value in this phone's storage (null removes it). Private browsing: kept in memory only. */
 function save(key, value) {
   try {
     if (value) localStorage.setItem(key, JSON.stringify(value));
@@ -26,6 +28,7 @@ function save(key, value) {
   } catch { /* Keep the current session in memory. */ }
 }
 
+/** Reads a saved value, or null. */
 function load(key) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
 }
@@ -43,6 +46,7 @@ const complete = new Set();
 const cards = new Map();
 const announced = new Set();
 
+/** Shows one screen (start, join, waiting or feed) and hides the others. */
 function show(screen, moveFocus = false) {
   if (activeScreen === screen) return;
   const hadFocus = !!document.activeElement?.closest("main");
@@ -56,6 +60,7 @@ function show(screen, moveFocus = false) {
   }
 }
 
+/** Forgets this phone's session (removed by the elder, or signed out) and shows the start screen. */
 function disconnect(message) {
   session = null;
   void notifications.prepare(null);
@@ -75,6 +80,7 @@ function disconnect(message) {
   show("start-screen", true);
 }
 
+/** Calls the backend with this helper's token. Throws with the server's message on an error. */
 async function api(path, body, current = session, method = body === undefined ? "GET" : "POST") {
   const headers = { "Content-Type": "application/json", ...deviceHeaders() };
   if (current?.token) headers.Authorization = "Bearer " + current.token;
@@ -84,17 +90,20 @@ async function api(path, body, current = session, method = body === undefined ? 
   return result;
 }
 
+/** A translated button. */
 function button(label, className, type = "button") {
   const item = element("button", "btn " + className, t(label));
   item.type = type;
   return item;
 }
 
+/** An amount in rupees in the chosen language's number style. */
 function currency(amount) {
   return new Intl.NumberFormat(locale, { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 })
     .format(amount ?? 0);
 }
 
+/** A <time> element with a readable date and time. */
 function timeNode(seconds) {
   const date = new Date(seconds * 1000);
   const formatted = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);
@@ -103,6 +112,7 @@ function timeNode(seconds) {
   return node;
 }
 
+/** Sends a reply or decision from a card: disables the card while sending, then shows the result. */
 async function submitRequest(card, request, path, body, success) {
   const controls = [...card.querySelectorAll("button, textarea")];
   controls.forEach((control) => { control.disabled = true; });
@@ -133,6 +143,7 @@ async function submitRequest(card, request, path, body, success) {
   }
 }
 
+/** A card for one question from the elder: quick replies and a box to type an answer. */
 function questionCard(item, draft) {
   const card = element("article", "card request stack");
   card.append(element("h3", "", t("questionFrom", { name: feed.elder_name })));
@@ -173,6 +184,7 @@ function questionCard(item, draft) {
   return card;
 }
 
+/** A card for one payment or website check: the reasons, a voice note, and Approve / Block. */
 function approvalCard(item) {
   const card = element("article", "card request approval stack");
   const siteCheck = item.kind === "site";
@@ -207,6 +219,7 @@ function approvalCard(item) {
   return card;
 }
 
+/** Draws everything waiting for an answer, newest first, keeping half-typed replies. */
 function drawRequests() {
   const list = $("requests");
   const approvals = (feed.pending ?? []).map((item) => ({ item, isApproval: true }));
@@ -242,6 +255,7 @@ function drawRequests() {
   document.title = pending.length ? t("pendingTitle", { count: pending.length.toLocaleString(locale) }) : t("brand");
 }
 
+/** Draws the weekly numbers and the list of stopped payments and removed extras. */
 function drawHistory() {
   const summary = feed.summary;
   $("sum-blocked").textContent = summary.scams_blocked.toLocaleString(locale);
@@ -282,6 +296,7 @@ function drawHistory() {
 // Red = Nudi stopped it or it was a scam website; amber = she went ahead after a warning.
 const openStopped = new Set(); // keep tapped items open when the feed refreshes
 
+/** One sentence for an entry of "What Nudi stopped". */
 function stoppedLine(item) {
   const amount = item.amount ? " " + t("stoppedAmount", { amount: item.amount }) : "";
   const text = {
@@ -293,6 +308,7 @@ function stoppedLine(item) {
   return text + " · " + item.site;
 }
 
+/** Draws the "What Nudi stopped" list. */
 function drawStopped() {
   const items = [...(feed.stopped ?? [])].sort((a, b) => b.at - a.at);
   $("stopped").replaceChildren(...items.map((item) => {
@@ -312,6 +328,7 @@ function drawStopped() {
   $("stopped-empty").hidden = items.length > 0;
 }
 
+/** Loads the AI weekly note when its section is open (only again when something changed). */
 async function drawDigest() {
   if (!feed || !$("digest").open) return;
   const summary = feed.summary;
@@ -332,6 +349,7 @@ async function drawDigest() {
   } catch { /* Keep the note built from the numbers. */ }
 }
 
+/** Draws the whole dashboard from the latest feed. */
 function drawFeed() {
   const sharing = $("sharing");
   sharing.classList.toggle("paused", !feed.sharing_on);
@@ -347,6 +365,7 @@ function drawFeed() {
   void drawDigest();
 }
 
+/** Fetches the feed (every 3 seconds) and redraws only when something changed. */
 async function refresh() {
   const current = session;
   if (!current || refreshing) return;

@@ -9,6 +9,9 @@ TARGET = ROOT / ".aws-sam" / "source"
 
 
 def stage_lambda_source() -> None:
+    """Copies the backend code and the web folders into .aws-sam/source for `sam build`.
+    Secrets (.env) and the local database are never copied.
+    """
     if TARGET.resolve() != TARGET:
         raise RuntimeError(f"Lambda staging path is redirected: {TARGET}")
     if TARGET.exists():

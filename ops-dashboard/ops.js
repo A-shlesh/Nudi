@@ -16,6 +16,7 @@ let timer;
 
 // ---------- access key (only needed when the server sets NUDI_OPS_KEY) ----------
 
+/** The access key from the link (#key=...), kept for this tab and then removed from the address bar. */
 function readKey() {
   const fromLink = new URLSearchParams(location.hash.slice(1)).get("key");
   if (fromLink) {
@@ -42,10 +43,12 @@ const percent = (value) => `${(value * 100).toFixed(value > 0 && value < 0.1 ? 1
 const clientName = { extension: "Extension", "family-dashboard": "Family", browser: "Browser" };
 let windowMinutes = "30";
 
+/** Sets an element's text. */
 function setText(id, value) {
   $(id).textContent = String(value);
 }
 
+/** Makes an element with an optional class and text. */
 function el(tag, className = "", text = "") {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -53,6 +56,7 @@ function el(tag, className = "", text = "") {
   return node;
 }
 
+/** Makes an SVG element with attributes (for the charts). */
 function svg(tag, attrs = {}) {
   const node = document.createElementNS(SVG, tag);
   for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
@@ -61,6 +65,7 @@ function svg(tag, attrs = {}) {
 
 // ---------- fetching ----------
 
+/** Fetches the summary, redraws everything, and schedules the next refresh. */
 async function refresh() {
   clearTimeout(timer);
   const params = new URLSearchParams({ window: windowMinutes, polls: String($("polls").checked) });
@@ -90,6 +95,7 @@ async function refresh() {
   }
 }
 
+/** The live / paused / error light at the top. */
 function setLive(state, text) {
   $("live").className = `live ${paused ? "" : state}`;
   $("live-text").textContent = paused ? "Paused" : text;
@@ -97,6 +103,7 @@ function setLive(state, text) {
 
 // ---------- rendering ----------
 
+/** Draws the health box, the number tiles, the charts and the tables. */
 function render(data) {
   const { totals, active, health } = data;
 
@@ -131,10 +138,12 @@ function render(data) {
   renderEndpoints(data.endpoints);
 }
 
+/** The CSS class for an HTTP status: client error (4xx) or server error (5xx). */
 function statusClass(status) {
   return status >= 500 ? "server" : status >= 400 ? "client" : "";
 }
 
+/** The live request log; new rows are briefly highlighted. */
 function renderLog(rows) {
   const body = $("log-body");
   const nextSeen = new Set();
@@ -167,6 +176,7 @@ function renderLog(rows) {
   seenRequests = nextSeen;
 }
 
+/** The per-endpoint table: requests, errors, average and P95 latency. */
 function renderEndpoints(rows) {
   const fragment = document.createDocumentFragment();
   for (const row of rows) {
@@ -193,6 +203,7 @@ function renderEndpoints(rows) {
 
 // ---------- charts ----------
 
+/** A round top value and step for a chart's axis (e.g. 0, 25, 50, 75, 100). */
 function niceScale(max, ticks = 4) {
   if (max <= 0) return { top: ticks, step: 1 };
   const raw = max / ticks;
@@ -201,6 +212,7 @@ function niceScale(max, ticks = 4) {
   return { top: step * Math.ceil(max / step), step };
 }
 
+/** The chart frame: size, padding, axis lines and labels. */
 function frame(container, series, maxValue, format) {
   const width = Math.max(280, container.clientWidth);
   const height = container.clientHeight;
@@ -227,6 +239,7 @@ function frame(container, series, maxValue, format) {
   return { root, y, slot, pad, plotH, x: (index) => pad.left + slot * (index + 0.5) };
 }
 
+/** Hover on a chart: highlights one minute and shows its numbers. */
 function addHover(root, chart, series, rows) {
   const wash = svg("rect", { class: "hover-wash", y: chart.pad.top, height: chart.plotH, width: chart.slot, visibility: "hidden" });
   root.prepend(wash);
@@ -242,11 +255,13 @@ function addHover(root, chart, series, rows) {
   });
 }
 
+/** Shows "No requests" on an empty chart. */
 function emptyNote(container, series, field) {
   if (series.some((point) => point[field] > 0)) return;
   container.append(el("div", "empty", "No requests in this time range yet"));
 }
 
+/** The requests-per-minute bar chart (failed requests stacked in red). */
 function drawTraffic(series) {
   const container = $("traffic-chart");
   const max = Math.max(1, ...series.map((point) => point.requests));
@@ -277,11 +292,13 @@ function drawTraffic(series) {
   emptyNote(container, series, "requests");
 }
 
+/** An SVG path for a bar with rounded top corners. */
 function roundedTop(x, y, w, h, r) {
   r = Math.min(r, h);
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
 }
 
+/** The latency line chart: average and P95 per minute. */
 function drawLatency(series) {
   const container = $("latency-chart");
   const max = Math.max(10, ...series.map((point) => point.p95_ms));
@@ -311,6 +328,7 @@ function drawLatency(series) {
 
 // ---------- tooltip ----------
 
+/** Shows the tooltip near the pointer. */
 function showTooltip(event, title, rows) {
   const tip = $("tooltip");
   const fragment = document.createDocumentFragment();
@@ -331,6 +349,7 @@ function showTooltip(event, title, rows) {
   tip.style.top = `${Math.max(8, event.clientY - tip.offsetHeight - 12)}px`;
 }
 
+/** Hides the tooltip. */
 function hideTooltip() { $("tooltip").hidden = true; }
 
 // ---------- controls ----------

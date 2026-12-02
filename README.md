@@ -290,7 +290,7 @@ ops-dashboard/      Live monitoring dashboard (plain HTML/CSS/JS, served at /ops
 demo/               Demo pages: a normal bill, a fake BESCOM website, a KYC scam
 template.yaml       AWS SAM template
 tools/              Commit message hook, README generator, push key generator
-docs/               Problem statement, roadmap and feature plans
+docs/               Code tour, problem statement, roadmap and feature plans
 ```
 
 ## Development
@@ -300,7 +300,7 @@ cd backend;   .venv\Scripts\python -m pytest -q      # backend tests
 cd extension; npm run typecheck; npm run build        # extension checks
 ```
 
-CI runs both on every pull request. Plans and decisions are in [`docs/`](docs/): [problem statement](docs/PROBLEM.md), [roadmap](docs/ROADMAP.md), [Family Connect](docs/FAMILY-CONNECT.md) and [Stretch 3](docs/STRETCH-3.md).
+CI runs both on every pull request. New to the code? Start with the [code tour](docs/CODE-TOUR.md): what happens step by step, and where to change common things. Plans and decisions are in [`docs/`](docs/): [problem statement](docs/PROBLEM.md), [roadmap](docs/ROADMAP.md), [Family Connect](docs/FAMILY-CONNECT.md) and [Stretch 3](docs/STRETCH-3.md).
 
 **Repository tools:** a [commit message hook](tools/commit-hook/README.md) that suggests prefixed messages (`./tools/commit-hook/install.sh`), and a [README generator](tools/readme-gen/README.md) GitHub Action that keeps the **Project overview** below up to date. The overview is written between the `readme-gen` markers; the rest of this README is edited by hand.
 

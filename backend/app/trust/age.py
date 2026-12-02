@@ -27,10 +27,12 @@ _cache: dict[str, tuple[float, int | None]] = {}
 
 
 def clear_cache() -> None:
+    """Tests use this to forget saved ages."""
     _cache.clear()
 
 
 def _registration_date(rdap_json: dict) -> datetime | None:
+    """The registration date from an RDAP reply, or None."""
     for event in rdap_json.get("events", []):
         if event.get("eventAction") == "registration" and event.get("eventDate"):
             # Dates look like "2024-11-14T08:12:00Z".

@@ -88,6 +88,7 @@ export function isFormField(element: HTMLElement): boolean {
   return !["submit", "button", "image", "reset"].includes((element as HTMLInputElement).type);
 }
 
+/** Which kind of element this is for the backend: link, select, input or button. */
 function kindOf(element: HTMLElement): PageElement["kind"] {
   if (element.tagName === "A") return "link";
   if (element.tagName === "SELECT") return "select";
@@ -132,6 +133,7 @@ function readControl(node: HTMLElement): Found | null {
   return label ? { node, kind, label, hidden } : null;
 }
 
+/** The meaningful words in a question (Kannada/Hindi words also add their English page words). */
 function searchWords(text: string): Set<string> {
   const expanded = LOCAL_WORDS.reduce((words, [pattern, english]) => words.replace(pattern, `$& ${english} `), text.toLowerCase());
   return new Set((expanded.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [])
@@ -139,6 +141,10 @@ function searchWords(text: string): Set<string> {
     .map((word) => word.replace(/(?:policies|policy)$/u, "policy")));
 }
 
+/**
+ * Reads the page safely: its buttons, links and safe form fields (never private ones),
+ * plus the visible text with private numbers hidden. With a question, the text that matches it comes first.
+ */
 export function readPage(question = "", previousQuestion = ""): PageSnapshot {
   // Clear page-provided ids and restore our own stable ids for the controls we read.
   document.querySelectorAll("[data-nudi-id]").forEach((node) => node.removeAttribute("data-nudi-id"));

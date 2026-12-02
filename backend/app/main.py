@@ -74,6 +74,7 @@ _BACKEND = Path(__file__).resolve().parents[1]
 
 
 def _static_folder(name: str) -> Path:
+    """A web folder (demo, family-dashboard, ops-dashboard): the repo copy locally, the staged copy on AWS."""
     in_repo = _BACKEND.parent / name
     return in_repo if in_repo.exists() else _BACKEND / "static" / name
 
@@ -86,17 +87,20 @@ app.mount("/ops", StaticFiles(directory=_static_folder("ops-dashboard"), html=Tr
 @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
 def home():
     # The bare backend address opens the live monitoring page instead of a 404.
+    """The bare backend address opens the live monitoring page instead of a 404."""
     return RedirectResponse("/ops/")
 
 
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
     # Browsers ask for this on every visit; answer it instead of logging a 404.
+    """Browsers ask for this on every visit; answer it instead of logging a 404."""
     return FileResponse(_static_folder("ops-dashboard") / "icon.png", media_type="image/png")
 
 
 @app.get("/health")
 def health():
+    """Is the server up, which AI answers first (and its backups), and which voice is used."""
     providers = config.ai_providers()
     return {
         "status": "ok",
@@ -142,6 +146,9 @@ def simplify(page: PageSnapshot, language: SpeechLanguage = "en"):
 
 @app.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest):
+    """"Ask Nudi": a question about the page in, a short answer out (maybe pointing at one button,
+    or a question back). Private data is hidden again here before any AI sees it.
+    """
     _clean(request.page)
     history = [AskHistoryItem(question=redact(h.question), answer=redact(h.answer)) for h in request.history]
     return ai_features.answer(redact(request.question), request.page, request.language, history,
@@ -150,11 +157,13 @@ def ask(request: AskRequest):
 
 @app.post("/ask/search-question")
 def search_question(request: SearchQuestion):
+    """A Kannada or Hindi question translated to English, so the page can be searched for it."""
     return {"text": redact(ai_features.english_question(redact(request.question)))}
 
 
 @app.post("/transcribe")
 async def transcribe(request: Request, language: SpeechLanguage = "en"):
+    """A short voice recording in, its text out (ElevenLabs). 204 = use the browser's own listening."""
     if not config.USE_REAL_ELEVENLABS:
         return Response(status_code=204)
     media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
@@ -173,6 +182,7 @@ async def transcribe(request: Request, language: SpeechLanguage = "en"):
 
 @app.post("/explain", response_model=ExplainResponse)
 def explain(request: ExplainRequest):
+    """"Explain this": selected text in, a simple explanation out."""
     explanation, mode = ai_features.explain(redact(request.text), redact(request.page_title), request.language)
     return ExplainResponse(explanation=explanation, mode=mode)
 
@@ -180,6 +190,7 @@ def explain(request: ExplainRequest):
 @app.post("/trust", response_model=TrustResponse)
 def trust(request: TrustRequest, http: Request):
     # Demo pages are served by this backend, so its own host may use demo tags.
+    """How much to trust this WEBSITE: domain age, lookalike brand names and https (see domain_trust.py)."""
     return check_trust(request, own_host=http.url.hostname or "")
 
 
@@ -197,6 +208,7 @@ def readme_improve(request: ReadmeImproveRequest):
 
 @app.post("/speak")
 def speak(request: SpeakRequest):
+    """Text in, MP3 out. 204 = no cloud voice, so the extension uses the browser voice."""
     audio = voice.speak(redact(request.text), request.language)
     if audio is None:
         # 204 No Content tells the extension to use the browser's own voice.

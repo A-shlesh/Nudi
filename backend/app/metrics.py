@@ -60,11 +60,15 @@ SKIP_PREFIXES = ("/ops",)
 
 
 class MetricsStore(Protocol):
+    """Where request rows are kept: add one, or read all since a time."""
+
     def add(self, row: dict) -> None: ...
     def since(self, start: float) -> list[dict]: ...
 
 
 class SQLiteMetrics:
+    """Request rows in the local SQLite file. Rows older than two days are cleaned up now and then."""
+
     def __init__(self, path: str):
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._lock = threading.Lock()
@@ -75,6 +79,7 @@ class SQLiteMetrics:
             self._db.commit()
 
     def add(self, row):
+        """Saves one request row."""
         with self._lock:
             self._db.execute("INSERT INTO requests (at, data) VALUES (?, ?)", (row["at"], json.dumps(row)))
             self._added += 1
@@ -83,6 +88,7 @@ class SQLiteMetrics:
             self._db.commit()
 
     def since(self, start):
+        """Every request row from `start` (a Unix time) until now."""
         with self._lock:
             rows = self._db.execute("SELECT data FROM requests WHERE at >= ? ORDER BY at", (start,)).fetchall()
         return [json.loads(data) for (data,) in rows]
@@ -105,6 +111,7 @@ class DynamoMetrics:
         return time.strftime("%Y-%m-%dT%H", time.gmtime(at))
 
     def add(self, row):
+        """Saves one request row."""
         self._table.put_item(Item={
             "hour": self._hour(row["at"]),
             "id": f"{row['at']:.6f}#{secrets.token_hex(3)}",
@@ -113,6 +120,7 @@ class DynamoMetrics:
         })
 
     def since(self, start):
+        """Every request row from `start` (a Unix time) until now."""
         from boto3.dynamodb.conditions import Key
 
         rows: list[dict] = []
@@ -135,6 +143,7 @@ _store_lock = threading.Lock()
 
 
 def store() -> MetricsStore:
+    """The metrics store, created on first use: DynamoDB on AWS, else SQLite."""
     global _store
     with _store_lock:
         if _store is None:
@@ -155,6 +164,7 @@ def set_store(new: MetricsStore | None) -> None:
 
 
 def storage_name() -> str:
+    """"DynamoDB" or "SQLite", shown on the dashboard."""
     return "DynamoDB" if isinstance(store(), DynamoMetrics) else "SQLite"
 
 
@@ -164,10 +174,12 @@ def storage_name() -> str:
 
 
 def _hash(value: str) -> str:
+    """A short one-way hash, so device ids and IP addresses are never stored as they are."""
     return hashlib.sha256(("nudi-metrics:" + value).encode()).hexdigest()[:10]
 
 
 def _header(scope, name: str) -> str:
+    """One request header from the raw ASGI scope ("" if missing)."""
     for key, value in scope.get("headers", []):
         if key.decode("latin-1").lower() == name:
             return value.decode("latin-1")
@@ -175,6 +187,7 @@ def _header(scope, name: str) -> str:
 
 
 def _client_ip(scope) -> str:
+    """The caller's IP address (the first X-Forwarded-For entry behind API Gateway)."""
     forwarded = _header(scope, "x-forwarded-for").split(",")[0].strip()
     if forwarded:
         return forwarded
@@ -199,6 +212,7 @@ def route_template(scope, folder: str | None = None) -> str:
 
 
 def traffic_kind(method: str, route: str) -> str:
+    """"page" (static files), "poll" (automatic refreshes) or "action" (something a person did)."""
     if route.endswith("/*") or route in ("/", "/favicon.ico"):
         return "page"
     return "poll" if f"{method} {route}" in POLL_ROUTES else "action"
@@ -310,6 +324,7 @@ def percentile(values: list[float], share: float) -> float:
 
 
 def _latency(values: list[float]) -> dict:
+    """Average and P95 latency in milliseconds."""
     return {
         "avg": round(sum(values) / len(values), 1) if values else 0.0,
         "p95": round(percentile(values, 0.95), 1),
@@ -333,6 +348,9 @@ def _health(recent: list[dict]) -> dict:
 
 def summarize(rows: list[dict], now: float, window_minutes: int, include_polls: bool) -> dict:
     # Every device seen counts as active, whatever the filter.
+    """Turns raw request rows into everything the /ops/ dashboard shows: totals, error rate,
+    latency, active devices, a per-minute series, a per-endpoint table and the latest requests.
+    """
     active_rows = [row for row in rows if row["at"] >= now - ACTIVE_SECONDS]
     by_client: dict[str, set] = defaultdict(set)
     for row in active_rows:
@@ -434,6 +452,7 @@ def summary(
     polls: bool = Query(True),
     x_ops_key: str | None = Header(default=None),
 ):
+    """The /ops/ dashboard's data. Needs the X-Ops-Key header when NUDI_OPS_KEY is set."""
     _check_key(x_ops_key)
     now = time.time()
     rows = store().since(now - max(window * 60, ACTIVE_SECONDS) - 60)

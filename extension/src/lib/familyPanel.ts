@@ -19,6 +19,7 @@ const SHARED = [
   "safety.shared",
 ] as const;
 
+/** The "What family can see" list, so the elder knows exactly what is shared. */
 function sharedList(): HTMLElement {
   const details = el("details", "shared-details");
   details.append(el("summary", "", t("family.sharedTitle")));
@@ -28,6 +29,7 @@ function sharedList(): HTMLElement {
   return details;
 }
 
+/** A button that opens WhatsApp with the invite link already typed in. */
 function whatsappLink(invite: FamilyInvite, elderName: string): HTMLAnchorElement {
   const link = el("a", "btn secondary whatsapp", t("family.whatsapp")) as HTMLAnchorElement;
   const text = t("family.whatsappText", { name: elderName, link: invite.inviteUrl });
@@ -37,6 +39,7 @@ function whatsappLink(invite: FamilyInvite, elderName: string): HTMLAnchorElemen
   return link;
 }
 
+/** The Family section of the side panel: invite (QR or WhatsApp), allow or remove helpers, pause sharing. */
 export function buildFamilySection(onChange: (state: FamilyState) => void): HTMLElement {
   // A folded section titled "Family"; the right side shows the status at a glance.
   const { fold, body } = buildFold(t("common.family"), false);

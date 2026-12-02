@@ -48,6 +48,7 @@ const commands = {
   ask: RegExp;
 }>;
 
+/** Turns spoken words into a command: read, stop, a choice number, or a question to ask. */
 export function parseCommand(spoken: string, actionCount: number, language: SpeechLanguage): Command {
   const original = spoken.normalize("NFC").trim().replace(/[.!?।]+$/u, "").trim();
   const text = original.toLowerCase().replace(/\s+/gu, " ");

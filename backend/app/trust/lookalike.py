@@ -21,6 +21,7 @@ _BRANDS = json.loads((Path(__file__).parent / "brands.json").read_text(encoding=
 
 @dataclass
 class LookalikeResult:
+    """What the check found, and which brand."""
     kind: str  # "official", "brand_in_name", "near_miss" or "none"
     brand: dict | None = None
 
@@ -43,6 +44,7 @@ def edit_distance(a: str, b: str) -> int:
 
 
 def _is_official(domain: str, brand: dict) -> bool:
+    """True if the domain is one of the brand's real domains (or a subdomain of one)."""
     return any(domain == real or domain.endswith("." + real) for real in brand["official"])
 
 

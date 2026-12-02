@@ -22,6 +22,7 @@ KEY_PATTERNS = [
 
 
 def is_private(path: str) -> bool:
+    """True for files that may hold secrets (.env, keys, databases, credentials)."""
     name = PurePosixPath(path).name.lower()
     return (
         name.startswith(".env")
@@ -33,18 +34,22 @@ def is_private(path: str) -> bool:
 
 
 def is_binary(path: str) -> bool:
+    """True for images, fonts, archives and other non-text files."""
     return path.lower().endswith(BINARY_SUFFIXES)
 
 
 def is_safe(path: str) -> bool:
+    """True if the file may be shown to the AI."""
     return not is_private(path) and not is_binary(path)
 
 
 def redact(text: str) -> str:
+    """Hides API keys, tokens and private keys in text."""
     for pattern in KEY_PATTERNS:
         text = pattern.sub("[hidden]", text)
     return text
 
 
 def cap(text: str, limit: int) -> str:
+    """Cuts text to the limit and marks the cut."""
     return text if len(text) <= limit else text[:limit] + "\n[cut]"

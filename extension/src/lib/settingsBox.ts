@@ -38,6 +38,7 @@ function buildTextSize(app: HTMLElement): HTMLElement {
   return group;
 }
 
+/** The on/off switch for reading every answer aloud. */
 function buildVoiceToggle(): HTMLElement {
   const toggle = el("button", "toggle");
   toggle.append(el("span", "track"), el("span", "", t("common.voice")));

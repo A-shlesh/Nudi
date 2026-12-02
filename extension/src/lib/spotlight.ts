@@ -17,20 +17,24 @@ const URL_CHECK_MS = 300;
 // Counts spotlights: a spotlight that was closed or replaced before it was drawn is never drawn.
 let current = 0;
 
+/** Removes the highlight. */
 export function closeSpotlight(): void {
   current++;
   document.getElementById(HOST_ID)?.remove();
 }
 
+/** Removes the highlight and stops talking. */
 export function dismissSpotlight(): void {
   stopAllSpeaking();
   closeSpotlight();
 }
 
+/** True while a highlight is on screen. */
 export function isSpotlightOpen(): boolean {
   return document.getElementById(HOST_ID) !== null;
 }
 
+/** Scrolls to an element and highlights it with a message, once it stops moving. */
 export function spotlight(target: HTMLElement, message: string): void {
   const id = ++current;
   const url = location.href;
@@ -49,6 +53,7 @@ function whenStill(target: HTMLElement, then: () => void, lastTop = NaN, tries =
   }, 100);
 }
 
+/** Draws the dimmed layer, the ring around the element and the message bubble. */
 function draw(target: HTMLElement, message: string, id: number, url: string): void {
   const { app } = createOverlayHost(HOST_ID);
   const box = target.getBoundingClientRect();

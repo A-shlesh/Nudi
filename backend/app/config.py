@@ -14,7 +14,6 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
-
 def _key(name: str) -> str:
     """Read a key; the placeholders in .env.example ("your-...-here") count as no key."""
     value = os.getenv(name, "").strip()

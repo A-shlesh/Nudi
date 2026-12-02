@@ -217,3 +217,13 @@ def test_ask_sends_the_matching_part_first(client, ai):
     prompt = fake.calls[0]
     assert prompt.startswith("Parts of the page that match the question:")
     assert prompt.index("1902") < prompt.index("Page text:")
+
+
+@pytest.mark.parametrize("actions", [["e1", "e2"], {"e1": "Pay"}, "e1", None, [42, None]])
+def test_simplify_badly_shaped_actions_use_offline_rules(client, ai, actions):
+    """A reply whose choices are not {...} objects is thrown away, never a 500 error."""
+    ai(json.dumps({"summary": "A cart", "actions": actions}))
+    response = client.post("/simplify", json=PAGE)
+    assert response.status_code == 200
+    assert response.json()["mode"] == "mock"
+    assert response.json()["actions"]

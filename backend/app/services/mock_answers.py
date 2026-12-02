@@ -30,10 +30,12 @@ _DATE_WORDS = ["when", "due", "last date", "date", "deadline", "ಯಾವಾಗ"
 
 
 def _is_about(question: str, words: list[str]) -> bool:
+    """True if any of the words is in the question."""
     return any(word in question for word in words)
 
 
 def _is_secret(question: str) -> bool:
+    """True for questions about an OTP, PIN, password or CVV."""
     return bool(_SECRET_WORD.search(question)) or _is_about(question, _SECRET)
 
 
@@ -44,6 +46,7 @@ def is_warning_question(question: str) -> bool:
 
 
 def _answer_amount(text: str, language: SpeechLanguage) -> str:
+    """The amount to pay, preferring the one right after "total"."""
     amounts = re.findall(_AMOUNT, text, re.IGNORECASE)
     if not amounts:
         return say(language, "no_amount")
@@ -55,11 +58,13 @@ def _answer_amount(text: str, language: SpeechLanguage) -> str:
 
 
 def _answer_due_date(text: str, language: SpeechLanguage) -> str:
+    """The due date written near the word "due"."""
     match = re.search(rf"due[^.]{{0,40}}?({_DATE})", text, re.IGNORECASE)
     return say(language, "due", date=match.group(1)) if match else say(language, "no_due")
 
 
 def _answer_safety(page: PageSnapshot, language: SpeechLanguage) -> str:
+    """Is this page safe? Based on Nudi's own scam rules."""
     warnings = check_page(page)
     dangers = [w for w in warnings if w.level == "danger"]
     if dangers:

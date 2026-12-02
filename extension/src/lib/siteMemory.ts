@@ -28,6 +28,7 @@ export interface SiteMemory {
 
 const EMPTY: SiteMemory = { questions: [], goal: "", goalSetAt: 0, summary: "", updatedAt: 0 };
 
+/** Storage key for a website (its origin only, never the full address). */
 function keyFor(url: string): string | null {
   try {
     return `nudiSite:${new URL(url).origin}`;
@@ -36,6 +37,7 @@ function keyFor(url: string): string | null {
   }
 }
 
+/** What Nudi remembers about this website (last summary, recent questions), if still fresh. */
 export async function loadSite(url: string): Promise<SiteMemory> {
   const key = keyFor(url);
   if (!key) return { ...EMPTY };
@@ -46,6 +48,7 @@ export async function loadSite(url: string): Promise<SiteMemory> {
   return Date.now() - memory.updatedAt < KEEP_MS ? { ...memory, questions: fresh } : { ...EMPTY };
 }
 
+/** Changes what is remembered about a website and saves it. */
 async function save(url: string, change: (memory: SiteMemory) => SiteMemory): Promise<SiteMemory> {
   const key = keyFor(url);
   const memory = { ...change(await loadSite(url)), updatedAt: Date.now() };
@@ -75,10 +78,12 @@ export async function carryGoal(fromUrl: string, toUrl: string): Promise<void> {
   await save(toUrl, (memory) => (memory.goal ? memory : { ...memory, goal: from.goal, goalSetAt: from.goalSetAt }));
 }
 
+/** Remembers the page summary (private numbers hidden). */
 export function rememberSummary(url: string, summary: string): Promise<SiteMemory> {
   return save(url, (memory) => ({ ...memory, summary: redactText(summary) }));
 }
 
+/** Forgets everything remembered about this website. */
 export async function forgetSite(url: string): Promise<void> {
   const key = keyFor(url);
   if (key) await chrome.storage.local.remove(key).catch(() => {});

@@ -15,6 +15,7 @@ _TIMEOUT_SECONDS = 20  # a laptop is slower than a cloud AI; still give up befor
 
 
 def generate(system: str, prompt: str, max_tokens: int, want_json: bool) -> str:
+    """Asks the Ollama model on this computer and returns its text."""
     body = {
         "model": config.OLLAMA_MODEL,
         "messages": [

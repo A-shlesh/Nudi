@@ -56,6 +56,7 @@ const familyHelp = buildFamilyHelp(() => {
 });
 app.append(familyHelp.dialog);
 
+/** Replaces what the side panel shows with a new panel. */
 function showPanel(panel: HTMLElement): void {
   const hadFocus = familyHelp.entrance.contains(document.activeElement);
   panel.querySelector(".header")?.after(familyHelp.entrance);
@@ -84,11 +85,13 @@ const PROVIDER_NAMES: Record<string, string> = {
 
 // ---------- Talking to the page ----------
 
+/** The site name that may be shared with family (host only, never the full address). */
 function familyWebsite(url = ""): string | null {
   const host = URL.canParse(url) ? new URL(url).hostname : "";
   return host === "localhost" || host.includes(".") ? host : null;
 }
 
+/** Sends a message to Nudi's script in the current tab. */
 async function sendToPage<T>(message: TabRequest): Promise<T> {
   if (currentTabId === null) throw new Error("No tab");
   return chrome.tabs.sendMessage(currentTabId, message) as Promise<T>;
@@ -138,6 +141,7 @@ function showOnPage(element: PageElement | undefined, action?: Action): void {
 
 // ---------- Screens ----------
 
+/** A simple full-panel message, e.g. "Reading the page..." or an error. */
 function showMessage(title: string, message: string, loading = false): void {
   document.documentElement.lang = getSettings().language;
   applyTextSize(app);
@@ -349,6 +353,7 @@ function handleSpoken(said: string, result: SimplifyResponse, trust: TrustResult
   }
 }
 
+/** Keeps the panel in step when family is connected, removed or renamed. */
 function onFamilyChange(state: FamilyState): void {
   familyHelp.setState(state);
   familyName = state.status === "paired" ? state.familyName : null;

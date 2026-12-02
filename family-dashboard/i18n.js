@@ -107,6 +107,7 @@ const words = {
 export let language = "en";
 export let locale = "en-IN";
 
+/** Switches the dashboard language (English, Kannada or Hindi). */
 export function setLanguage(value) {
   language = ["en", "kn", "hi"].includes(value) ? value : "en";
   locale = language + "-IN";
@@ -115,6 +116,7 @@ export function setLanguage(value) {
   document.querySelectorAll("[data-text]").forEach((node) => { node.textContent = t(node.dataset.text); });
 }
 
+/** The text for `key` in the chosen language (English if missing), with {name} values filled in. */
 export function t(key, values = {}) {
   const index = { en: 0, kn: 1, hi: 2 }[language];
   return (words[key]?.[index] ?? words[key]?.[0] ?? "").replace(/\{(\w+)\}/g, (_, name) => values[name] ?? "");

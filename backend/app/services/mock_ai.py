@@ -21,6 +21,7 @@ _ENOUGH_BUTTONS = 3
 
 
 def _is_form_box(element: PageElement) -> bool:
+    """True for a box to fill in (text field or dropdown)."""
     return element.kind in ("input", "select")
 
 

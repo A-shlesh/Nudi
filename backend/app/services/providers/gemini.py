@@ -16,6 +16,7 @@ _TIMEOUT_SECONDS = 8  # give up quickly so the next AI (or offline rules) can an
 
 
 def generate(system: str, prompt: str, max_tokens: int, want_json: bool) -> str:
+    """Asks Gemini and returns its text. Raises on any error, so llm.py tries the next AI."""
     generation_config = {"maxOutputTokens": max_tokens, "temperature": 0.2}
     if want_json:
         generation_config["responseMimeType"] = "application/json"
