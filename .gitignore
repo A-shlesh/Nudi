@@ -31,5 +31,5 @@ backend/nudi.db
 samconfig.toml
 backend/static/
 
-# Packaged extension (made by npm run package)
-extension/nudi-extension*.zip
+# Packaged extension zips (npm run package, or a zip of dist to send to friends)
+extension/*.zip
