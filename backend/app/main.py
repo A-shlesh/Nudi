@@ -11,6 +11,7 @@ Endpoints:
   GET  /demo/     -> fake demo websites for testing the extension
   /family/..., /events, /approvals/...  -> Family Connect (see family.py)
   GET  /dashboard/ -> the family dashboard (phone-friendly web page)
+  GET  /ops/      -> live observability dashboard (traffic, errors, latency, active devices)
 
 Run it with:  uvicorn app.main:app --reload --port 8787
 """
@@ -19,11 +20,12 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import config, family, push, safety_net
+from . import config, family, metrics, push, safety_net
 from .privacy import redact, safe_url
 from .risk_rules import check_page, is_payment_label, rules_decision, stricter
 from .domain_trust import check_trust
@@ -50,11 +52,14 @@ app = FastAPI(title="Nudi backend")
 # The extension calls us from web pages, so allow cross-origin requests.
 # Fine for a local prototype; lock this down before any real deployment.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Measures every request (route, status, latency, device) for the /ops/ dashboard.
+app.add_middleware(metrics.RequestMetrics)
 
 # Family Connect: invites, helpers, events, approvals, dashboard feed (see family.py).
 app.include_router(family.router)
 app.include_router(push.router)
 app.include_router(safety_net.router)
+app.include_router(metrics.router)
 
 if family.demo_on() and not os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
     # NUDI_DEMO_FAMILY=1: Sushant is already connected, so the stage demo never waits on Wi-Fi.
@@ -75,6 +80,19 @@ def _static_folder(name: str) -> Path:
 
 app.mount("/demo", StaticFiles(directory=_static_folder("demo"), html=True), name="demo")
 app.mount("/dashboard", StaticFiles(directory=_static_folder("family-dashboard"), html=True), name="dashboard")
+app.mount("/ops", StaticFiles(directory=_static_folder("ops-dashboard"), html=True), name="ops")
+
+
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+def home():
+    # The bare backend address opens the live monitoring page instead of a 404.
+    return RedirectResponse("/ops/")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    # Browsers ask for this on every visit; answer it instead of logging a 404.
+    return FileResponse(_static_folder("ops-dashboard") / "icon.png", media_type="image/png")
 
 
 @app.get("/health")

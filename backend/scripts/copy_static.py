@@ -19,7 +19,7 @@ def stage_lambda_source() -> None:
     # belong to the local development environment.
     shutil.copytree(BACKEND / "app", TARGET / "app", ignore=shutil.ignore_patterns("__pycache__", ".env"))
     shutil.copy2(BACKEND / "requirements.txt", TARGET)
-    for folder in ("demo", "family-dashboard"):
+    for folder in ("demo", "family-dashboard", "ops-dashboard"):
         shutil.copytree(ROOT / folder, TARGET / "static" / folder, ignore=shutil.ignore_patterns("_tmp", ".env"))
     print(f"Staged Lambda source in {TARGET}")
 

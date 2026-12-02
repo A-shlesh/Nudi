@@ -5,6 +5,7 @@
 
 import { BACKEND_URL } from "./config";
 import { postForJson, postJson } from "./lib/api";
+import { deviceHeaders } from "./lib/device";
 import { handleFamily } from "./lib/familyClient";
 import { redactText } from "./lib/sanitize";
 import type { BackgroundReply, BackgroundRequest } from "./types";
@@ -46,7 +47,7 @@ async function handle(request: BackgroundRequest): Promise<unknown> {
 
   switch (request.type) {
     case "health":
-      return (await fetch(`${BACKEND_URL}/health`)).json();
+      return (await fetch(`${BACKEND_URL}/health`, { headers: await deviceHeaders() })).json();
     case "simplify":
       return postForJson(`/simplify?language=${request.language ?? "en"}`, request.page);
     case "ask":
@@ -65,6 +66,7 @@ async function handle(request: BackgroundRequest): Promise<unknown> {
       const audio = await (await fetch(request.audioUrl)).blob();
       const response = await fetch(`${BACKEND_URL}/transcribe?language=${encodeURIComponent(request.language)}`, {
         method: "POST",
+        headers: await deviceHeaders(),
         body: audio,
         signal: AbortSignal.timeout(12000),
       });

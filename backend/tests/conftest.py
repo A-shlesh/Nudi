@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config
+from app import config, metrics
 from app.main import app
 from app.services import ai_features
 
@@ -14,6 +14,8 @@ def mock_mode(monkeypatch):
     monkeypatch.setattr(config, "ai_providers", lambda: [])  # no AI calls in tests
     monkeypatch.setattr(config, "USE_REAL_ELEVENLABS", False)
     ai_features._simplify_cache.clear()  # each test starts without remembered pages
+    metrics.set_store(metrics.SQLiteMetrics(":memory:"))  # each test starts with no recorded requests
+    monkeypatch.delenv("NUDI_OPS_KEY", raising=False)
 
 
 @pytest.fixture

@@ -1,5 +1,6 @@
 // Opt-in push notifications for the signed-in dashboard.
 
+import { deviceHeaders } from "./device.js";
 import { language, t } from "./i18n.js";
 
 export function dashboardNotifications(button, feedback, api) {
@@ -15,7 +16,7 @@ export function dashboardNotifications(button, feedback, api) {
     button.hidden = true;
     if (!session || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
     try {
-      const response = await fetch("/family/push/key");
+      const response = await fetch("/family/push/key", { headers: deviceHeaders() });
       if (!response.ok) return;
       const result = await response.json();
       if (!result.key) return;

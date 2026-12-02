@@ -2,7 +2,7 @@
   Deploys the Nudi backend to AWS with the same AI and voice settings as backend\.env.
 
   Reads (never prints) the keys from:
-    backend\.env                       Gemini, Groq, ElevenLabs keys, models and AI order
+    backend\.env                       Gemini, Groq, ElevenLabs keys, models, AI order and the /ops/ key
     %USERPROFILE%\.nudi\push-keys.env  phone notification keys (tools\generate-push-keys.py)
 
   Usage (from the repository root, with the AWS CLI configured and SAM CLI installed):
@@ -43,6 +43,7 @@ $settings = [ordered]@{
     PushPublicKey     = $push["NUDI_PUSH_PUBLIC_KEY"]
     PushPrivateKey    = $push["NUDI_PUSH_PRIVATE_KEY"]
     PushSubject       = $push["NUDI_PUSH_SUBJECT"]
+    OpsKey            = $envFile["NUDI_OPS_KEY"]
 }
 $overrides = @($settings.GetEnumerator() | Where-Object { $_.Value } | ForEach-Object { "$($_.Key)=$($_.Value)" })
 Write-Host ("Settings passed: " + (($settings.GetEnumerator() | Where-Object { $_.Value } | ForEach-Object { $_.Key }) -join ", "))

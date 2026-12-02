@@ -1,0 +1,140 @@
+<!doctype html>
+<!-- Nudi Ops: live observability dashboard for the Nudi backend. Every number comes from real requests. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Nudi Ops</title>
+    <link rel="icon" href="icon.png" />
+    <link rel="stylesheet" href="ops.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="top-inner">
+        <div class="brand">
+          <img src="icon.png" alt="" width="28" height="28" />
+          <h1>Nudi Ops</h1>
+        </div>
+        <div class="top-status">
+          <span class="health" id="health" title="">
+            <span class="health-icon" id="health-icon" aria-hidden="true"></span>
+            <span id="health-label">—</span>
+          </span>
+          <span class="live" id="live" role="status" aria-live="polite">
+            <span class="dot" aria-hidden="true"></span>
+            <span id="live-text">Connecting…</span>
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <main class="page">
+      <section class="key-box" id="key-box" hidden>
+        <h2>Access key needed</h2>
+        <p>Open this page with the link that ends in <code>#key=…</code>, or paste the key here.</p>
+        <form id="key-form">
+          <label for="key-input">Access key</label>
+          <input id="key-input" type="password" autocomplete="off" required />
+          <button type="submit">Open</button>
+        </form>
+      </section>
+
+      <div id="dashboard">
+        <section class="toolbar" aria-label="Filters">
+          <div class="segmented" role="group" aria-label="Time range" id="window">
+            <button type="button" data-window="15">15m</button>
+            <button type="button" data-window="30" aria-pressed="true">30m</button>
+            <button type="button" data-window="60">1h</button>
+            <button type="button" data-window="120">2h</button>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="polls" role="switch" />
+            <span class="track" aria-hidden="true"></span>
+            Background traffic
+          </label>
+          <button type="button" class="ghost" id="pause" aria-pressed="false">Pause</button>
+        </section>
+
+        <section class="tiles" aria-label="Key numbers">
+          <article class="tile">
+            <h2>Requests</h2>
+            <p class="big"><span id="t-rpm">0</span><small>/min</small></p>
+            <p class="muted"><span id="t-total">0</span> in range · <span id="t-scope">user actions</span></p>
+          </article>
+          <article class="tile" id="tile-errors">
+            <h2>Errors</h2>
+            <p class="big"><span id="t-failed">0</span><small>failed</small></p>
+            <p class="muted"><strong id="t-rate">0%</strong> error rate · <span id="t-4xx">0</span> 4xx · <span id="t-5xx">0</span> 5xx</p>
+          </article>
+          <article class="tile">
+            <h2>Latency</h2>
+            <p class="big"><span id="t-avg">0</span><small>ms avg</small></p>
+            <p class="muted">P95 <strong id="t-p95">0 ms</strong></p>
+          </article>
+          <article class="tile">
+            <h2>Active devices</h2>
+            <p class="big"><span id="t-active">0</span><small>last 5 min</small></p>
+            <p class="muted" id="t-clients">None yet</p>
+          </article>
+        </section>
+
+        <div class="charts">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Requests per minute</h2>
+              <ul class="legend">
+                <li><span class="swatch ok"></span>OK</li>
+                <li><span class="swatch err"></span>Failed</li>
+              </ul>
+            </div>
+            <div class="chart" id="traffic-chart"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Response time</h2>
+              <ul class="legend">
+                <li><span class="swatch line avg"></span>Average</li>
+                <li><span class="swatch line p95"></span>P95</li>
+              </ul>
+            </div>
+            <div class="chart" id="latency-chart"></div>
+          </section>
+        </div>
+
+        <div class="columns">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Live requests</h2>
+              <span class="muted small" id="last-request"></span>
+            </div>
+            <div class="table-wrap">
+              <table class="log">
+                <thead><tr><th>Time</th><th>Request</th><th>Status</th><th class="num">Latency</th><th>From</th></tr></thead>
+                <tbody id="log-body"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><h2>Endpoints</h2></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Endpoint</th><th class="num">Calls</th><th class="num">Errors</th><th class="num">P95</th></tr></thead>
+                <tbody id="endpoint-body"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <footer class="foot muted small">
+          Every number comes from real requests to the backend, stored in <span id="storage">—</span>. This page's own requests are not counted.
+        </footer>
+      </div>
+    </main>
+
+    <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+    <script type="module" src="ops.js"></script>
+  </body>
+</html>
