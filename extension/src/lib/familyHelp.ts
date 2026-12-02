@@ -11,7 +11,6 @@ import { speakLocally, stopSpeaking } from "./voice";
 
 const POLL_MS = 3000;
 const IDLE_POLL_MS = 60_000;
-const WAIT_MS = 3 * 60_000;
 const SEEN_KEY = "nudiFamilyRepliesSeen";
 
 export type FamilyPage = { site: string | null; summary: string };
@@ -71,9 +70,7 @@ export function buildFamilyHelp(openSettings: () => void) {
   let pollTimer: number | undefined;
   let revision = 0;
   let unreadReply: FamilyQuestion | undefined;
-  let showWaitNotice = false;
   let lastDraw = "";
-  let lastWaitNotice = "";
   let retry: { body: string; id: string } | undefined;
   const seen = new Set<string>();
   try {
@@ -88,7 +85,7 @@ export function buildFamilyHelp(openSettings: () => void) {
     const paired = state?.status === "paired";
     const sharing = paired && state?.sharingOn;
     button.textContent = unreadReply ? t("familyHelp.ask") + " · " + t("familyHelp.newReply") : t("familyHelp.ask");
-    notice.textContent = unreadReply?.reply ?? (showWaitNotice ? t("familyHelp.waitSafely") : "");
+    notice.textContent = unreadReply?.reply ?? "";
     notice.lang = unreadReply?.language ?? getSettings().language;
     notice.hidden = !notice.textContent;
     heading.textContent = t("familyHelp.ask");
@@ -135,10 +132,8 @@ export function buildFamilyHelp(openSettings: () => void) {
   }
 
   function renderInbox() {
-    const now = Date.now();
     const recent = [...questions].sort((a, b) => (b.replied_at ?? b.at) - (a.replied_at ?? a.at)).slice(0, 5);
-    const late = (question: FamilyQuestion) => !question.reply && now - question.at * 1000 >= WAIT_MS;
-    const key = JSON.stringify([t("familyHelp.recent"), recent, recent.map(late), page.site]);
+    const key = JSON.stringify([t("familyHelp.recent"), recent, page.site]);
     if (key === lastDraw) return;
     lastDraw = key;
     inbox.replaceChildren();
@@ -151,7 +146,7 @@ export function buildFamilyHelp(openSettings: () => void) {
       prompt.lang = question.language;
       card.append(prompt);
       if (!question.reply) {
-        card.append(el("p", "muted", t(late(question) ? "familyHelp.waitSafely" : "familyHelp.waitingReply")));
+        card.append(el("p", "muted", t("familyHelp.waitingReply")));
       } else {
         const reply = el("p", "", question.reply);
         reply.lang = question.language;
@@ -163,13 +158,6 @@ export function buildFamilyHelp(openSettings: () => void) {
         if (offer) card.append(offer);
       }
       inbox.append(card);
-    }
-    const overdue = recent.find(late);
-    if (overdue && overdue.id !== lastWaitNotice) {
-      lastWaitNotice = overdue.id;
-      showWaitNotice = !dialog.open;
-      updates.textContent = t("familyHelp.waitSafely");
-      if (getSettings().readAloud) speakLocally(t("familyHelp.waitSafely"), getSettings().language);
     }
   }
 
@@ -196,7 +184,6 @@ export function buildFamilyHelp(openSettings: () => void) {
         try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen].slice(-200))); } catch { /* panel only */ }
         const newest = replies.reduce((a, b) => (a.replied_at ?? a.at) > (b.replied_at ?? b.at) ? a : b);
         if (!dialog.open) unreadReply = newest;
-        showWaitNotice = false;
         updates.textContent = t("familyHelp.newReply");
         if (getSettings().readAloud) readReply(newest);
       }
@@ -215,7 +202,6 @@ export function buildFamilyHelp(openSettings: () => void) {
   button.onclick = () => {
     if (!input.value.trim()) draftPage = page;
     unreadReply = undefined;
-    showWaitNotice = false;
     render();
     dialog.showModal();
     if (!form.hidden) input.focus();
@@ -328,7 +314,6 @@ export function buildFamilyHelp(openSettings: () => void) {
         questions = [];
         phones = [];
         unreadReply = undefined;
-        showWaitNotice = false;
         feedback.textContent = "";
         if (value.status === "paired") void poll();
         else schedulePoll();

@@ -171,7 +171,6 @@ export const en = {
   "familyHelp.call": "Call",
   "familyHelp.recent": "Recent questions",
   "familyHelp.waitingReply": "Waiting for a reply.",
-  "familyHelp.waitSafely": "It’s fine to wait. If this involves money, stop here and wait before paying.",
   "familyHelp.familyReply": "Family replied",
   "familyHelp.replyFrom": "{person} replied",
   "familyHelp.callPerson": "Call {person}",

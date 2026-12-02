@@ -173,7 +173,6 @@ export const kn = {
   "familyHelp.call": "ಕರೆ ಮಾಡಿ",
   "familyHelp.recent": "ಇತ್ತೀಚಿನ ಪ್ರಶ್ನೆಗಳು",
   "familyHelp.waitingReply": "ಉತ್ತರಕ್ಕಾಗಿ ಕಾಯುತ್ತಿದ್ದೇವೆ.",
-  "familyHelp.waitSafely": "ಕಾಯುವುದು ಸರಿ. ಹಣದ ವಿಷಯವಾಗಿದ್ದರೆ, ಇಲ್ಲೇ ನಿಲ್ಲಿಸಿ ಮತ್ತು ಪಾವತಿಸುವ ಮೊದಲು ಉತ್ತರಕ್ಕಾಗಿ ಕಾಯಿರಿ.",
   "familyHelp.familyReply": "ಮನೆಯವರ ಉತ್ತರ",
   "familyHelp.replyFrom": "{person} ಉತ್ತರಿಸಿದ್ದಾರೆ",
   "familyHelp.callPerson": "{person} ಅವರಿಗೆ ಕರೆ ಮಾಡಿ",
