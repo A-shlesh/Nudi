@@ -1,6 +1,6 @@
 # Family Connect: scan once, stay connected
 
-The plan to replace the 6-digit pairing code with a QR code / WhatsApp link, and to let her connect **as many family members as she wants**. Split into 4 parts so 4 people can work at the same time without touching the same files. Follow the rules in `docs/STRETCH-2.md` (GitHub, clean code, privacy).
+The plan to replace the 6-digit pairing code with a QR code / WhatsApp link, and to let her connect **as many family members as she wants**. Split into 4 parts so 4 people can work at the same time without touching the same files.
 
 ---
 

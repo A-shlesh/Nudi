@@ -124,7 +124,7 @@ We do **not** write code before the hackathon. The prototype on `main` (tag `v1.
 
 | ID | What | Details |
 |---|---|---|
-| F1 | **Family safety net** | First-time-website care, optional spending limit, family-suggested settings Ajji can review, Report this website with Call 1930, family blocklist. Being built in `docs/STRETCH-3.md`, with the dashboard upgrades. |
+| F1 | **Family safety net** | First-time-website care, optional spending limit, family-suggested settings Ajji can review, Report this website with Call 1930, family blocklist. Built, with the dashboard upgrades. |
 | F2 | **Everyday companion extras** | "Last time you paid ₹…" comparison and a receipt saver, kept only on this computer. |
 | F3 | **Scam Rehearsal (opt-in)** | ElevenLabs voices a fake caller, and Nudi coaches. |
 
