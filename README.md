@@ -115,62 +115,79 @@ flowchart LR
 
 ## Quick start
 
-> [!TIP]
-> **Just want to try it?** Download `nudi-extension-….zip` from the [latest release](https://github.com/A-shlesh/wHack-Nudi/releases/latest), unzip it, and load it in `chrome://extensions` (Developer mode, **Load unpacked**). It uses the hosted backend on AWS, so there is nothing else to install or run. The release page has the demo link.
+There are two ways to run Nudi:
 
-To run everything on your own laptop:
+| | **Option A: Hosted (AWS)** | **Option B: On your laptop** |
+|---|---|---|
+| Best for | Trying Nudi, judges, demos | Development, working offline |
+| You install | Only the extension | Python, Node and the extension |
+| Backend | Already running on AWS | Runs on your laptop (`localhost:8787`) |
+| AI and voice | Set up by the team | Your own keys in `backend/.env`, or offline rules with no keys |
+| Family on a phone | From anywhere | Same Wi-Fi only |
 
-You need **Google Chrome**, **Python 3.11+** and **Node 18+**. No API keys are needed: every outside service has an offline fallback.
+### Option A: Hosted (AWS)
 
-**1. Start the backend**
+Nothing to set up except Chrome.
+
+1. Download `nudi-extension-….zip` from the [latest release](https://github.com/A-shlesh/wHack-Nudi/releases/latest) and unzip it.
+2. Open `chrome://extensions`, turn on **Developer mode** (top right), click **Load unpacked**, and choose the unzipped folder. Pin Nudi to the toolbar.
+3. Open the demo link from the release page and click the Nudi icon (or press **Alt+Shift+N**).
+4. For the family part, tap **Add family** in Nudi and scan the QR code with any phone.
+
+To host your own copy, see [Deploy to AWS](#deploy-to-aws).
+
+### Option B: On your laptop
+
+You need **Google Chrome**, **Python 3.11+** and **Node 18+**.
+
+**1. Add your keys (optional)**
+
+```powershell
+copy backend\.env.example backend\.env     # macOS / Linux: cp backend/.env.example backend/.env
+```
+
+Fill in the services you have. With no keys at all, Nudi still works using its offline rules and the browser's voice.
+
+| Service | Settings in `backend/.env` |
+|---|---|
+| Gemini | `GEMINI_API_KEY`, optional `GEMINI_MODEL` |
+| Groq | `GROQ_API_KEY`, optional `GROQ_MODEL` |
+| AWS Bedrock | AWS credentials, `AWS_REGION`, `BEDROCK_MODEL_ID` |
+| Ollama (local AI) | `OLLAMA_MODEL`, optional `OLLAMA_URL` |
+| ElevenLabs voice | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, optional `ELEVENLABS_MODEL_ID` |
+| Order | `AI_ORDER` (default `ollama,gemini,groq,bedrock`) |
+
+If a service fails while running, Nudi falls back quietly to the next one.
+
+**2. Start the backend**
 
 ```powershell
 .\start.ps1          # Windows (or double-click start.bat)
 ./start.sh           # macOS / Linux
 ```
 
-This sets everything up the first time and starts the backend on http://localhost:8787. Check http://localhost:8787/health.
+The first run sets everything up. Keep the window open, then check http://localhost:8787/health.
 
-**2. Load the extension**
-
-Download `nudi-extension-….zip` from the [latest release](https://github.com/A-shlesh/wHack-Nudi/releases/latest), or build it yourself:
+**3. Build and load the extension**
 
 ```powershell
 cd extension
 npm install
-npm run build
+npm run build        # prints "Backend: http://localhost:8787"
 ```
 
-Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose `extension/dist`. Pin Nudi, then click it or press **Alt+Shift+N**.
+Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose `extension/dist`. The release zip is built for the hosted backend, so for this option build it yourself. If the build prints an AWS address, delete `extension/backend-url.txt` and build again.
 
-**3. Try the demo pages**
+**4. Try the demo pages**
 
 | Page | What to try |
 |---|---|
 | http://localhost:8787/demo/ | Normal bill page: **Show me where it is**, **Remove it for me**, ask "How much do I pay?", then **Pay** |
 | http://localhost:8787/demo/bescom-scam.html | Fake BESCOM website: scam verdict, payment blocked, **Ask family first** |
 | http://localhost:8787/demo/kyc-scam.html | Fake KYC update page |
-| http://localhost:8787/dashboard/ | Family dashboard (open it on a phone, see below) |
+| http://localhost:8787/dashboard/ | Family dashboard |
 
-To connect a phone on the same Wi-Fi, start with `.\start.ps1 -Lan` (or `./start.sh --lan`), tap **Add family** in the side panel, and scan the QR code. For a stage demo, set `NUDI_DEMO_FAMILY=1` in `backend/.env`: a helper is already connected and their dashboard link is printed in the terminal.
-
-<details>
-<summary><b>Optional: turn on AI and voice services</b></summary>
-
-Copy `backend/.env.example` to `backend/.env` and fill in what you have:
-
-| Service | Settings |
-|---|---|
-| Ollama | `OLLAMA_MODEL`, optional `OLLAMA_URL` |
-| Gemini | `GEMINI_API_KEY`, optional `GEMINI_MODEL` |
-| Groq | `GROQ_API_KEY`, optional `GROQ_MODEL` |
-| AWS Bedrock | AWS credentials, `AWS_REGION`, `BEDROCK_MODEL_ID` |
-| ElevenLabs | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, optional `ELEVENLABS_MODEL_ID` |
-| Order | `AI_ORDER` (default `ollama,gemini,groq,bedrock`) |
-
-If a service fails at runtime, Nudi falls back quietly, so the demo keeps running.
-
-</details>
+To use the dashboard on a phone, start with `.\start.ps1 -Lan` (or `./start.sh --lan`) with the phone on the same Wi-Fi, tap **Add family**, and scan the QR code. For a stage demo, set `NUDI_DEMO_FAMILY=1` in `backend/.env`: a helper is already connected and their dashboard link is printed in the terminal.
 
 ## Deploy to AWS
 
