@@ -81,7 +81,8 @@ async function handle(request: BackgroundRequest): Promise<unknown> {
         "/speak",
         { text: request.text, language: request.language, voice: request.voice },
         undefined,
-        AbortSignal.timeout(8000),
+        // Longer than the backend's wait for a Kannada or Hindi voice (14 s), so its answer arrives.
+        AbortSignal.timeout(17000),
       );
       // 204 means "no cloud voice, use the browser voice" -> return null.
       if (response.status === 204 || !response.ok) return null;
