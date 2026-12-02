@@ -338,7 +338,7 @@ CI runs both on every pull request. New to the code? Start with the [code tour](
 | `.github/` | 3 | YAML |
 | `backend/` | 72 | Python |
 | `demo/` | 3 | HTML |
-| `docs/` | 7 | Markdown |
+| `docs/` | 8 | Markdown |
 | `extension/` | 61 | TypeScript, JavaScript |
 | `family-dashboard/` | 9 | JavaScript, HTML |
 | `ops-dashboard/` | 3 | HTML, CSS |
@@ -390,7 +390,7 @@ Older people in India are moving online for electricity bills, banking, governme
 
 ### Metrics
 
-- 361 automated tests in 38 files
+- 362 automated tests in 38 files
 - Checked on every change by: ci.yml, readme.yml, release.yml
 
 ### Commands
