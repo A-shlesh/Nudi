@@ -1,6 +1,9 @@
 # Makes a ready-to-install extension for judges.
 # When a tag like v1.0.0 is pushed, this builds the extension and attaches
 # nudi-extension-<tag>.zip to a GitHub Release. No build tools needed to use it.
+# The zip talks to the AWS backend in the repository variable NUDI_BACKEND_URL
+# (Settings > Secrets and variables > Actions > Variables), so nothing has to run on the laptop.
+# Without that variable it talks to http://localhost:8787 and needs start.bat.
 name: Release
 
 on:
@@ -20,6 +23,8 @@ jobs:
           node-version: "20"
       - name: Build the extension
         working-directory: extension
+        env:
+          NUDI_BACKEND_URL: ${{ vars.NUDI_BACKEND_URL }}
         run: |
           npm ci
           npm run build
@@ -27,15 +32,31 @@ jobs:
         run: |
           cd extension/dist
           zip -r "../../nudi-extension-${GITHUB_REF_NAME}.zip" .
+      - name: Write the install steps
+        env:
+          BACKEND: ${{ vars.NUDI_BACKEND_URL }}
+        run: |
+          {
+            echo "## Install (2 minutes, nothing else to run)"
+            echo
+            echo "1. Download **nudi-extension-${GITHUB_REF_NAME}.zip** below and unzip it."
+            echo "2. Open \`chrome://extensions\` and turn on **Developer mode** (top right)."
+            echo "3. Click **Load unpacked** and choose the unzipped folder. Pin Nudi to the toolbar."
+            if [ -n "$BACKEND" ]; then
+              echo "4. Open ${BACKEND}/demo/ and click the Nudi icon (or press **Alt+Shift+N**)."
+              echo
+              echo "Nudi talks to the hosted backend, so no Python or start.bat is needed."
+              echo "Family dashboard: tap **Add family** in Nudi and scan the QR code with a phone."
+            else
+              echo "4. Start the backend from the repository: \`start.bat\` (Windows) or \`./start.sh\`."
+              echo "5. Open http://localhost:8787/demo/ and click the Nudi icon (or press **Alt+Shift+N**)."
+            fi
+          } > notes.md
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" "nudi-extension-${GITHUB_REF_NAME}.zip" \
             --title "Nudi $GITHUB_REF_NAME" \
-            --notes "How to install:
-          1. Download nudi-extension-${GITHUB_REF_NAME}.zip below and unzip it.
-          2. Open chrome://extensions, turn on Developer mode (top right).
-          3. Click Load unpacked and choose the unzipped folder.
-          4. Start the Nudi helper: double-click start.bat (Windows) or run ./start.sh (macOS/Linux) from the repo.
-          5. Open http://localhost:8787/demo/ and click the Nudi icon (or press Alt+Shift+N)."
+            --notes-file notes.md
