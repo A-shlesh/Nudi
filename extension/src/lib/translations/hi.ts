@@ -173,7 +173,6 @@ export const hi = {
   "familyHelp.call": "फ़ोन करें",
   "familyHelp.recent": "हाल के सवाल",
   "familyHelp.waitingReply": "जवाब का इंतज़ार है।",
-  "familyHelp.waitSafely": "इंतज़ार करना ठीक है। अगर पैसों की बात है, तो यहीं रुकें और भुगतान से पहले जवाब का इंतज़ार करें।",
   "familyHelp.familyReply": "परिवार का जवाब",
   "familyHelp.replyFrom": "{person} ने जवाब दिया",
   "familyHelp.callPerson": "{person} को फ़ोन करें",
