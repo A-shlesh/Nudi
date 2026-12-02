@@ -113,6 +113,7 @@ export function buildVerdict(
 
 // ---------- Big choices ----------
 
+/** One big choice: its label, a "Show me" button, and a payment mark if it spends money. */
 export function buildChoice(
   action: Action,
   index: number,
@@ -143,6 +144,7 @@ export function buildChoice(
 
 const LEVEL_ORDER = { danger: 0, caution: 1, info: 2 };
 
+/** One warning box (info, caution or danger) with who raised it. */
 export function buildWarning(warning: PageWarning): HTMLElement {
   const notice = el("div", `notice ${warning.level}`);
   const text = el("div", "", warning.message);

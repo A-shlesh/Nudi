@@ -15,6 +15,7 @@ const SEEN_KEY = "nudiFamilyRepliesSeen";
 
 export type FamilyPage = { site: string | null; summary: string };
 
+/** The big "Ask family" button and its dialog: send a question to family or call them. */
 export function buildFamilyHelp(openSettings: () => void) {
   const button = el("button", "btn primary family-help-button");
   const entrance = el("div", "family-help-bar");

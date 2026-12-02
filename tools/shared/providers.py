@@ -12,6 +12,7 @@ DEFAULT_MODELS = {"gemini": "gemini-3.5-flash-lite", "groq": "qwen/qwen3.8-27b"}
 
 
 def post_json(url: str, headers: dict, body: dict, timeout: int) -> dict:
+    """POST JSON and return the JSON reply (standard library only, so the tools need no install)."""
     request = urllib.request.Request(
         url, data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json", "User-Agent": "repo-tools/1.0", **headers}
     )
@@ -20,6 +21,7 @@ def post_json(url: str, headers: dict, body: dict, timeout: int) -> dict:
 
 
 def gemini(system: str, prompt: str, max_tokens: int, timeout: int) -> str:
+    """Asks Gemini and returns its text."""
     model = os.environ.get("GEMINI_MODEL") or DEFAULT_MODELS["gemini"]
     reply = post_json(
         GEMINI_URL.format(model=model),
@@ -35,6 +37,7 @@ def gemini(system: str, prompt: str, max_tokens: int, timeout: int) -> str:
 
 
 def groq(system: str, prompt: str, max_tokens: int, timeout: int) -> str:
+    """Asks Groq and returns its text."""
     reply = post_json(
         GROQ_URL,
         {"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"},
@@ -55,4 +58,5 @@ KEYS = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY"}
 
 
 def is_ready(name: str) -> bool:
+    """True if this AI's key is set."""
     return bool(os.environ.get(KEYS[name]))

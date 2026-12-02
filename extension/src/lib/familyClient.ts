@@ -24,11 +24,13 @@ const DEFAULT_STATE: FamilyState = {
 
 type ServerState = { family_id: string; elder_name: string; sharing_on: boolean; helpers: FamilyHelper[] };
 
+/** This browser's saved family state (or the empty default). */
 async function load(): Promise<FamilyState> {
   const stored = await chrome.storage.local.get(STORAGE_KEY);
   return { ...DEFAULT_STATE, ...(stored[STORAGE_KEY] as Partial<FamilyState> | undefined) };
 }
 
+/** Saves the family state, and drops cached safety settings that belong to another family. */
 async function save(state: FamilyState): Promise<FamilyState> {
   const cache = await cachedSafety();
   if (cache && (state.status !== "paired" || cache.familyId !== state.familyId)) {
@@ -82,6 +84,7 @@ async function refresh(state: FamilyState): Promise<FamilyState> {
   }
 }
 
+/** True only when a helper is connected and sharing is on. Nothing is sent to family otherwise. */
 function canShare(state: FamilyState): boolean {
   return state.status === "paired" && state.sharingOn && state.elderToken !== null;
 }
@@ -96,6 +99,7 @@ function eventBody(event: FamilyEvent): Record<string, unknown> {
   return body;
 }
 
+/** A call made with the elder's token that returns the new family state (allow or remove a helper). */
 async function elderCall(state: FamilyState, method: string, path: string, body?: unknown): Promise<FamilyState> {
   const response = await fetch(`${BACKEND_URL}${path}`, {
     method,
@@ -108,6 +112,10 @@ async function elderCall(state: FamilyState, method: string, path: string, body?
 
 let safetyQueue: Promise<unknown> = Promise.resolve();
 
+/**
+ * Reads the family safety settings (blocked sites, spending limit), or accepts/declines a suggestion.
+ * Uses a 3-second cache so every page does not ask the backend.
+ */
 async function safetyRequest(request: Extract<BackgroundRequest, { type: "family:safety" | "family:safety-answer" }>) {
   const state = await load();
   if (state.status !== "paired" || !state.familyId || !state.elderToken) return DEFAULT_SAFETY;
@@ -138,6 +146,7 @@ async function safetyRequest(request: Extract<BackgroundRequest, { type: "family
   return settings;
 }
 
+/** Entry point for every "family:*" message: invites, helpers, events, approvals, questions and safety. */
 export async function handleFamily(request: BackgroundRequest): Promise<unknown> {
   if (request.type === "family:safety" || request.type === "family:safety-answer") {
     const result = safetyQueue.then(() => safetyRequest(request));

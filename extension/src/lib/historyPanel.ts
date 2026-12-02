@@ -13,6 +13,7 @@ const WHAT_TEXT = {
   scam_site: "history.scam", stopped: "history.stopped", family_no: "history.familyNo", paid_anyway: "history.paid",
 } as const satisfies Record<HistoryItem["what"], Parameters<typeof t>[0]>;
 
+/** "just now", "5 minutes ago", "2 hours ago" or a date, in the chosen language. */
 function when(at: number): string {
   const minutes = Math.round((Date.now() - at) / 60000);
   if (minutes < 1) return t("history.now");

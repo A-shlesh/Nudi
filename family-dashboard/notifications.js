@@ -3,6 +3,7 @@
 import { deviceHeaders } from "./device.js";
 import { language, t } from "./i18n.js";
 
+/** The "Turn on phone notifications" button: asks permission, subscribes this phone, and turns it off again. */
 export function dashboardNotifications(button, feedback, api) {
   let registration;
   let key;

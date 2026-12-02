@@ -17,6 +17,7 @@ export interface SafetyCache {
   settings: SafetySettings;
 }
 
+/** The last safety settings saved in this browser (used before the backend answers). */
 export async function cachedSafety(): Promise<SafetyCache | undefined> {
   const data = await chrome.storage.local.get(SAFETY_KEY);
   return data[SAFETY_KEY] as SafetyCache | undefined;

@@ -14,12 +14,14 @@ class FriendlyError extends Error {
   }
 }
 
+/** Owner and name from a GitHub link, or a friendly error. */
 function parseRepo(url) {
   const match = url.trim().match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/);
   if (!match) throw new FriendlyError("That is not a GitHub repository address", "Paste an address like https://github.com/owner/name.");
   return { owner: match[1], name: match[2] };
 }
 
+/** Fetches JSON from the GitHub API with friendly errors (not found, rate limit). */
 async function getJson(url) {
   const response = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
   if (response.status === 404) {
@@ -36,11 +38,13 @@ async function getJson(url) {
   return response.json();
 }
 
+/** A file's text from the repository ("" if it cannot be read). */
 async function getText(repo, branch, path) {
   const response = await fetch(`https://raw.githubusercontent.com/${repo.owner}/${repo.name}/${branch}/${path}`);
   return response.ok ? response.text() : "";
 }
 
+/** The default branch and every file path in the repository. */
 async function readRepo(repo) {
   const info = await getJson(`https://api.github.com/repos/${repo.owner}/${repo.name}`);
   const branch = info.default_branch;
@@ -49,12 +53,14 @@ async function readRepo(repo) {
   return { branch, all, truncated: Boolean(tree.truncated) };
 }
 
+/** True for files worth looking at (not private or binary files, not skipped folders). */
 function keepFile(path, rules) {
   const parts = path.split("/");
   const name = parts[parts.length - 1];
   return !SKIP_NAMES.test(name) && !parts.slice(0, -1).some((part) => rules.skip_folders.includes(part));
 }
 
+/** The few files whose text is read (package lists, manifests, .gitignore, .env.example). */
 function wantedFiles(all, rules) {
   const names = ["package.json", "manifest.json", ".gitignore", ".env.example"];
   return all
@@ -63,15 +69,18 @@ function wantedFiles(all, rules) {
     .slice(0, MAX_FETCHED_FILES);
 }
 
+/** The display names of the packages the rules know about. */
 function known(packages, table) {
   return [...packages].sort().filter((name) => table[name]).map((name) => table[name]);
 }
 
+/** Package names from a requirements.txt. */
 function pythonPackages(text) {
   return new Set(text.split("\n").map((line) => line.trim().split(/[<>=!~\[; ]/)[0].toLowerCase())
     .filter((name) => name && !name.startsWith("#") && !name.startsWith("-")));
 }
 
+/** Package names from a package.json. */
 function nodePackages(text) {
   try {
     const data = JSON.parse(text);
@@ -81,6 +90,7 @@ function nodePackages(text) {
   }
 }
 
+/** The tools and frameworks used, from file names and package lists. */
 function detectStack(files, contents, rules) {
   const found = [];
   for (const path of files) {
@@ -97,6 +107,7 @@ function detectStack(files, contents, rules) {
   return [...new Set((language ? [language] : []).concat(found))];
 }
 
+/** The language with the most files. */
 function mainLanguage(files, rules) {
   const counts = {};
   files.forEach((path) => {
@@ -108,10 +119,12 @@ function mainLanguage(files, rules) {
   return names.length ? names.reduce((best, name) => (counts[name] > counts[best] ? name : best)) : null;
 }
 
+/** Escapes text for use inside a regular expression. */
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/** How well the project fits one category, from files, stack and problem words. */
 function categoryScore(rule, files, stack, problem) {
   const lowered = files.map((path) => path.toLowerCase());
   const text = problem.toLowerCase();
@@ -121,12 +134,14 @@ function categoryScore(rule, files, stack, problem) {
   return stackHits + pathHits + wordHits;
 }
 
+/** Scores for every category. */
 function scoreCategories(files, stack, problem, rules) {
   return Object.fromEntries(
     Object.entries(rules.categories).map(([name, rule]) => [name, categoryScore(rule, files, stack, problem)]),
   );
 }
 
+/** The categories that fit best. */
 function detectCategories(scores) {
   const chosen = Object.keys(scores).filter((name) => scores[name] >= THRESHOLD).sort((a, b) => scores[b] - scores[a]);
   if (chosen.length) return chosen;
@@ -135,6 +150,7 @@ function detectCategories(scores) {
   return scores[best] > 0 ? [best] : ["web_app"];
 }
 
+/** The first plain paragraphs of the existing README. */
 function readmeIntro(readme) {
   const text = readme.replace(/<!-- readme-gen:start -->[\s\S]*?<!-- readme-gen:end -->/, "");
   return text.split(/\n\s*\n/).map((part) => part.trim())
@@ -142,6 +158,7 @@ function readmeIntro(readme) {
     .slice(0, 2).join("\n\n");
 }
 
+/** Feature names found from file names. */
 function detectFeatures(files, rules) {
   const lowered = files.map((path) => path.toLowerCase());
   const found = Object.entries(rules.features)
@@ -156,6 +173,7 @@ const stem = (path) => path.split("/").pop().replace(/\.[^.]*$/, "").toLowerCase
 const folderOf = (path) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : ".");
 const named = (files, pattern) => files.filter((path) => pattern.test(stem(path)) && !TEST_FILE.test(path));
 
+/** The npm commands from a package.json. */
 function npmScripts(path, text) {
   let scripts = {};
   try {
@@ -167,6 +185,7 @@ function npmScripts(path, text) {
   return Object.keys(scripts).map((name) => (folder === "." ? `npm run ${name}` : `(cd ${folder} && npm run ${name})`));
 }
 
+/** One function per README section, each writing that section from the facts. */
 function writers(project) {
   const { files, contents } = project;
   const usage = () => {
@@ -258,6 +277,7 @@ function renderSection(project, rules, improved = {}) {
   return lines.join("\n");
 }
 
+/** AI model setting names from .env.example files (names only). */
 function modelSettings(contents) {
   const names = new Set();
   Object.entries(contents).filter(([path]) => path.endsWith(".env.example")).forEach(([, text]) => {
@@ -266,6 +286,7 @@ function modelSettings(contents) {
   return [...names].sort();
 }
 
+/** Everything the page shows for a repository: facts, scores and the README sections. */
 async function analyseRepo(url, problemText, rules) {
   const repo = parseRepo(url);
   const { branch, all, truncated } = await readRepo(repo);

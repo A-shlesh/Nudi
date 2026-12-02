@@ -8,10 +8,12 @@ import { speak } from "./voice";
 
 let announced: string[] = [];
 
+/** Forgets which suggestions were already read aloud. */
 export function clearSafetyAnnouncements(): void {
   announced = [];
 }
 
+/** Shows family's suggested rules (block a site, a spending limit) with Accept and Decline. */
 export function buildSafetySuggestions(openFamily: () => void): HTMLElement {
   const section = el("section", "safety-suggestions");
   const heading = el("h3", "", t("safety.settings"));
@@ -93,6 +95,7 @@ export function buildSafetySuggestions(openFamily: () => void): HTMLElement {
   return section;
 }
 
+/** "₹1,00,000" in Indian number style. */
 function money(amount: number): string {
   return "₹" + amount.toLocaleString("en-IN");
 }

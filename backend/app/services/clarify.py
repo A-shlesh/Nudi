@@ -68,10 +68,12 @@ class _Group:
 
 
 def navigation_text(label: str, heading: str, language: SpeechLanguage) -> str:
+    """"Click <label> under <heading>." in the chosen language."""
     return _TEXT[language]["pick"].format(label=label, heading=heading)
 
 
 def _stem(word: str) -> str:
+    """A very small stemmer: "corrections" -> "correction", "changed" -> "chang"."""
     for ending in ("ing", "ed", "s"):
         if word.endswith(ending) and len(word) > 4 and len(word) - len(ending) >= 3:  # "news" stays
             return word[: -len(ending)]
@@ -79,6 +81,7 @@ def _stem(word: str) -> str:
 
 
 def _words(text: str) -> set[str]:
+    """The words of a text, plus the page words they stand for (synonyms, Kannada and Hindi)."""
     raw = [w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in _STOP_WORDS]
     raw += [same for w in raw for key, sames in _SAME_AS.items() if w.startswith(key) for same in sames]
     raw += [english for native, english in _NATIVE.items() if native in text]
@@ -86,6 +89,7 @@ def _words(text: str) -> set[str]:
 
 
 def _groups(page: PageSnapshot) -> list[_Group]:
+    """Groups of links whose label repeats in several sections (like five "Bangalore Region" links)."""
     sections_of: dict[str, set[str]] = {}
     for e in page.elements:
         if e.section:
@@ -152,6 +156,7 @@ def _section_choice(group: _Group, found: list[_Group], page: PageSnapshot) -> C
 
 
 def _ask_back(question: str, choices: list[ClarifyChoice], language: SpeechLanguage) -> AskResponse:
+    """A clarifying question with one button per choice."""
     labels = [c.label for c in choices]
     spoken = f"{question} {', '.join(labels[:-1])} {_TEXT[language]['or']} {labels[-1]}?"
     asked = Clarify(question=question, choices=choices)

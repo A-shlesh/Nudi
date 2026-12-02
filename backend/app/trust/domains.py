@@ -27,6 +27,7 @@ def host_of(url: str) -> str:
 
 
 def registrable_domain(host: str) -> str:
+    """The part of a host name someone actually buys: pay.bescom.co.in -> bescom.co.in."""
     labels = host.lower().strip(".").split(".")
     if len(labels) >= 3 and ".".join(labels[-2:]) in _TWO_PART_ENDINGS:
         return ".".join(labels[-3:])
@@ -41,4 +42,5 @@ def name_part(domain: str) -> str:
 
 
 def is_local(host: str) -> bool:
+    """True for this computer (localhost)."""
     return host in LOCAL_HOSTS

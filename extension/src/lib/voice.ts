@@ -12,10 +12,12 @@ let cancelBrowserStart: (() => void) | undefined;
 
 // Lets the panel show "Stop reading" while Nudi is talking.
 let onSpeakingChange: (speaking: boolean) => void = () => {};
+/** Tells the panel when Nudi starts or stops talking (to switch the Read/Stop button). */
 export function watchSpeaking(listener: (speaking: boolean) => void): void {
   onSpeakingChange = listener;
 }
 
+/** Stops any speech now, cloud voice or browser voice. */
 export function stopSpeaking(): void {
   speechTurn++;
   cancelBrowserStart?.();
@@ -91,6 +93,7 @@ const PREFERRED_VOICES = [
   "Microsoft Ravi",
 ];
 
+/** The best browser voice for this language (an on-device one when offline). */
 function pickVoice(language: SpeechLanguage, localOnly = false): SpeechSynthesisVoice | null {
   const matching = speechSynthesis.getVoices().filter((voice) => voice.lang.toLowerCase().split("-")[0] === language);
   const local = matching.filter((voice) => voice.localService);
@@ -115,6 +118,7 @@ function measureStart(provider: "browser" | "elevenlabs", requestedAt: number): 
   performance.measure(name, { start: requestedAt, end: performance.now() });
 }
 
+/** Like pickVoice, but waits a moment for the browser to load its voices. */
 async function browserVoice(language: SpeechLanguage, localOnly = false): Promise<SpeechSynthesisVoice | null> {
   const voice = pickVoice(language, localOnly);
   if (voice) return voice;
@@ -130,6 +134,7 @@ async function browserVoice(language: SpeechLanguage, localOnly = false): Promis
   return pickVoice(language, localOnly);
 }
 
+/** Reads text with the browser's own voice (the fallback when the cloud voice is off). */
 async function speakWithBrowser(
   text: string, language: SpeechLanguage, turn: number, requestedAt: number, localOnly = false,
 ): Promise<boolean | undefined> {

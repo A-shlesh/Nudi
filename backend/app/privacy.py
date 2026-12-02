@@ -58,6 +58,7 @@ _LOOKBACK = 25
 
 def _token(index: int) -> str:
     # Letters only (a-j), so no pattern above can match the placeholder.
+    """A placeholder for a kept phone number while the patterns run (letters only, so nothing matches it)."""
     return chr(0xE000) + "".join(chr(97 + int(d)) for d in str(index)) + chr(0xE001)
 
 

@@ -21,21 +21,25 @@ interface Recognition {
 }
 type RecognitionClass = new () => Recognition;
 
+/** The browser's built-in speech recognition, if it has one. */
 function getRecognitionClass(): RecognitionClass | undefined {
   const w = window as unknown as { SpeechRecognition?: RecognitionClass; webkitSpeechRecognition?: RecognitionClass };
   return w.SpeechRecognition || w.webkitSpeechRecognition;
 }
 
+/** True if this browser can take a spoken question at all. */
 export function canListen(): boolean {
   return getRecognitionClass() !== undefined || canRecord();
 }
 
 let active: Recognition | null = null;
 
+/** True if this browser can record audio (used for the cloud speech-to-text). */
 function canRecord(): boolean {
   return typeof MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
 }
 
+/** Records until the person stops or the time limit is reached, then gives the audio. */
 function record(recorder: MediaRecorder): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const parts: Blob[] = [];
@@ -55,6 +59,7 @@ function record(recorder: MediaRecorder): Promise<Blob> {
   });
 }
 
+/** Turns recorded audio into a data: URL that can be passed to the background worker. */
 function audioDataUrl(audio: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -64,6 +69,7 @@ function audioDataUrl(audio: Blob): Promise<string> {
   });
 }
 
+/** Stops an ongoing cloud recording early. Returns false if none is running. */
 export function finishRecording(): boolean {
   if (!cloudSession) return false;
   const recorder = cloudSession.recorder;
@@ -131,6 +137,7 @@ export function listenOnce(
   })();
 }
 
+/** Speech-to-text with the browser's own recognition (the fallback when cloud speech is off). */
 function listenInBrowser(
   onText: (text: string) => void, onDone: () => void, onBlocked: () => void, language: string,
 ): void {
@@ -164,6 +171,7 @@ function listenInBrowser(
   }
 }
 
+/** Stops any listening or recording that is going on. */
 export function stopListening(): void {
   finishRecording();
   cloudSession = null;

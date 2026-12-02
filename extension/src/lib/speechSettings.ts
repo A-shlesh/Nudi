@@ -8,6 +8,7 @@ import { stopSpeaking } from "./voice";
 
 const LANGUAGE_KEYS = { en: "settings.english", kn: "settings.kannada", hi: "settings.hindi" } as const;
 
+/** The English / Kannada / Hindi picker for answers and voice. */
 export function buildLanguagePicker(onLanguageChange: () => void): HTMLElement {
   const field = el("label", "language-field");
   field.append(el("span", "setting-label", t("settings.language")));

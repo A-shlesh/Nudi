@@ -18,6 +18,7 @@ function checkboxText(box: HTMLInputElement): string {
   return redactText(text.replace(/\s+/g, " ").trim()).slice(0, 80);
 }
 
+/** Finds sneaky pre-ticked extras on the page (insurance, donations, tips) that Nudi can untick. */
 export function findFixes(): Fix[] {
   const fixes: Fix[] = [];
   const ticked = document.querySelectorAll<HTMLInputElement>("input[type=checkbox]:checked");

@@ -17,12 +17,14 @@ export interface ControlsOptions {
   settingsExtra?: HTMLElement; // shown at the end of Settings
 }
 
+/** Sets a button's icon and text, and the same text for screen readers and the tooltip. */
 function setLabel(button: HTMLElement, iconHtml: HTMLElement, text: string): void {
   button.replaceChildren(iconHtml, el("span", "", text));
   button.setAttribute("aria-label", text);
   button.title = text;
 }
 
+/** The footer of the side panel: "Read aloud" (or Stop) and "Talk" (speak a question or a command). */
 export function buildControls(options: ControlsOptions): HTMLElement {
   const controls = el("footer", "controls");
 

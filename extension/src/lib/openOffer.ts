@@ -11,10 +11,12 @@ export function canOpen(target: PageElement): boolean {
   return target.kind === "button" || target.kind === "link";
 }
 
+/** The sentence offering to open the button the answer points at. */
 export function offerText(target: PageElement): string {
   return t("ask.openOffer", { label: target.label });
 }
 
+/** "Shall I open it?" with Yes and No buttons. */
 export function buildOpenOffer(target: PageElement, open: () => void): HTMLElement {
   const box = el("div", "open-offer");
   const yes = el("button", "btn primary", t("ask.openYes"));

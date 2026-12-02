@@ -8,12 +8,14 @@ from dataclasses import dataclass
 
 @dataclass
 class HttpsResult:
+    """Is the page on https, how many points that costs, and the reason code."""
     https: bool
     penalty: int  # points taken off the trust score
     code: str | None  # its sentence is in rule_text.py
 
 
 def check(scheme: str, has_payment: bool, has_login: bool) -> HttpsResult:
+    """No https costs 40 points on a page with a payment or password, else 10."""
     if scheme == "https":
         return HttpsResult(True, 0, None)
     if has_payment or has_login:

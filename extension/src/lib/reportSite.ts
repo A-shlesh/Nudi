@@ -5,6 +5,7 @@ import { t } from "./i18n";
 import { askBackground } from "./messages";
 import { el, iconButton } from "./ui";
 
+/** A "Report this website" button that opens the report dialog. */
 export function reportButton(container: HTMLElement, site: string): HTMLElement {
   const button = el("button", "btn secondary", t("safety.report"));
   button.onclick = () => showReport(container, site, () => {
@@ -13,6 +14,7 @@ export function reportButton(container: HTMLElement, site: string): HTMLElement 
   return button;
 }
 
+/** The "Report this website" dialog for this site. */
 export function showReport(container: HTMLElement, site: string, onClose: () => void): void {
   const dialog = document.createElement("dialog");
   dialog.className = "dialog report-dialog";

@@ -17,6 +17,7 @@ const SHOW_BEFORE_CLICK_MS = 1500; // time to see where a hidden link was before
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/** Does what a big choice says: clicks the button (payments always ask first) or focuses the box. */
 export async function runAction(action: Action): Promise<void> {
   // Close the "this is the button" highlight first, so it does not stay on the next page.
   closeSpotlight();
@@ -61,6 +62,7 @@ export async function runAction(action: Action): Promise<void> {
   target.click();
 }
 
+/** "Show me": scrolls to the element, opens its menu if it is hidden, and highlights it. */
 export async function showMe(elementId: string, label: string, section?: string): Promise<void> {
   const target = locate(elementId, label, section);
   if (!target) {

@@ -24,6 +24,7 @@ let state: State | null = null;
 let slot: HTMLElement | null = null; // the card's place in the panel that is showing now
 let run = 0; // a newer request replaces an older one
 
+/** Redraws the "Explain this" card from the current state (empty, loading or answered). */
 function draw(): void {
   if (!slot) return;
   if (!state) {
@@ -58,12 +59,14 @@ export function explainSlot(): HTMLElement {
   return slot;
 }
 
+/** Hides the "Explain this" card and ignores any answer still on its way. */
 export function clearExplain(): void {
   run++;
   state = null;
   draw();
 }
 
+/** Explains text the person selected: hides private numbers, asks the backend, shows and reads the answer. */
 export async function startExplain(text: string, pageTitle: string): Promise<void> {
   const clean = redactText(text.trim()).slice(0, 500);
   if (!clean) return;

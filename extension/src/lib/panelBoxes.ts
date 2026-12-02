@@ -3,6 +3,7 @@
 import { t } from "./i18n";
 import { iconButton } from "./ui";
 
+/** Adds an X close button to a box in the side panel (once). */
 export function addPanelClose(box: HTMLElement, dismiss: () => void): void {
   if (box.querySelector(":scope > .panel-close")) return;
   const close = iconButton("close-x panel-close", "close", "", t("common.close"));
@@ -11,10 +12,12 @@ export function addPanelClose(box: HTMLElement, dismiss: () => void): void {
   box.append(close);
 }
 
+/** Puts keyboard focus back on the main control of the panel. */
 export function focusPanelControls(): void {
   document.querySelector<HTMLElement>(".controls .btn.primary, .panel .loading-title")?.focus();
 }
 
+/** Makes a folded section close the others when opened, and gives it a close button. */
 function prepareFold(fold: HTMLDetailsElement): void {
   if (fold.matches(".fold")) fold.setAttribute("name", "nudi-task");
   addPanelClose(fold, () => {
@@ -23,6 +26,7 @@ function prepareFold(fold: HTMLDetailsElement): void {
   });
 }
 
+/** Sets up every folded section in the panel, and lets Escape close the open one. */
 export function preparePanelBoxes(panel: HTMLElement): void {
   panel.querySelectorAll<HTMLDetailsElement>("details").forEach(prepareFold);
   panel.addEventListener("toggle", (event) => {

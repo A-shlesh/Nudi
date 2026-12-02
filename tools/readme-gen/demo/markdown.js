@@ -1,10 +1,12 @@
 // Small markdown renderer for the demo: headings, paragraphs, bullet and numbered lists, tables, code and inline styles.
 "use strict";
 
+/** Escapes text so it shows as text, never as HTML. */
 function escapeHtml(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+/** Inline markdown: code, bold and https links (escaped first, so it is safe). */
 function inline(text) {
   return escapeHtml(text)
     .replace(/&lt;sub&gt;(.*?)&lt;\/sub&gt;/g, "<small>$1</small>")
@@ -13,11 +15,13 @@ function inline(text) {
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" rel="noopener">$1</a>');
 }
 
+/** One markdown table row as HTML. */
 function tableRow(line, cell) {
   const cells = line.trim().replace(/^\||\|$/g, "").split("|");
   return "<tr>" + cells.map((text) => `<${cell}>${inline(text.trim())}</${cell}>`).join("") + "</tr>";
 }
 
+/** Markdown to HTML for the preview: headings, paragraphs, lists, tables and code. */
 function renderMarkdown(source) {
   const lines = source.split("\n");
   const html = [];

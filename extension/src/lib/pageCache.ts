@@ -28,16 +28,19 @@ export function pageKey(page: PageSnapshot, language: SpeechLanguage): string {
   return `${language}|${page.url}|${page.title}|${page.elements.map((e) => `${e.id}:${e.kind}:${e.label}`).join("|")}`;
 }
 
+/** All cached page results for this browser session. */
 async function load(): Promise<Cache> {
   const stored = await chrome.storage.session.get(KEY).catch(() => ({}) as Record<string, unknown>);
   return (stored[KEY] as Cache | undefined) ?? {};
 }
 
+/** A cached result for this page if it is still fresh, so reopening the panel is instant. */
 export async function getCachedPage(key: string): Promise<Entry | null> {
   const entry = (await load())[key];
   return entry && Date.now() - entry.at < KEEP_MS ? entry : null;
 }
 
+/** Saves the result for this page, keeping only the newest 30, each for 10 minutes. */
 export async function cachePage(key: string, result: SimplifyResponse, trust: TrustResult | null): Promise<void> {
   const cache = await load();
   cache[key] = { at: Date.now(), result, trust };

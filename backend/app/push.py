@@ -24,17 +24,21 @@ _languages = {
 
 
 class DirectSession(Session):
+    """An HTTP session that never follows redirects, so a push service cannot send us elsewhere."""
+
     def request(self, method, url, **kwargs):
         kwargs["allow_redirects"] = False
         return super().request(method, url, **kwargs)
 
 
 class Keys(BaseModel):
+    """The browser's push encryption keys."""
     p256dh: str = Field(pattern=r"^[A-Za-z0-9_-]{87}$")
     auth: str = Field(pattern=r"^[A-Za-z0-9_-]{22}$")
 
 
 class Subscription(BaseModel):
+    """A dashboard phone's push subscription. Only the big browser push services are accepted."""
     endpoint: str = Field(max_length=2048)
     keys: Keys
     language: str = Field(default="en", pattern="^(en|kn|hi)$")
@@ -42,6 +46,7 @@ class Subscription(BaseModel):
     @field_validator("endpoint")
     @classmethod
     def validate_endpoint(cls, endpoint: str) -> str:
+        """Only https addresses of the known push services (no redirects to other hosts)."""
         try:
             parsed = urlsplit(endpoint)
             host = parsed.hostname or ""
@@ -55,6 +60,7 @@ class Subscription(BaseModel):
 
 
 def _keys() -> tuple[str, str, str]:
+    """(public key, private key, subject) for Web Push, from the environment."""
     return (
         os.getenv("NUDI_PUSH_PUBLIC_KEY", "").strip(),
         os.getenv("NUDI_PUSH_PRIVATE_KEY", "").strip(),
@@ -64,12 +70,14 @@ def _keys() -> tuple[str, str, str]:
 
 @router.get("/key")
 def public_key():
+    """The public key the dashboard needs to subscribe. Empty = notifications are off."""
     public, private, subject = _keys()
     return {"key": public if private and subject else ""}
 
 
 @router.post("/subscribe")
 def subscribe(body: Subscription, me: Helper = Depends(helper_family)):
+    """Saves this helper's phone for notifications (at most 5 phones per family)."""
     if not public_key()["key"]:
         raise HTTPException(503, "Phone notifications are unavailable.")
 
@@ -88,6 +96,7 @@ def subscribe(body: Subscription, me: Helper = Depends(helper_family)):
 
 @router.post("/unsubscribe")
 def unsubscribe(body: Subscription, me: Helper = Depends(helper_family)):
+    """Removes this helper's phone from notifications."""
     def change(family):
         _my_record(family, me)
         family["push_devices"] = [
@@ -100,6 +109,7 @@ def unsubscribe(body: Subscription, me: Helper = Depends(helper_family)):
 
 
 def _deliver(device, private, subject) -> bool:
+    """Sends one notification. Returns False when the phone unsubscribed (404/410), so it is removed."""
     try:
         with DirectSession() as session:
             webpush(
@@ -118,6 +128,9 @@ def _deliver(device, private, subject) -> bool:
 
 
 def notify(family_id: str) -> None:
+    """Tells every connected helper's phone "Ajji needs your help". The text never says why;
+    the details are only on the dashboard.
+    """
     _, private, subject = _keys()
     if not public_key()["key"]:
         return

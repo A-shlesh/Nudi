@@ -7,6 +7,7 @@ import { el } from "./ui";
 
 const LABELS = { rules: "decided.rules", ai: "decided.ai", family: "decided.family" } as const;
 
+/** A small tag that says who decided: Nudi's rules, the AI, or family. */
 export function decidedByTag(by: DecidedBy): HTMLElement {
   const tag = el("span", `decided-tag ${by}`, t(LABELS[by]));
   tag.title = t("decided.title");

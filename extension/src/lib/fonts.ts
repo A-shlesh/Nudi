@@ -8,6 +8,7 @@ export const FONT_FAMILY = "NudiAtkinson";
 
 let started = false;
 
+/** Loads the Atkinson Hyperlegible font (made for low vision) once per page. */
 export function loadNudiFont(): void {
   if (started) return;
   started = true;

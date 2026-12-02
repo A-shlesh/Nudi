@@ -48,11 +48,13 @@ def storage() -> Storage:
 
 
 def set_storage(new_storage: Storage) -> None:
+    """Tests use this to give Family Connect its own empty database."""
     global _storage
     _storage = new_storage
 
 
 def _now() -> float:
+    """The current time in seconds (one place, so tests can fake it)."""
     return time.time()
 
 
@@ -70,20 +72,24 @@ def _new_id() -> str:
 
 
 def _hash(secret: str) -> str:
+    """SHA-256 of a secret. Only hashes are stored, never the tokens themselves."""
     return hashlib.sha256(secret.encode()).hexdigest()
 
 
 def _same(stored_hash: str | None, secret: str) -> bool:
+    """True if the secret matches the stored hash (constant-time compare)."""
     return bool(stored_hash) and hmac.compare_digest(stored_hash, _hash(secret))
 
 
 def _bearer(authorization: str | None) -> list[str]:
+    """The parts of an "Authorization: Bearer a.b.c" header, or 401."""
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(401, "Missing token")
     return authorization.removeprefix("Bearer ").split(".")
 
 
 def elder_family(authorization: str | None = Header(default=None)) -> dict:
+    """Dependency for elder-only endpoints: the family record for a valid elder token, else 401."""
     parts = _bearer(authorization)
     family = storage().get_family(parts[0]) if len(parts) == 3 and parts[1] == "elder" else None
     if not family or not _same(family.get("elder_token_hash"), parts[2]):
@@ -92,6 +98,7 @@ def elder_family(authorization: str | None = Header(default=None)) -> dict:
 
 
 class Helper(NamedTuple):
+    """A family member making a request: their family record, their id and name."""
     family: dict
     id: str
     name: str
@@ -115,10 +122,12 @@ def helper_family(me: Helper = Depends(_any_helper)) -> Helper:
 
 
 def _connected(family: dict) -> list[dict]:
+    """The helpers the elder has allowed."""
     return [h for h in family["helpers"].values() if h["status"] == "connected"]
 
 
 def _sharing(family: dict) -> bool:
+    """True when sharing is on AND at least one helper is connected."""
     return family["sharing_on"] and bool(_connected(family))
 
 
@@ -153,19 +162,23 @@ def _touch(me: Helper) -> None:
 
 
 class StartRequest(BaseModel):
+    """Body of /family/start."""
     elder_name: str = Field(default="Ajji", min_length=1, max_length=40)
 
 
 class JoinRequest(BaseModel):
+    """Body of /family/join: the invite from the QR link and the helper's name."""
     invite: str = Field(min_length=10, max_length=100)  # <family_id>.<secret>, from the QR link
     name: str = Field(default="Sushant", min_length=1, max_length=40)
 
 
 class AnswerRequest(BaseModel):
+    """The elder allows (true) or refuses (false) a helper who asked to join."""
     allow: bool
 
 
 class SharingRequest(BaseModel):
+    """The elder turns sharing on or off."""
     on: bool
 
 
@@ -174,10 +187,12 @@ _recent: dict[str, list[float]] = defaultdict(list)
 
 
 def reset_rate_limit() -> None:
+    """Tests use this to start each test with no recent tries."""
     _recent.clear()
 
 
 def _limit(key: str, most: int) -> None:
+    """Allows at most `most` calls per `key` every 10 minutes, else 429."""
     _recent[key] = [t for t in _recent[key] if _now() - t < INVITE_SECONDS] + [_now()]
     if len(_recent[key]) > most:
         raise HTTPException(429, "Too many tries. Please wait 10 minutes.")
@@ -202,6 +217,7 @@ def _state(family: dict) -> dict:
 
 
 def new_family(elder_name: str) -> tuple[dict, str]:
+    """A new family record (not saved yet) and the elder's token."""
     family_id = uuid.uuid4().hex[:12]
     secret = secrets.token_urlsafe(24)
     family = {
@@ -259,6 +275,7 @@ def invite(request: Request, family: dict = Depends(elder_family)):
 
 @router.post("/family/join")
 def join(body: JoinRequest):
+    """A helper joins with a single-use invite. They wait in "request" until the elder taps Allow."""
     family_id, _, secret = body.invite.partition(".")
     expired = HTTPException(404, "This invite has expired or was already used.")
     tokens: list[str] = []
@@ -281,11 +298,13 @@ def join(body: JoinRequest):
 
 @router.get("/family/state")
 def state(family: dict = Depends(elder_family)):
+    """The elder's view: family id, name, sharing on or off, and every helper with their status."""
     return _state(family)
 
 
 @router.post("/family/helpers/{helper_id}/answer")
 def answer(helper_id: str, body: AnswerRequest, family: dict = Depends(elder_family)):
+    """The elder allows or refuses a helper who is waiting."""
     def change(fresh: dict) -> None:
         helper = fresh["helpers"].get(helper_id)
         if not helper or helper["status"] != "request":
@@ -330,6 +349,7 @@ def me(helper: Helper = Depends(_any_helper)):
 
 @router.post("/family/sharing")
 def set_sharing(body: SharingRequest, family: dict = Depends(elder_family)):
+    """The elder pauses or resumes sharing. Family sees a short note either way."""
     if _sharing(family) and not body.on:
         _store_event(family, {"kind": "sharing_paused"})  # the last thing family sees
     _edit(family["family_id"], lambda fresh: fresh.update(sharing_on=body.on))
@@ -346,6 +366,7 @@ DEMO_FAMILY_ID = "demofamily01"
 
 
 def demo_on() -> bool:
+    """True when NUDI_DEMO_FAMILY=1 (a ready-made demo family for the stage demo)."""
     return os.getenv("NUDI_DEMO_FAMILY") == "1"
 
 
@@ -375,6 +396,7 @@ def _demo_elder_token(elder_name: str) -> dict:
 
 
 class EventIn(BaseModel):
+    """One small activity event from the extension. Only these kinds and fields can ever be stored."""
     kind: Literal[
         "task_started", "warning_shown", "addon_removed", "payment_confirmed", "payment_blocked",
         "payment_overridden",  # the elder chose "pay anyway" after Nudi's warning and wait
@@ -387,11 +409,13 @@ class EventIn(BaseModel):
 
 
 def _store_event(family: dict, fields: dict) -> None:
+    """Saves one event with a new time-sorted id."""
     storage().add_event(family["family_id"], {"id": _new_id(), "at": _now(), **fields})
 
 
 @router.post("/events")
 def log_event(body: EventIn, family: dict = Depends(elder_family)):
+    """Stores an event for the family feed, only while sharing is on. The site is kept only for a few kinds."""
     if not _sharing(family):
         return {"stored": False}  # sharing paused or nobody connected: store nothing
     fields = body.model_dump(exclude_none=True, exclude={"site"})
@@ -399,7 +423,6 @@ def log_event(body: EventIn, family: dict = Depends(elder_family)):
         fields["site"] = body.site if body.site == "localhost" else _clean_site(body.site)
     _store_event(family, fields)
     return {"stored": True}
-
 
 
 # Keep these family-specific rules aligned with redactFamilyText in the extension.
@@ -459,6 +482,7 @@ _QUICK_REPLIES = {
 
 
 class QuestionIn(BaseModel):
+    """A question the elder sends to family, with the site name and a short page summary."""
     id: str = Field(pattern=r"^[0-9]{13}-[a-f0-9-]{36}$")
     question: str = Field(min_length=1, max_length=500)
     site: str | None = Field(default=None, max_length=253)
@@ -467,11 +491,13 @@ class QuestionIn(BaseModel):
 
 
 class ReplyIn(BaseModel):
+    """A family reply: free text or one of the quick replies."""
     text: str | None = Field(default=None, max_length=500)
     quick: Literal["wait_call", "yes_fine", "no_dont"] | None = None
 
 
 class CallNumberIn(BaseModel):
+    """A helper's phone number for the "Call family" button (international format)."""
     number: str | None = Field(default=None, pattern=r"^\+[1-9][0-9]{7,14}$")
 
 
@@ -489,6 +515,9 @@ def set_call_number(body: CallNumberIn, me: Helper = Depends(helper_family)):
 
 
 def _shared_text(text: str) -> str:
+    """Text that may be shown to family: links, OTPs, PINs, passwords and long numbers are hidden,
+    but amounts, dates and postal PIN codes are kept so the message still makes sense.
+    """
     text = _FAMILY_URL.sub("[hidden]", _FAMILY_MARKER.sub("", " ".join(text.split())))
     kept: list[tuple[str, str]] = []
 
@@ -514,6 +543,7 @@ def _shared_text(text: str) -> str:
 
 
 class HistoryItemIn(BaseModel):
+    """One entry of the "What Nudi stopped" list."""
     at: int = Field(ge=0)  # time in milliseconds, as the browser keeps it
     site: str = Field(min_length=1, max_length=253)
     what: Literal["scam_site", "stopped", "family_no", "paid_anyway"]
@@ -523,6 +553,7 @@ class HistoryItemIn(BaseModel):
 
 
 class HistoryIn(BaseModel):
+    """The whole "What Nudi stopped" list (at most 30 entries)."""
     items: list[HistoryItemIn] = Field(max_length=30)
 
 
@@ -546,11 +577,13 @@ def share_history(body: HistoryIn, family: dict = Depends(elder_family)):
 
 
 def _require_sharing(family: dict) -> None:
+    """409 unless sharing is on and someone is connected."""
     if not _sharing(family):
         raise HTTPException(409, "Family sharing is not on.")
 
 
 def _notify_helpers(tasks: BackgroundTasks, family_id: str) -> None:
+    """Sends phone notifications to helpers after the response (never slows the elder down)."""
     from .push import notify
 
     tasks.add_task(notify, family_id)
@@ -558,6 +591,7 @@ def _notify_helpers(tasks: BackgroundTasks, family_id: str) -> None:
 
 @router.post("/family/questions")
 def send_question(body: QuestionIn, tasks: BackgroundTasks, family: dict = Depends(elder_family)):
+    """The elder asks family a question. At most 5 a minute; sending the same id twice is safe."""
     _require_sharing(family)
     question = _shared_text(body.question)
     if not question.replace("[hidden]", "").strip():
@@ -587,6 +621,7 @@ def send_question(body: QuestionIn, tasks: BackgroundTasks, family: dict = Depen
 
 @router.get("/family/questions")
 def elder_questions(family: dict = Depends(elder_family)):
+    """The elder's inbox: her questions with any replies, and who to call (latest answerer first)."""
     connected = bool(_connected(family))
     return {
         "questions": storage().list_questions(family["family_id"]) if connected else [],
@@ -596,6 +631,7 @@ def elder_questions(family: dict = Depends(elder_family)):
 
 @router.post("/family/questions/{question_id}/reply")
 def reply_to_question(question_id: str, body: ReplyIn, me: Helper = Depends(helper_family)):
+    """A helper replies. The first reply wins; later ones get 409."""
     family = me.family
     _require_sharing(family)
     db = storage()
@@ -621,6 +657,7 @@ def reply_to_question(question_id: str, body: ReplyIn, me: Helper = Depends(help
 
 
 class ApprovalIn(BaseModel):
+    """The elder asks family to check a payment or a website."""
     kind: Literal["payment", "site"] = "payment"
     site: str = Field(max_length=253)
     # Only a money amount such as "₹1,275" or "Rs 500". No other text can get through.
@@ -629,6 +666,7 @@ class ApprovalIn(BaseModel):
 
 
 class DecisionIn(BaseModel):
+    """A helper's answer to an approval: approved or blocked (optionally "wait, I'll call")."""
     decision: Literal["approved", "blocked"]
     quick: Literal["wait_call"] | None = None
 
@@ -653,6 +691,7 @@ def _server_reasons(site: str, age_days: int | None) -> list[TrustReason]:
 
 
 def voice_note_text(elder: str, amount: str | None, site: str, age_days: int | None, kind: str = "payment") -> str:
+    """The sentence read out to family for an approval request."""
     if kind == "site":
         text = f"{elder} thinks {site} is a real website and asks you to check it"
         if age_days is not None and age_days < 365:
@@ -667,6 +706,9 @@ def voice_note_text(elder: str, amount: str | None, site: str, age_days: int | N
 
 @router.post("/approvals")
 def create_approval(body: ApprovalIn, tasks: BackgroundTasks, family: dict = Depends(elder_family)):
+    """The elder asks family to check a payment or a website. The reasons are written here,
+    from the domain and its age only, so no page text can reach the family.
+    """
     _require_sharing(family)
     site = _clean_site(body.site)
     reasons = _server_reasons(site, body.age_days)
@@ -696,6 +738,7 @@ def create_approval(body: ApprovalIn, tasks: BackgroundTasks, family: dict = Dep
 
 @router.get("/approvals/{approval_id}")
 def approval_status(approval_id: str, family: dict = Depends(elder_family)):
+    """The elder's extension polls this while waiting for family to answer."""
     approval = storage().get_approval(family["family_id"], approval_id)
     if not approval:
         raise HTTPException(404, "No such request")
@@ -727,6 +770,7 @@ def decide(approval_id: str, body: DecisionIn, me: Helper = Depends(helper_famil
 
 @router.get("/approvals/{approval_id}/voice")
 def approval_voice(approval_id: str, me: Helper = Depends(helper_family)):
+    """The voice note for an approval, as MP3. 204 = the dashboard reads the text itself."""
     approval = storage().get_approval(me.family["family_id"], approval_id)
     if not approval:
         raise HTTPException(404, "No such request")
@@ -741,6 +785,7 @@ def approval_voice(approval_id: str, me: Helper = Depends(helper_family)):
 
 
 def _rupees(value: float | None) -> str:
+    """1339 -> "₹1,339" (empty for no amount)."""
     return f"₹{value:,.0f}" if value else ""
 
 
@@ -781,6 +826,7 @@ def describe(event: dict, elder: str, helper: str) -> tuple[str, str]:
 
 
 def weekly_summary(events: list[dict]) -> dict:
+    """This week's numbers: tasks done, payments stopped and money saved."""
     week = [e for e in events if _now() - e["at"] < WEEK_SECONDS]
     saved = sum(e.get("amount_saved", 0) for e in week if e["kind"] == "addon_removed")
     saved += sum(e.get("amount", 0) for e in week if e["kind"] == "payment_blocked")
@@ -793,6 +839,7 @@ def weekly_summary(events: list[dict]) -> dict:
 
 @router.get("/family/{family_id}/feed")
 def feed(family_id: str, me: Helper = Depends(helper_family)):
+    """Everything the family dashboard shows: questions, pending checks, decisions, events and the weekly numbers."""
     family = me.family
     if family["family_id"] != family_id:
         raise HTTPException(403, "Not your family")

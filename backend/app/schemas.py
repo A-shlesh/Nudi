@@ -65,6 +65,7 @@ class Decision(BaseModel):
 
 
 class SimplifyResponse(BaseModel):
+    """The Action View: a summary, big choices, warnings and the payment decision."""
     summary: str  # one or two short sentences: "This page lets you ..."
     actions: list[Action]
     warnings: list[PageWarning]
@@ -92,6 +93,7 @@ class AskRequest(BaseModel):
 
 
 class SearchQuestion(BaseModel):
+    """A question to translate to English for searching the page."""
     question: str = Field(max_length=300)
 
 
@@ -110,6 +112,7 @@ class Clarify(BaseModel):
 
 
 class AskResponse(BaseModel):
+    """The answer to an "Ask Nudi" question."""
     answer: str
     mode: AiMode
     decided_by: Literal["rules", "ai"]  # C7: Nudi's own rules (also offline) or the AI
@@ -127,11 +130,13 @@ class ExplainRequest(BaseModel):
 
 
 class ExplainResponse(BaseModel):
+    """The simple explanation of the selected text."""
     explanation: str
     mode: AiMode
 
 
 class SpeakRequest(BaseModel):
+    """Text to read aloud."""
     text: str = Field(max_length=1000)
     language: SpeechLanguage = "en"
     voice: VoiceChoice = "female"
@@ -141,6 +146,7 @@ class SpeakRequest(BaseModel):
 
 
 class TrustRequest(BaseModel):
+    """A website to check, and what the page asks for (payment, password)."""
     url: str
     has_payment: bool = False  # the page has a pay/buy button
     has_login: bool = False  # the page asks for a password
@@ -151,11 +157,13 @@ class TrustRequest(BaseModel):
 
 
 class TrustReason(BaseModel):
+    """One reason behind the trust score, with a machine code and a plain sentence."""
     code: str
     message_simple: str
 
 
 class TrustResponse(BaseModel):
+    """The website check: score 0-100, level, reasons, age and the real brand domain if it is a lookalike."""
     domain: str
     trust_score: int = Field(ge=0, le=100)
     level: Literal["safe", "caution", "danger"]
@@ -177,5 +185,6 @@ class ReadmeImproveRequest(BaseModel):
 
 
 class ReadmeImproveResponse(BaseModel):
+    """The README sections the AI rewrote."""
     sections: dict[str, str]  # only the sections the AI rewrote well; the rest keep the rules' draft
     mode: AiMode

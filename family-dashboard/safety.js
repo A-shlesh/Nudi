@@ -5,6 +5,7 @@ import { locale, t } from "./i18n.js";
 const $ = (id) => document.getElementById(id);
 const path = "/family/safety";
 
+/** The family safety settings: suggest blocking a website, or set a spending limit for the elder to accept. */
 export function setupSafetyPanel(api, getSession) {
   const panel = $("safety-settings");
   const controls = $("safety-controls");

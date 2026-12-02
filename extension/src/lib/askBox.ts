@@ -32,6 +32,10 @@ export interface AskBox {
 /** Highlights a button or link on the page (the side panel sends it to the page). */
 export type PointAt = (element: PageElement) => void;
 
+/**
+ * Builds the "Ask Nudi" box: type or speak a question about this page, get a short answer,
+ * and optionally see the button the answer points at.
+ */
 export function createAskBox(
   page: PageSnapshot,
   pointAt: PointAt,

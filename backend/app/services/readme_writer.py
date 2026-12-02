@@ -20,6 +20,7 @@ SYSTEM = (
 
 
 def _prompt(request: ReadmeImproveRequest) -> str:
+    """The problem statement and the rules' facts for each section, as the AI's prompt."""
     facts = {
         "categories": request.categories,
         "stack": request.stack,

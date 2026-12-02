@@ -12,14 +12,17 @@ let settings = DEFAULT_SAFETY;
 let cover: HTMLElement | undefined;
 let shownSite: string | null = null;
 
+/** The family safety settings this page currently uses. */
 export function getSafetySettings(): SafetySettings {
   return settings;
 }
 
+/** This page's site name (or the pretend site on a demo page). */
 export function safetySite(): string {
   return (readDemoDomain().domain ?? location.hostname).toLowerCase().replace(/\.$/, "");
 }
 
+/** The active family block that covers this site, if any (subdomains count too). */
 export function blockedSite() {
   const site = safetySite();
   return settings.blocked_sites.find((block) =>
@@ -27,6 +30,7 @@ export function blockedSite() {
   );
 }
 
+/** Covers the page with a "blocked by your family" screen when it is blocked, or removes the cover. */
 function displayBlock() {
   const block = blockedSite();
   if (!block) {
@@ -63,12 +67,14 @@ function displayBlock() {
   void askBackground({ type: "family:event", event: { kind: "blocked_site_opened", site: safetySite() } }).catch(() => {});
 }
 
+/** Fetches the latest family safety settings and updates the block cover. */
 export async function refreshSafety(fresh = false): Promise<SafetySettings> {
   settings = await askBackground<SafetySettings>({ type: "family:safety", fresh }).catch(() => settings);
   displayBlock();
   return settings;
 }
 
+/** Runs on every page: applies cached settings at once, then checks for fresh ones. */
 export function installSafetyNet(): void {
   void cachedSafety().then((cached) => {
     settings = cached?.settings ?? DEFAULT_SAFETY;

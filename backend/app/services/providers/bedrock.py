@@ -10,6 +10,7 @@ _client = None
 
 
 def _get_client():
+    """The Bedrock client, made once and only when Bedrock is really used."""
     global _client
     if _client is None:
         import boto3  # only loaded when Bedrock is actually used
@@ -19,6 +20,7 @@ def _get_client():
 
 
 def generate(system: str, prompt: str, max_tokens: int, want_json: bool) -> str:
+    """Asks the Bedrock model (Converse API) and returns its text."""
     response = _get_client().converse(
         modelId=config.BEDROCK_MODEL_ID,
         system=[{"text": system}],

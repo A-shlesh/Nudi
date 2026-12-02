@@ -17,6 +17,7 @@ DIFF_LIMIT = 12000
 
 @dataclass
 class Change:
+    """One staged file: its path, git status letter and how many lines were added and removed."""
     path: str
     status: str
     added: int = 0
@@ -25,10 +26,12 @@ class Change:
 
     @property
     def lines(self) -> int:
+        """Lines added plus lines removed."""
         return self.added + self.removed
 
 
 def git(*args: str) -> str:
+    """Runs a git command and returns its output."""
     result = subprocess.run(
         ["git", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", check=True
     )
@@ -53,6 +56,7 @@ def parse_name_status(output: str) -> dict[str, tuple[str, str]]:
 
 
 def parse_numstat(output: str) -> dict[str, tuple[int, int]]:
+    """Added and removed line counts per file, from `git diff --numstat -z`."""
     tokens = output.split("\0")
     counts: dict[str, tuple[int, int]] = {}
     index = 0
@@ -67,10 +71,12 @@ def parse_numstat(output: str) -> dict[str, tuple[int, int]]:
 
 
 def to_int(value: str) -> int:
+    """A count from numstat ("-" for binary files becomes 0)."""
     return int(value) if value.isdigit() else 0
 
 
 def staged_changes() -> list[Change]:
+    """Every staged file with its status and line counts."""
     statuses = parse_name_status(git("diff", "--cached", "-M", "--name-status", "-z"))
     counts = parse_numstat(git("diff", "--cached", "-M", "--numstat", "-z"))
     return [
@@ -80,6 +86,7 @@ def staged_changes() -> list[Change]:
 
 
 def safe_diff(changes: list[Change], limit: int = DIFF_LIMIT) -> str:
+    """The staged diff that may be shown to the AI: private and binary files left out, keys hidden, size capped."""
     parts = []
     for change in changes:
         # A file renamed from a private one (.env -> notes.txt) still holds private content.

@@ -30,6 +30,7 @@ import { speak } from "./voice";
 const PAYMENT_PATTERN =
   /\b(?:pay|payment|buy|checkout|check out|place order|purchase|subscribe|donate|transfer|send money|confirm order)\b/i;
 
+/** True if a button label sounds like it spends money ("Pay", "Buy", "Checkout"...). */
 export function looksLikePayment(label: string): boolean {
   return PAYMENT_PATTERN.test(label);
 }
@@ -50,6 +51,7 @@ export function amountToNumber(amount: string | null): number | null {
 // The trust result and Nudi's decision for this page, sent by the side panel (null = not checked).
 let pageTrust: TrustResult | null = null;
 let pageDecision: Decision | null = null;
+/** Remembers the website check and Nudi's decision for this page, used by the payment question. */
 export function setPageTrust(trust: TrustResult | null, decision: Decision | null = null): void {
   pageTrust = trust;
   pageDecision = decision;
@@ -437,11 +439,19 @@ export async function confirmPayment(actionLabel: string): Promise<boolean> {
   });
 }
 
+// Buttons and forms the person just said Yes to. Kept in this script's own memory, NOT as an
+// attribute on the page: the website can see and set page attributes, so a scam page could
+// mark its own Pay button as "approved" and skip the question. It cannot reach this set.
+const approved = new WeakSet<Element>();
+
 /** Click an element that the user has already approved, without asking again. */
 export function clickApproved(element: HTMLElement): void {
-  element.dataset.nudiApproved = "yes";
-  element.click();
-  delete element.dataset.nudiApproved;
+  approved.add(element);
+  try {
+    element.click(); // the click (and any form send it starts) happens right here, before delete
+  } finally {
+    approved.delete(element);
+  }
 }
 
 /** The words on a submit button, or its icon's description if it has no words. */
@@ -472,7 +482,7 @@ export function installPageGuard(): void {
         (event as SubmitEvent).submitter ??
         form.querySelector<HTMLElement>("button:not([type=button]):not([type=reset]), input[type=submit], input[type=image]");
       // Already approved (the person said Yes to this very button or form).
-      if (form.dataset.nudiApproved === "yes" || submitter?.dataset.nudiApproved === "yes") return;
+      if (approved.has(form) || (submitter && approved.has(submitter))) return;
 
       const label = submitLabel(submitter);
       if (!looksLikePayment(label)) return;
@@ -481,11 +491,14 @@ export function installPageGuard(): void {
       event.stopImmediatePropagation();
       confirmPayment(label).then((yes) => {
         if (!yes) return;
-        form.dataset.nudiApproved = "yes";
-        // Send it again, the way the page meant to, now that the person agreed.
-        if (submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement) form.requestSubmit(submitter);
-        else form.requestSubmit();
-        delete form.dataset.nudiApproved;
+        approved.add(form);
+        try {
+          // Send it again, the way the page meant to, now that the person agreed.
+          if (submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement) form.requestSubmit(submitter);
+          else form.requestSubmit();
+        } finally {
+          approved.delete(form);
+        }
       });
     },
     true,
@@ -497,7 +510,7 @@ export function installPageGuard(): void {
       const target = (event.target as HTMLElement).closest<HTMLElement>(
         "button, a, input[type=submit], input[type=button], input[type=image], [role=button]",
       );
-      if (!target || target.dataset.nudiApproved === "yes") return;
+      if (!target || approved.has(target)) return;
       if (opensWebPage(target)) return; // only moves to another page; its Pay button is checked there
 
       const label = visibleLabel(target);

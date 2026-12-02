@@ -7,6 +7,7 @@ import { el } from "./ui";
 
 export const MAX_VISIBLE_CHOICES = 5;
 
+/** The numbered list of big choices (the first few shown, the rest under "More"). */
 export function buildChoices(
   actions: Action[], choose: (action: Action) => void, show: (action: Action) => void,
 ): HTMLElement[] {

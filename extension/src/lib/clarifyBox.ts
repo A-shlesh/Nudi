@@ -5,6 +5,7 @@ import type { Clarify, ClarifyChoice } from "../types";
 import { t } from "./i18n";
 import { el, iconButton } from "./ui";
 
+/** Shows a clarifying question ("Which of these do you mean?") with one big button per choice. */
 export function buildClarify(clarify: Clarify, onPick: (choice: ClarifyChoice) => void, onClose: () => void): HTMLElement {
   const box = el("div", "clarify");
   box.setAttribute("role", "group");

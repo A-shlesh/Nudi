@@ -31,6 +31,7 @@ const TEXT_RULES = [
     "offline.guilt"],
 ] satisfies Array<[string[], PageWarning["level"], Parameters<typeof t>[0]]>;
 
+/** True for a box to fill in (text field or dropdown). */
 function isFormBox(element: PageElement): boolean {
   return element.kind === "input" || element.kind === "select";
 }
@@ -44,6 +45,7 @@ function score(element: PageElement): number {
   return points;
 }
 
+/** Calms down a label: no SHOUTING, and "Type your ..." / "Choose ..." for form boxes. */
 function friendlyLabel(element: PageElement): string {
   let clean = element.label.replace(/\s+/g, " ").trim();
   if (clean === clean.toUpperCase()) clean = clean.charAt(0) + clean.slice(1).toLowerCase();
@@ -52,6 +54,7 @@ function friendlyLabel(element: PageElement): string {
   return clean;
 }
 
+/** Up to 5 big choices picked by simple rules, when the backend cannot be reached. */
 function localChoices(page: PageSnapshot): Action[] {
   const buttons = page.elements.filter((e) => e.kind === "button").length;
   const allowLinks = buttons < ENOUGH_BUTTONS; // with enough buttons, menu links are noise
@@ -73,6 +76,7 @@ function localChoices(page: PageSnapshot): Action[] {
   return choices;
 }
 
+/** Nudi's scam-phrase warnings, checked in the browser when the backend cannot be reached. */
 function localWarnings(page: PageSnapshot): PageWarning[] {
   const text = `${page.title} ${page.text}`.toLowerCase();
   const warnings: PageWarning[] = [];

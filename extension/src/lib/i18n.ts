@@ -8,6 +8,7 @@ import { kn } from "./translations/kn";
 
 const messages: Record<SpeechLanguage, Partial<Record<MessageKey, string>>> = { en, kn, hi };
 
+/** Translate: the text for `key` in the chosen language (English if missing), with {name} values filled in. */
 export function t(
   key: MessageKey,
   values: Record<string, string | number> = {},

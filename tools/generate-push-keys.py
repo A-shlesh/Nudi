@@ -7,10 +7,12 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 
 def encode(data: bytes) -> str:
+    """URL-safe base64 without padding, as Web Push expects."""
     return urlsafe_b64encode(data).decode().rstrip("=")
 
 
 def main() -> None:
+    """Makes a new VAPID key pair for phone notifications and prints the three settings to copy."""
     key = generate_private_key(SECP256R1())
     public = key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
     private = key.private_numbers().private_value.to_bytes(32, "big")
