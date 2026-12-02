@@ -10,7 +10,8 @@
     .\tools\deploy-aws.ps1 -Apply     build and apply it
 #>
 param([switch]$Apply, [string]$Stack = "nudi", [string]$Region = "ap-southeast-2")
-$ErrorActionPreference = "Stop"
+# Not "Stop": Windows PowerShell 5.1 treats SAM's progress messages on stderr as errors.
+$ErrorActionPreference = "Continue"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
 function Read-EnvFile([string]$path) {
@@ -54,13 +55,13 @@ $samFallback = Join-Path $env:USERPROFILE ".sam-cli\Scripts\sam.exe"
 function sam { if (Get-Command sam.exe -ErrorAction SilentlyContinue) { & sam.exe @args } else { & $samFallback @args } }
 
 python backend/scripts/copy_static.py
-sam build
+sam build 2>&1 | ForEach-Object { "$_" } | Select-String -Pattern "Build Succeeded|Error" | ForEach-Object { $_.Line }
 if ($LASTEXITCODE -ne 0) { throw "sam build failed" }
 
 $deploy = @("deploy", "--stack-name", $Stack, "--region", $Region, "--resolve-s3", "--capabilities", "CAPABILITY_IAM",
     "--no-fail-on-empty-changeset", "--parameter-overrides") + $overrides
 if ($Apply) { $deploy += "--no-confirm-changeset" } else { $deploy += "--no-execute-changeset" }
 # Show only the change lines, so no setting value is ever printed.
-sam @deploy 2>&1 | Select-String -CaseSensitive -Pattern '^\s*[\+\*\-] (Add|Modify|Delete)|Changeset created|Successfully created/updated|Error|No changes' |
+sam @deploy 2>&1 | ForEach-Object { "$_" } | Select-String -CaseSensitive -Pattern '^\s*[\+\*\-] (Add|Modify|Delete)|Changeset created|Successfully created/updated|Error|No changes' |
     ForEach-Object { $_.Line }
 if (-not $Apply) { Write-Host "Nothing applied yet. Check the changes above, then run: .\tools\deploy-aws.ps1 -Apply" }
