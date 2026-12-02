@@ -39,6 +39,18 @@ Parameters:
     Type: String
     Default: ""
     Description: Optional ElevenLabs voice id.
+  AiOrder:
+    Type: String
+    Default: "ollama,gemini,groq,bedrock"
+    Description: Which AI to try first (same as AI_ORDER in backend/.env). Services without a key are skipped.
+  GeminiModel:
+    Type: String
+    Default: ""
+    Description: Optional Gemini model name. Empty = the backend's default.
+  GroqModel:
+    Type: String
+    Default: ""
+    Description: Optional Groq model name. Empty = the backend's default.
 
   PushPublicKey:
     Type: String
@@ -89,6 +101,9 @@ Resources:
           BEDROCK_MODEL_ID: !Ref BedrockModelId
           ELEVENLABS_API_KEY: !Ref ElevenLabsApiKey
           ELEVENLABS_VOICE_ID: !Ref ElevenLabsVoiceId
+          AI_ORDER: !Ref AiOrder
+          GEMINI_MODEL: !Ref GeminiModel
+          GROQ_MODEL: !Ref GroqModel
           NUDI_PUSH_PUBLIC_KEY: !Ref PushPublicKey
           NUDI_PUSH_PRIVATE_KEY: !Ref PushPrivateKey
           NUDI_PUSH_SUBJECT: !Ref PushSubject
