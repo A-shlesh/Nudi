@@ -188,6 +188,8 @@ sam deploy --stack-name nudi --region ap-southeast-2 --resolve-s3 `
   PushPublicKey=<public> PushPrivateKey=<private> PushSubject=https://<your-api-host>
 ```
 
+**Shortcut:** `.\tools\deploy-aws.ps1` does steps 1 and 3 with the same AI, voice and notification settings as `backend\.env` (keys are read, never printed). It shows the change set first; run it again with `-Apply` to deploy.
+
 SAM prints **ApiUrl** and **DashboardUrl**. Build the extension against the cloud backend:
 
 ```powershell
