@@ -9,7 +9,10 @@ from ..schemas import SpeechLanguage
 
 _URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
 _TIMEOUT = httpx.Timeout(5.0, connect=1.5)
-_NATIVE_TIMEOUT = httpx.Timeout(7.0, connect=1.5)
+# Kannada and Hindi take longer: a full page summary can need 8 to 12 seconds. Giving up early
+# means the browser voice, and most computers have no Kannada voice at all.
+# Must stay below the extension's wait (background.ts) and the Lambda timeout (template.yaml).
+_NATIVE_TIMEOUT = httpx.Timeout(14.0, connect=1.5)
 _LOGGER = logging.getLogger(__name__)
 
 # eleven_v4_turbo is fast and supports Indian languages such as Kannada and Hindi.
