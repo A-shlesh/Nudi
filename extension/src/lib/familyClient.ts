@@ -3,6 +3,7 @@
 // Form values, credentials and full page URLs are kept out of these messages.
 
 import { BACKEND_URL } from "../config";
+import { deviceHeaders } from "./device";
 import type { ApprovalReply, ApprovalStatus, BackgroundRequest, FamilyEvent, FamilyHelper, FamilyInbox, FamilyInvite, FamilyQuestion, FamilyState, SafetySettings } from "../types";
 import { getJson, postForJson } from "./api";
 import { redactFamilyText } from "./sanitize";
@@ -98,7 +99,7 @@ function eventBody(event: FamilyEvent): Record<string, unknown> {
 async function elderCall(state: FamilyState, method: string, path: string, body?: unknown): Promise<FamilyState> {
   const response = await fetch(`${BACKEND_URL}${path}`, {
     method,
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.elderToken}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.elderToken}`, ...(await deviceHeaders()) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) throw new Error(`Backend error ${response.status}`);

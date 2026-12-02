@@ -1,5 +1,6 @@
 // Join from a QR / WhatsApp invite, wait for Allow, then show requests and send decisions and replies.
 
+import { deviceHeaders } from "./device.js";
 import { language, locale, setLanguage, t } from "./i18n.js";
 import { dashboardNotifications } from "./notifications.js";
 import { setupSafetyPanel } from "./safety.js";
@@ -75,7 +76,7 @@ function disconnect(message) {
 }
 
 async function api(path, body, current = session, method = body === undefined ? "GET" : "POST") {
-  const headers = { "Content-Type": "application/json" };
+  const headers = { "Content-Type": "application/json", ...deviceHeaders() };
   if (current?.token) headers.Authorization = "Bearer " + current.token;
   const options = { headers, method, body: JSON.stringify(body) };
   const result = await fetch(path, options);

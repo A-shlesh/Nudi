@@ -2,6 +2,8 @@
 #
 #   API Gateway (HTTP API)  ->  one Lambda function (FastAPI via Mangum)
 #                               -> 4 DynamoDB tables (Family Link)
+#                               -> 1 DynamoDB table (request metrics for /ops/)
+#                               -> CloudWatch dashboard "Nudi-Observability"
 #                               -> Amazon Bedrock (optional AI)
 #
 # Choose an AWS region that supports CloudFormation and your Bedrock model.
@@ -63,6 +65,12 @@ Parameters:
     Type: String
     Default: ""
 
+  OpsKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: Access key for the /ops/ monitoring dashboard (open it as /ops/#key=...). Empty = open to anyone.
+
 Globals:
   Function:
     Runtime: python3.12
@@ -81,7 +89,7 @@ Resources:
       CorsConfiguration:
         AllowOrigins: ["*"]
         AllowMethods: ["GET", "POST", "DELETE", "OPTIONS"]
-        AllowHeaders: ["Content-Type", "Authorization"]
+        AllowHeaders: ["Content-Type", "Authorization", "X-Nudi-Device", "X-Nudi-Client", "X-Ops-Key"]
 
   # ---------- The app ----------
   NudiFunction:
@@ -107,6 +115,8 @@ Resources:
           NUDI_PUSH_PUBLIC_KEY: !Ref PushPublicKey
           NUDI_PUSH_PRIVATE_KEY: !Ref PushPrivateKey
           NUDI_PUSH_SUBJECT: !Ref PushSubject
+          METRICS_TABLE: !Ref MetricsTable
+          NUDI_OPS_KEY: !Ref OpsKey
       Policies:
         # Read and write Family Link tables.
         - DynamoDBCrudPolicy:
@@ -117,6 +127,8 @@ Resources:
             TableName: !Ref ApprovalsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref QuestionsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MetricsTable
         # Call models on Bedrock (through inference profiles) and nothing else.
         - Statement:
             - Effect: Allow
@@ -180,6 +192,67 @@ Resources:
         - { AttributeName: family_id, KeyType: HASH }
         - { AttributeName: id, KeyType: RANGE }
 
+  # ---------- Observability ----------
+  # One row per request (route pattern, status, latency, hashed device id).
+  # Rows delete themselves after two days through the "expires" TTL attribute.
+  MetricsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: hour, AttributeType: S }
+        - { AttributeName: id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: hour, KeyType: HASH }
+        - { AttributeName: id, KeyType: RANGE }
+      TimeToLiveSpecification:
+        AttributeName: expires
+        Enabled: true
+
+  # The same four signals in CloudWatch, from the metric log lines the app writes
+  # (namespace "Nudi") plus API Gateway's and Lambda's own metrics.
+  ObservabilityDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub Nudi-Observability-${AWS::StackName}
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {"type": "text", "x": 0, "y": 0, "width": 24, "height": 2,
+             "properties": {"markdown": "## Nudi backend: live view at https://${NudiHttpApi}.execute-api.${AWS::Region}.amazonaws.com/ops/ . Every number below comes from real requests."}},
+            {"type": "metric", "x": 0, "y": 2, "width": 12, "height": 6,
+             "properties": {"title": "Requests per minute", "region": "${AWS::Region}", "view": "timeSeries", "stat": "Sum", "period": 60,
+               "metrics": [["Nudi", "Requests", "Service", "nudi-api", {"label": "Requests"}],
+                           [".", "Errors", ".", ".", {"label": "Failed requests"}]]}},
+            {"type": "metric", "x": 12, "y": 2, "width": 12, "height": 6,
+             "properties": {"title": "Error rate (%)", "region": "${AWS::Region}", "view": "timeSeries", "period": 60,
+               "metrics": [["Nudi", "Errors", "Service", "nudi-api", {"id": "e", "stat": "Sum", "visible": false}],
+                           [".", "Requests", ".", ".", {"id": "r", "stat": "Sum", "visible": false}],
+                           [{"expression": "IF(r > 0, 100 * e / r, 0)", "label": "Error rate %", "id": "rate"}]],
+               "yAxis": {"left": {"min": 0, "max": 100}}}},
+            {"type": "metric", "x": 0, "y": 8, "width": 12, "height": 6,
+             "properties": {"title": "Latency (ms): average and P95", "region": "${AWS::Region}", "view": "timeSeries", "period": 60,
+               "metrics": [["Nudi", "Latency", "Service", "nudi-api", {"stat": "Average", "label": "Average"}],
+                           ["...", {"stat": "p95", "label": "P95"}]]}},
+            {"type": "log", "x": 12, "y": 8, "width": 12, "height": 6,
+             "properties": {"title": "Active devices (distinct, per 5 minutes)", "region": "${AWS::Region}", "view": "timeSeries",
+               "query": "SOURCE '/aws/lambda/${NudiFunction}' | filter ispresent(device) | stats count_distinct(device) as active_devices by bin(5m)"}},
+            {"type": "metric", "x": 0, "y": 14, "width": 12, "height": 6,
+             "properties": {"title": "API Gateway: requests, 4xx, 5xx", "region": "${AWS::Region}", "view": "timeSeries", "stat": "Sum", "period": 60,
+               "metrics": [["AWS/ApiGateway", "Count", "ApiId", "${NudiHttpApi}"],
+                           [".", "4xx", ".", "."],
+                           [".", "5xx", ".", "."]]}},
+            {"type": "metric", "x": 12, "y": 14, "width": 12, "height": 6,
+             "properties": {"title": "Lambda: invocations, errors, duration", "region": "${AWS::Region}", "view": "timeSeries", "period": 60,
+               "metrics": [["AWS/Lambda", "Invocations", "FunctionName", "${NudiFunction}", {"stat": "Sum"}],
+                           [".", "Errors", ".", ".", {"stat": "Sum"}],
+                           [".", "Duration", ".", ".", {"stat": "p95", "yAxis": "right"}]]}},
+            {"type": "log", "x": 0, "y": 20, "width": 24, "height": 7,
+             "properties": {"title": "Latest requests", "region": "${AWS::Region}", "view": "table",
+               "query": "SOURCE '/aws/lambda/${NudiFunction}' | filter ispresent(route) | fields @timestamp, method, route, status, Latency, client, device | sort @timestamp desc | limit 50"}}
+          ]
+        }
+
 Outputs:
   ApiUrl:
     Description: Set NUDI_BACKEND_URL to this URL when building the extension
@@ -187,3 +260,9 @@ Outputs:
   DashboardUrl:
     Description: Family dashboard (open on a phone)
     Value: !Sub https://${NudiHttpApi}.execute-api.${AWS::Region}.amazonaws.com/dashboard/
+  OpsDashboardUrl:
+    Description: Live observability dashboard (add #key=<OpsKey> when OpsKey is set)
+    Value: !Sub https://${NudiHttpApi}.execute-api.${AWS::Region}.amazonaws.com/ops/
+  CloudWatchDashboardUrl:
+    Description: The same metrics in CloudWatch
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards/dashboard/Nudi-Observability-${AWS::StackName}

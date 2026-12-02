@@ -23,6 +23,7 @@
 - [Tech stack](#tech-stack)
 - [Quick start](#quick-start)
 - [Deploy to AWS](#deploy-to-aws)
+- [Observability](#observability)
 - [Privacy and safety](#privacy-and-safety)
 - [Accessibility](#accessibility)
 - [Project structure](#project-structure)
@@ -186,6 +187,7 @@ Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**,
 | http://localhost:8787/demo/bescom-scam.html | Fake BESCOM website: scam verdict, payment blocked, **Ask family first** |
 | http://localhost:8787/demo/kyc-scam.html | Fake KYC update page |
 | http://localhost:8787/dashboard/ | Family dashboard |
+| http://localhost:8787/ops/ | Live monitoring: traffic, errors, latency, active devices |
 
 To use the dashboard on a phone, start with `.\start.ps1 -Lan` (or `./start.sh --lan`) with the phone on the same Wi-Fi, tap **Add family**, and scan the QR code. For a stage demo, set `NUDI_DEMO_FAMILY=1` in `backend/.env`: a helper is already connected and their dashboard link is printed in the terminal.
 
@@ -207,12 +209,13 @@ python tools/generate-push-keys.py
 sam deploy --stack-name nudi --region ap-southeast-2 --resolve-s3 `
   --capabilities CAPABILITY_IAM --confirm-changeset `
   --parameter-overrides BedrockModelId=amazon.nova-lite-v1:0 `
-  PushPublicKey=<public> PushPrivateKey=<private> PushSubject=https://<your-api-host>
+  PushPublicKey=<public> PushPrivateKey=<private> PushSubject=https://<your-api-host> `
+  OpsKey=<a long random string>
 ```
 
-**Shortcut:** `.\tools\deploy-aws.ps1` does steps 1 and 3 with the same AI, voice and notification settings as `backend\.env` (keys are read, never printed). It shows the change set first; run it again with `-Apply` to deploy.
+**Shortcut:** `.\tools\deploy-aws.ps1` does steps 1 and 3 with the same AI, voice and notification settings, and the `/ops/` access key (`NUDI_OPS_KEY`), as `backend\.env` (keys are read, never printed). It shows the change set first; run it again with `-Apply` to deploy.
 
-SAM prints **ApiUrl** and **DashboardUrl**. Build the extension against the cloud backend:
+SAM prints **ApiUrl**, **DashboardUrl**, **OpsDashboardUrl** and **CloudWatchDashboardUrl**. Build the extension against the cloud backend:
 
 ```powershell
 "https://<id>.execute-api.ap-southeast-2.amazonaws.com" | Out-File -Encoding ascii extension/backend-url.txt
@@ -222,7 +225,29 @@ cd extension; npm run build    # prints "Backend: https://…"
 `extension/backend-url.txt` is not committed. Delete it and rebuild to go back to `localhost`.
 
 > [!IMPORTANT]
-> Pass the three `Push*` values on **every** deploy. A deploy without them turns notifications off. `PushSubject` must be a `mailto:` address or a bare `https://` host with no path. Deleting the stack deletes the DynamoDB tables and all family data.
+> Pass the three `Push*` values and `OpsKey` on **every** deploy. A deploy without them turns notifications off. `PushSubject` must be a `mailto:` address or a bare `https://` host with no path. Deleting the stack deletes the DynamoDB tables and all family data.
+
+## Observability
+
+Every request the backend serves is measured, and the numbers are live at **`/ops/`**. Nothing is simulated or typed in: the only way a number changes is a real request.
+
+| Signal | How it is measured |
+|---|---|
+| **Request traffic** | Requests in the last minute, plus a requests-per-minute chart |
+| **Errors** | Failed requests (4xx and 5xx, shown apart) and the error rate |
+| **Latency** | Average and **P95** response time, overall, per minute and per endpoint |
+| **Active devices** | Distinct devices seen in the last 5 minutes, split into extension, family dashboard and browser |
+
+Also on the page: an overall health status (healthy, degraded, down), a live request log where new requests flash, and a per-endpoint table. It refreshes every 2 seconds. You can choose the time range and show or hide background polling, so people's actions stand out.
+
+How it works:
+
+1. A small middleware ([`backend/app/metrics.py`](backend/app/metrics.py)) times every request and records the method, the **route pattern** (for example `/family/{family_id}/feed`, never the real path, so no ids or tokens are stored), the status and the latency.
+2. The extension and the family dashboard send a random install id (`X-Nudi-Device`). The backend stores only a hash of it. Other clients are counted by a hash of their IP address and browser.
+3. Rows are stored in SQLite locally, and in a DynamoDB table on AWS that deletes rows after two days. Lambda runs several copies at once, so counters kept in memory would be wrong.
+4. On Lambda, each request is also written to the logs in CloudWatch Embedded Metric Format. The **Nudi-Observability** CloudWatch dashboard in the template shows the same four signals, alongside API Gateway's and Lambda's own metrics.
+
+On AWS, set `OpsKey` and open the dashboard as `https://<api>/ops/#key=<OpsKey>`. The key is kept for the browser session and removed from the address bar. The dashboard's own requests are not counted.
 
 ## Privacy and safety
 
@@ -257,9 +282,11 @@ backend/            FastAPI app (runs locally or on Lambda)
   app/family.py       Family Connect, approvals, questions, history
   app/safety_net.py   blocklist, spending limit, stricter settings
   app/push.py         Web Push notifications
+  app/metrics.py      request monitoring for the /ops/ dashboard
   app/trust/          domain age, lookalike brands, https
   tests/              pytest suite
 family-dashboard/   Family dashboard (plain HTML/CSS/JS, served at /dashboard/)
+ops-dashboard/      Live monitoring dashboard (plain HTML/CSS/JS, served at /ops/)
 demo/               Demo pages: a normal bill, a fake BESCOM website, a KYC scam
 template.yaml       AWS SAM template
 tools/              Commit message hook, README generator, push key generator
