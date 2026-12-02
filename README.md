@@ -115,6 +115,11 @@ flowchart LR
 
 ## Quick start
 
+> [!TIP]
+> **Just want to try it?** Download `nudi-extension-….zip` from the [latest release](https://github.com/A-shlesh/wHack-Nudi/releases/latest), unzip it, and load it in `chrome://extensions` (Developer mode, **Load unpacked**). It uses the hosted backend on AWS, so there is nothing else to install or run. The release page has the demo link.
+
+To run everything on your own laptop:
+
 You need **Google Chrome**, **Python 3.11+** and **Node 18+**. No API keys are needed: every outside service has an offline fallback.
 
 **1. Start the backend**
