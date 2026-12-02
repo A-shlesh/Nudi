@@ -300,7 +300,7 @@ cd backend;   .venv\Scripts\python -m pytest -q      # backend tests
 cd extension; npm run typecheck; npm run build        # extension checks
 ```
 
-CI runs both on every pull request. New to the code? Start with the [code tour](docs/CODE-TOUR.md): what happens step by step, and where to change common things. Plans and decisions are in [`docs/`](docs/): [problem statement](docs/PROBLEM.md), [roadmap](docs/ROADMAP.md), [Family Connect](docs/FAMILY-CONNECT.md) and [Stretch 3](docs/STRETCH-3.md).
+CI runs both on every pull request. New to the code? Start with the [code tour](docs/CODE-TOUR.md): what happens step by step, and where to change common things. Plans and decisions are in [`docs/`](docs/): [problem statement](docs/PROBLEM.md), [roadmap](docs/ROADMAP.md) and [Family Connect](docs/FAMILY-CONNECT.md).
 
 **Repository tools:** a [commit message hook](tools/commit-hook/README.md) that suggests prefixed messages (`./tools/commit-hook/install.sh`), and a [README generator](tools/readme-gen/README.md) GitHub Action that keeps the **Project overview** below up to date. The overview is written between the `readme-gen` markers; the rest of this README is edited by hand.
 
