@@ -20,8 +20,8 @@
 **Nudi** (ನುಡಿ, Kannada for "speak") is a Chrome extension with a family dashboard. It sits next to any website, explains it in plain words, warns about fake websites and scams, and **always checks before money is spent**. When something looks wrong, a family member can help from their phone, from anywhere.
 
 <p align="center">
-  <img src="docs/screenshots/bescom-show-me.png" alt="Nudi beside the real BESCOM website, highlighting the Online Bill Payment link" width="900">
-  <br><sub>Nudi beside the real BESCOM website: it picks the main choices and shows where <i>Online Bill Payment</i> is.</sub>
+  <img src="docs/screenshots/payment-stopped.png" alt="Nudi stops a ₹1,275 payment on a fake BESCOM bill website and lists the reasons in plain words" width="900">
+  <br><sub>A fake BESCOM electricity bill website (a <a href="demo/bescom-scam.html">demo page</a>). Nudi stops the payment and says why in plain words.</sub>
 </p>
 
 ---
