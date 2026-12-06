@@ -21,7 +21,7 @@
 
 <p align="center">
   <img src="docs/screenshots/payment-stopped.png" alt="Nudi stops a ₹1,275 payment on a fake BESCOM bill website and lists the reasons in plain words" width="900">
-  <br><sub>A fake BESCOM electricity bill website. Nudi stops the payment and says why in plain words.</sub>
+  <br><sub>A fake BESCOM electricity bill website (a <a href="demo/bescom-scam.html">demo page</a>). Nudi stops the payment and says why in plain words.</sub>
 </p>
 
 ---
@@ -65,14 +65,18 @@
 
 ## Screenshots
 
-All screenshots use the demo pages in [`demo/`](demo/). They are not real websites.
+Nudi running in Chrome on the real BESCOM website ([bescom.karnataka.gov.in](https://bescom.karnataka.gov.in/en)), the electricity supplier for Bengaluru.
 
 | | |
 |---|---|
-| <img src="docs/screenshots/scam-verdict.png" alt="Nudi side panel says the fake BESCOM website looks like a scam, with reasons: made 9 days ago, uses the BESCOM name but is not bescom.co.in" width="440"> | <img src="docs/screenshots/simple-choices.png" alt="On a normal bill page Nudi turns the page into a few numbered choices: Pay bill now, Download bill" width="440"> |
-| **Scam warning:** a 9-day-old website using the BESCOM name. Trust 0 out of 100. | **A few big choices:** the page becomes a short numbered list, each with *Show me where it is*. |
-| <img src="docs/screenshots/sneaky-extra.png" alt="Nudi spots a pre-ticked ₹99 bill protection plan and offers Remove it for me" width="440"> | <img src="docs/screenshots/kannada.png" alt="The same scam warning shown in Kannada" width="440"> |
-| **Sneaky extras:** a pre-ticked ₹99 add-on, removed with one tap. | **Kannada:** the whole panel (and the voice) in Kannada. Hindi works the same way. |
+| <img src="docs/screenshots/bescom-safe.webp" alt="Nudi side panel next to the BESCOM website says: This website looks safe. I did not find any tricks. karnataka.gov.in, trust 100 out of 100" width="440"> | <img src="docs/screenshots/bescom-show-me.png" alt="Nudi lists Online Bill Payment as choice 1 and highlights the Online Bill Payment link on the BESCOM page" width="440"> |
+| **Website check:** the real government website, trust 100 out of 100. | **Show me where it is:** Nudi picks the main choices and highlights *Online Bill Payment* on the page. |
+| <img src="docs/screenshots/bescom-kannada.png" alt="The same safe verdict shown in Kannada" width="440"> | <img src="docs/screenshots/bescom-hindi.png" alt="The same safe verdict shown in Hindi" width="440"> |
+| **Kannada:** the whole panel, and the voice, in Kannada. | **Hindi:** the same panel in Hindi. |
+| <img src="docs/screenshots/bescom-ask.png" alt="Ask a question box in the Nudi side panel, with a tip to right-click confusing words" width="440"> | <img src="docs/screenshots/family-connect-qr.png" alt="Family section with a QR code to scan with a phone camera, or a link to send on WhatsApp" width="440"> |
+| **Ask a question:** typed or spoken, or right-click confusing words. | **Add family:** a QR code to scan, or a link to send on WhatsApp. |
+| <img src="docs/screenshots/family-allow.png" alt="Nudi asks: Ashlesh wants to help you. Allow? with Allow and Don't allow buttons" width="440"> | <img src="docs/screenshots/family-dashboard.png" alt="Family dashboard on the helper's side: Question from Ajji, with buttons Wait, I'll call you; Yes, that's fine; No, don't do it" width="440"> |
+| **Consent first:** the elder taps *Allow* before anyone can help. | **Family dashboard:** a question from Ajji, answered with one tap. |
 
 ## The problem
 
