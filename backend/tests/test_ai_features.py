@@ -80,7 +80,7 @@ def test_invalid_warning_levels_are_ignored(client, ai):
 
 
 def test_rule_warnings_are_never_removed(client, ai):
-    scam = {**PAGE, "text": "URGENT! Your KYC will expire today. Share your OTP now."}
+    scam = {**PAGE, "text": "URGENT! Update KYC or your account will be blocked today. Share your OTP now."}
     offline = client.post("/simplify", json=scam).json()["warnings"]
     assert offline  # Nudi's own rules fire
     ai(reply(warnings=[]))  # the AI says "nothing wrong"

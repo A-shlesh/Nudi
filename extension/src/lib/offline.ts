@@ -19,7 +19,7 @@ const TEXT_RULES = [
     "offline.pressure"],
   [["you have won", "lottery", "lucky winner", "claim your prize", "free gift"], "danger",
     "offline.prize"],
-  [["kyc", "account will be blocked", "account suspended", "verify your account immediately"], "danger",
+  [["account will be blocked", "account suspended", "verify your account immediately"], "danger",
     "offline.kyc"],
   [["share otp", "tell us the otp", "enter otp to receive"], "danger",
     "offline.otp"],
