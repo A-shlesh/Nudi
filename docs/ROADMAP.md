@@ -4,6 +4,8 @@ The single plan for the team. Read this before starting any work, and update it 
 
 Last updated: 30 Nov 2026. Hackathon (24 hours): 1–2 Dec 2026. All new work is built during the hackathon (section 5).
 
+**Result (6 Dec 2026):** Nudi (team WhoisJSON, Track 2) was one of the 70 finalists at wHACKiest 2026, out of 1,314 registered teams. The hosted demo is still live.
+
 ---
 
 ## 1. What Nudi is

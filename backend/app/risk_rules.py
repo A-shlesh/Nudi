@@ -25,7 +25,7 @@ _TEXT_RULES = [
         "prize",
     ),
     (
-        ["kyc", "account will be blocked", "account suspended", "verify your account immediately"],
+        ["account will be blocked", "account suspended", "verify your account immediately"],
         "danger",
         "kyc",
     ),

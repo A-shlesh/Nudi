@@ -8,15 +8,28 @@
 [![Download](https://img.shields.io/github/v/release/A-shlesh/wHack-Nudi?label=download%20extension)](https://github.com/A-shlesh/wHack-Nudi/releases/latest)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 ![Languages](https://img.shields.io/badge/languages-English%20%7C%20%E0%B2%95%E0%B2%A8%E0%B3%8D%E0%B2%A8%E0%B2%A1%20%7C%20%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A5%80-0f5257)
+[![wHACKiest 2026 finalist](https://img.shields.io/badge/wHACKiest%202026-Top%2070%20finalist-b8860b)](#hackathon)
+
+**[Live demo](https://wfdorii6hf.execute-api.ap-southeast-2.amazonaws.com/demo/)** · **[Download the extension](https://github.com/A-shlesh/wHack-Nudi/releases/latest)** · **[Screenshots](#screenshots)**
 
 </div>
 
+> [!NOTE]
+> **Finalist at wHACKiest 2026**, the national-level 24-hour hackathon by CodeRIT at Ramaiah Institute of Technology, Bengaluru (1–2 December 2026). Team **WhoisJSON** was one of **70 teams chosen from 1,314 registered teams** (4,319 participants) for the offline round, in **Track 2**. [More below](#hackathon).
+
 **Nudi** (ನುಡಿ, Kannada for "speak") is a Chrome extension with a family dashboard. It sits next to any website, explains it in plain words, warns about fake websites and scams, and **always checks before money is spent**. When something looks wrong, a family member can help from their phone, from anywhere.
+
+<p align="center">
+  <img src="docs/screenshots/payment-stopped.png" alt="Nudi stops a ₹1,275 payment on a fake BESCOM bill website and lists the reasons in plain words" width="900">
+  <br><sub>A fake BESCOM electricity bill website. Nudi stops the payment and says why in plain words.</sub>
+</p>
 
 ---
 
 ## Contents
 
+- [Hackathon](#hackathon)
+- [Screenshots](#screenshots)
 - [The problem](#the-problem)
 - [What Nudi does](#what-nudi-does)
 - [How it works](#how-it-works)
@@ -29,6 +42,37 @@
 - [Project structure](#project-structure)
 - [Development](#development)
 - [Team](#team)
+
+## Hackathon
+
+| | |
+|---|---|
+| **Event** | wHACKiest 2026, the national-level hackathon by CodeRIT (Dept. of CSE, Ramaiah Institute of Technology, Bengaluru) |
+| **Result** | **Finalist**: one of 70 teams chosen for the 24-hour offline round from 1,314 registered teams and 4,319 participants |
+| **Track** | Track 2 |
+| **Team** | WhoisJSON |
+| **Timeline** | Online ideathon on 26–27 Nov 2026 (602 teams took part) → 24-hour offline build on 1–2 Dec 2026 |
+
+**Built in the 24 hours:**
+
+- A working Chrome extension (Manifest V3 side panel) tried on fake BESCOM and KYC scam pages
+- A FastAPI backend running on AWS (Lambda, API Gateway, DynamoDB, Bedrock), deployed during the event and still live
+- A family dashboard for phones with Web Push, QR pairing and payment approvals
+- English, Kannada and Hindi on screen and in the voice (ElevenLabs)
+- A rule-based safety layer the AI cannot weaken, with more than 370 automated tests that run in CI on every change
+
+**The main design decision:** the AI only *suggests*. Payment checks, scam blocking and the privacy filter are fixed rules, so a wrong or missing AI answer can never let money through. If every AI service is down, Nudi still works on its rules alone.
+
+## Screenshots
+
+All screenshots use the demo pages in [`demo/`](demo/). They are not real websites.
+
+| | |
+|---|---|
+| <img src="docs/screenshots/scam-verdict.png" alt="Nudi side panel says the fake BESCOM website looks like a scam, with reasons: made 9 days ago, uses the BESCOM name but is not bescom.co.in" width="440"> | <img src="docs/screenshots/simple-choices.png" alt="On a normal bill page Nudi turns the page into a few numbered choices: Pay bill now, Download bill" width="440"> |
+| **Scam warning:** a 9-day-old website using the BESCOM name. Trust 0 out of 100. | **A few big choices:** the page becomes a short numbered list, each with *Show me where it is*. |
+| <img src="docs/screenshots/sneaky-extra.png" alt="Nudi spots a pre-ticked ₹99 bill protection plan and offers Remove it for me" width="440"> | <img src="docs/screenshots/kannada.png" alt="The same scam warning shown in Kannada" width="440"> |
+| **Sneaky extras:** a pre-ticked ₹99 add-on, removed with one tap. | **Kannada:** the whole panel (and the voice) in Kannada. Hindi works the same way. |
 
 ## The problem
 
@@ -414,7 +458,7 @@ Older people in India are moving online for electricity bills, banking, governme
 
 ## Team
 
-Built for wHACK by **Ashlesh**, **Sushant**, **Pranav** and **Sandesh**.
+Built by team **WhoisJSON** at [wHACKiest 2026](#hackathon), where Nudi was one of the 70 finalists.
 
 ## License
 
