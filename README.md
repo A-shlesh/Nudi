@@ -386,7 +386,7 @@ CI runs both on every pull request. New to the code? Start with the [code tour](
 | `.github/` | 3 | YAML |
 | `backend/` | 72 | Python |
 | `demo/` | 3 | HTML |
-| `docs/` | 8 | Markdown |
+| `docs/` | 5 | Markdown |
 | `extension/` | 61 | TypeScript, JavaScript |
 | `family-dashboard/` | 9 | JavaScript, HTML |
 | `ops-dashboard/` | 3 | HTML, CSS |
